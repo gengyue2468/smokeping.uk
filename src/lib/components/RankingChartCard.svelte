@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Skeleton } from 'skullet/svelte';
 	import { ExternalLink, Reload } from 'svelte-radix';
+	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		isCancelError,
@@ -102,8 +104,11 @@
 	>
 		<div class="flex min-w-0 items-center gap-2.5">
 			<span class="w-4 shrink-0 text-xs font-medium text-ink-muted tabular-nums">#{rank}</span>
-			<a {href} class="truncate text-[13px] font-medium text-ink transition-colors hover:underline">
-				{target?.title ?? target?.menu ?? entry.target}
+			<a
+				{href}
+				class="inline-flex min-w-0 items-center text-[13px] font-medium text-ink transition-colors hover:underline"
+			>
+				<TargetLabel text={target?.title ?? target?.menu ?? entry.target} />
 			</a>
 			<span
 				style={sourceBadgeStyle(source?.color)}
@@ -114,6 +119,11 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-2">
+			<SidePeekButton
+				targetId={entry.target}
+				source={entry.source}
+				revealOnGroupHover={false}
+			/>
 			<span
 				class="inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium tabular-nums {valueBadgeClass(
 					chartDef?.metric,

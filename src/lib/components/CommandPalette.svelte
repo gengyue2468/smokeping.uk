@@ -12,8 +12,19 @@
 	} from 'svelte-radix';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { chartHref, i18n, preferences, smokepingStore, t, targetHref, theme, toast } from '#lib';
+	import {
+		chartHref,
+		i18n,
+		preferences,
+		smokepingStore,
+		stripLabelPrefix,
+		t,
+		targetHref,
+		theme,
+		toast
+	} from '#lib';
 
 	interface Props {
 		open: boolean;
@@ -609,11 +620,11 @@
 																? 'bg-surface-active text-ink'
 																: 'text-ink/85 hover:bg-surface-hover'}"
 														>
-															<span class="flex min-w-0 items-baseline gap-1.5">
-																<span class="truncate font-medium">{item.label}</span>
+															<span class="flex min-w-0 items-center gap-1.5">
+																<TargetLabel text={item.label} class="font-medium" />
 																{#if item.subtitle}
 																	<span class="truncate text-[11px] text-ink-muted">
-																		/ {item.subtitle}
+																		/ {stripLabelPrefix(item.subtitle)}
 																	</span>
 																{/if}
 															</span>
@@ -713,7 +724,9 @@
 														)}
 														<div class="space-y-3">
 															<div>
-																<h3 class="text-sm font-semibold text-ink">{activeItem.label}</h3>
+																<h3 class="text-sm font-semibold text-ink">
+																	<TargetLabel text={activeItem.label} />
+																</h3>
 																<p class="mt-0.5 text-xs text-ink-muted">
 																	{t('common.targetsCount', {
 																		count: subGroups.reduce((sum, g) => sum + g.items.length, 0)
@@ -727,10 +740,10 @@
 																	<a
 																		href={subItem.targetId ? targetHref(subItem.targetId) : '/'}
 																		onclick={() => (open = false)}
-																		class="flex items-center justify-between rounded px-2 py-1 text-xs text-ink/85 transition-colors hover:bg-surface-hover hover:text-ink"
+																		class="flex items-center justify-between gap-2 rounded px-2 py-1 text-xs text-ink/85 transition-colors hover:bg-surface-hover hover:text-ink"
 																	>
-																		<span class="truncate">{subItem.label}</span>
-																		<span class="text-[11px] text-ink-muted">
+																		<TargetLabel text={subItem.label} class="min-w-0 flex-1" />
+																		<span class="shrink-0 text-[11px] text-ink-muted">
 																			{subItem.probe ?? ''}
 																		</span>
 																	</a>
@@ -756,7 +769,10 @@
 																		onclick={() => (open = false)}
 																		class="flex items-center justify-between gap-2 rounded px-2 py-1 text-xs text-ink/85 transition-colors hover:bg-surface-hover hover:text-ink"
 																	>
-																		<span class="truncate">{t?.menu ?? entry.target}</span>
+																		<TargetLabel
+																			text={t?.menu ?? entry.target}
+																			class="min-w-0 flex-1"
+																		/>
 																		<span class="shrink-0 text-[11px] text-ink-muted tabular-nums">
 																			{s?.name ?? entry.source}
 																		</span>

@@ -108,11 +108,13 @@
 
 @theme inline {
 	--font-sans:
-		'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC',
-		'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', monospace;
+		'Twemoji Country Flags', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC',
+		monospace;
 	--font-mono:
-		'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC',
-		'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', monospace;
+		'Twemoji Country Flags', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC',
+		monospace;
 
 	/* Surface utilities: bg-surface, bg-surface-secondary, etc. */
 	--color-surface: var(--bg-primary);
@@ -161,26 +163,29 @@
 @layer base {
 	:root {
 		--font-app:
-			'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC',
-			'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', monospace;
+			'Twemoji Country Flags', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
+			Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
+			'Noto Sans SC', monospace;
 	}
 
 	html[data-font='sans'] {
 		--font-app:
-			'IBM Plex Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
-			'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+			'Twemoji Country Flags', 'IBM Plex Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont,
+			'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
+			'Noto Sans SC', sans-serif;
 	}
 
 	html[data-font='serif'] {
 		--font-app:
-			'IBM Plex Serif', ui-serif, Georgia, Cambria, 'Songti SC', 'Noto Serif SC',
-			'Source Han Serif SC', 'STSong', 'SimSun', serif;
+			'Twemoji Country Flags', 'IBM Plex Serif', ui-serif, Georgia, Cambria, 'Songti SC',
+			'Noto Serif SC', 'Source Han Serif SC', 'STSong', 'SimSun', serif;
 	}
 
 	html[data-font='mono'] {
 		--font-app:
-			'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'PingFang SC',
-			'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', monospace;
+			'Twemoji Country Flags', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
+			Consolas, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
+			'Noto Sans SC', monospace;
 	}
 
 	html {

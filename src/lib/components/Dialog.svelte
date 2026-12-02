@@ -4,6 +4,7 @@
 	import { Dialog as BitsDialog } from 'bits-ui';
 	import { Check, Cross2, ExternalLink, Link2 } from 'svelte-radix';
 	import ExpandIcon from '#lib/components/ExpandIcon.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { t, toast } from '#lib';
 
@@ -107,9 +108,9 @@
 							>
 								<div class="flex min-w-0 items-baseline gap-2.5">
 									<BitsDialog.Title
-										class="truncate text-[13px] font-semibold tracking-tight text-ink"
+										class="min-w-0 truncate text-[13px] font-semibold tracking-tight text-ink"
 									>
-										{title}
+										<TargetLabel text={title} />
 									</BitsDialog.Title>
 									{#if subtitle}
 										<span class="shrink-0 text-xs text-ink-muted">{subtitle}</span>

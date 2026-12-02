@@ -3,10 +3,13 @@
 	import { page } from '$app/state';
 	import { Skeleton } from 'skullet/svelte';
 	import { Reload } from 'svelte-radix';
+	import ChartMetricIcon from '#lib/components/ChartMetricIcon.svelte';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import ExpandIcon from '#lib/components/ExpandIcon.svelte';
+	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		chartHref,
@@ -499,8 +502,9 @@
 								class="rounded-md border border-line-subtle bg-surface-secondary/40 px-3.5 pt-1.5 pb-3"
 							>
 								<div class="mb-2 flex items-center justify-between gap-2">
-									<h3 class="truncate text-[13px] font-medium text-ink">
-										{card.def.title ?? card.def.menu ?? card.def.id}
+									<h3 class="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink">
+										<ChartMetricIcon chartId={card.def.id} />
+										<span class="truncate">{card.def.title ?? card.def.menu ?? card.def.id}</span>
 									</h3>
 									<Tooltip text={t('common.expand')} side="top">
 										{#snippet trigger({ props })}
@@ -523,37 +527,43 @@
 									<ul class="space-y-1">
 										{#each card.entries as entry (`${card.def.id}-${entry.target}-${entry.source}`)}
 											{@const src = sourceMeta(entry.source)}
-											<li>
+											<li
+												class="group/row flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs transition-colors hover:bg-surface-hover"
+											>
+												<div class="relative flex min-w-0 flex-1 items-center">
+													<a
+														href={targetHref(entry.target, { source: entry.source })}
+														class="flex min-w-0 flex-1 items-center text-ink hover:underline md:group-hover/row:pr-14"
+													>
+														<TargetLabel text={targetLabel(entry.target)} class="min-w-0 flex-1" />
+													</a>
+													<SidePeekButton targetId={entry.target} source={entry.source} />
+												</div>
 												<a
 													href={targetHref(entry.target, { source: entry.source })}
-													class="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-xs transition-colors hover:bg-surface-hover"
+													class="flex shrink-0 items-center gap-2"
 												>
-													<span class="min-w-0 flex-1 truncate text-ink">
-														{targetLabel(entry.target)}
+													<span
+														style={sourceBadgeStyle(src.color)}
+														class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none"
+													>
+														{src.name}
 													</span>
-													<span class="flex shrink-0 items-center gap-2">
-														<span
-															style={sourceBadgeStyle(src.color)}
-															class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none"
-														>
-															{src.name}
-														</span>
-														<span
-															class="rounded-sm px-1.5 py-0.5 text-right text-[11px] font-medium tabular-nums {rankingBadgeClass(
-																card.def.metric,
-																entry.value
-															)}"
-														>
-															{#if card.def.unit === 'ms'}
-																{formatMsNum(entry.value)}<span
-																	class="ml-0.5 text-[10px] font-normal opacity-75"
-																>
-																	ms
-																</span>
-															{:else}
-																{formatPercent(entry.value)}
-															{/if}
-														</span>
+													<span
+														class="rounded-sm px-1.5 py-0.5 text-right text-[11px] font-medium tabular-nums {rankingBadgeClass(
+															card.def.metric,
+															entry.value
+														)}"
+													>
+														{#if card.def.unit === 'ms'}
+															{formatMsNum(entry.value)}<span
+																class="ml-0.5 text-[10px] font-normal opacity-75"
+															>
+																ms
+															</span>
+														{:else}
+															{formatPercent(entry.value)}
+														{/if}
 													</span>
 												</a>
 											</li>
@@ -588,7 +598,9 @@
 								<div
 									class="flex items-center justify-between border-b border-line-subtle bg-surface-secondary/70 px-3.5 py-1.5"
 								>
-									<h3 class="text-xs font-medium text-ink">{group.label}</h3>
+									<h3 class="min-w-0 text-xs font-medium text-ink">
+										<TargetLabel text={group.label} />
+									</h3>
 									<Tooltip text={t('common.expand')} side="top">
 										{#snippet trigger({ props })}
 											<button
@@ -608,7 +620,9 @@
 									<table class="w-full border-collapse text-xs">
 										<thead>
 											<tr class="border-b border-line-subtle text-[11px] text-ink-muted">
-												<th class="sticky left-0 z-10 bg-surface px-3.5 py-2 text-left font-medium">
+												<th
+													class="sticky left-0 z-10 bg-surface px-3.5 py-2 text-left font-medium md:w-64"
+												>
 													{t('common.target')}
 												</th>
 												{#each matrix.sources as src (src.id)}
@@ -620,19 +634,23 @@
 										</thead>
 										<tbody class="divide-y divide-line-subtle">
 											{#each group.items as item (item.id)}
-												<tr class="group/row transition-colors hover:bg-surface-hover/70">
+												<tr class="group/row transition-colors hover:bg-surface-secondary">
 													<td
-														class="sticky left-0 z-10 max-w-44 bg-surface px-3.5 py-2 transition-colors group-hover/row:bg-surface-secondary sm:max-w-60"
+														class="sticky left-0 z-10 max-w-44 bg-surface px-3.5 py-2 transition-colors group-hover/row:bg-surface-secondary sm:max-w-64 md:w-64"
 													>
 														{#if item.targetId}
-															<a
-																href={targetHref(item.targetId, { source: selectedSourceId })}
-																class="block w-full truncate text-left text-ink hover:underline"
-															>
-																{item.label}
-															</a>
+															{@const tid = item.targetId}
+															<div class="relative flex items-center">
+																<a
+																	href={targetHref(tid, { source: selectedSourceId })}
+																	class="flex min-w-0 flex-1 items-center text-left text-ink hover:underline md:group-hover/row:pr-14"
+																>
+																	<TargetLabel text={item.label} />
+																</a>
+																<SidePeekButton targetId={tid} source={selectedSourceId} />
+															</div>
 														{:else}
-															<span class="block w-full truncate text-ink">{item.label}</span>
+															<TargetLabel text={item.label} class="w-full text-ink" />
 														{/if}
 													</td>
 													{#each matrix.sources as src (src.id)}
@@ -727,7 +745,7 @@
 									: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 							>
 								<span class="min-w-0 flex-1">
-									<span class="block truncate">{targetLabel(entry.target)}</span>
+									<TargetLabel text={targetLabel(entry.target)} class="w-full" />
 									<span class="block truncate text-[10px] text-ink-muted">{src.name}</span>
 								</span>
 								<span
@@ -770,7 +788,7 @@
 								? 'bg-surface-active font-medium text-ink'
 								: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 						>
-							<span class="min-w-0 flex-1 truncate">{item.label}</span>
+							<TargetLabel text={item.label} class="min-w-0 flex-1" />
 							{#if sample && sample.available}
 								<span
 									class="shrink-0 text-[11px] tabular-nums {(sample.lossPercent ?? 0) >= 50

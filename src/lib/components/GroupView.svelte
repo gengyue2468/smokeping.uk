@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
 		preferences,
 		smokepingStore,
@@ -73,7 +75,7 @@
 <div class="mx-auto {preferences.containerClass} space-y-6 pb-10">
 	<section class="flex flex-wrap items-baseline justify-between gap-2">
 		<h1 class="text-lg font-semibold tracking-tight text-ink">
-			{containerTarget?.title ?? containerTarget?.menu ?? groupId}
+			<TargetLabel text={containerTarget?.title ?? containerTarget?.menu ?? groupId} iconClass="size-4" />
 		</h1>
 		<span class="text-xs text-ink-muted tabular-nums">
 			{t('common.targetsCount', { count: totalTargets })}
@@ -98,9 +100,9 @@
 					>
 						<a
 							href={targetHref(group.id, { source: selectedSourceId })}
-							class="text-xs font-medium text-ink hover:underline"
+							class="inline-flex min-w-0 items-center text-xs font-medium text-ink hover:underline"
 						>
-							{group.label}
+							<TargetLabel text={group.label} />
 						</a>
 						<span class="text-[11px] text-ink-muted tabular-nums">{group.items.length}</span>
 					</div>
@@ -110,10 +112,10 @@
 					<table class="w-full border-collapse text-xs">
 						<thead>
 							<tr
-								class="border-b border-line-subtle bg-surface-secondary/50 text-[11px] text-ink-muted"
+								class="border-b border-line-subtle bg-surface-secondary text-[11px] text-ink-muted"
 							>
 								<th
-									class="sticky left-0 z-10 bg-surface-secondary px-3.5 py-2 text-left font-medium"
+									class="sticky left-0 z-10 bg-surface-secondary px-3.5 py-2 text-left font-medium md:w-64"
 								>
 									{t('common.target')}
 								</th>
@@ -127,19 +129,23 @@
 						</thead>
 						<tbody class="divide-y divide-line-subtle">
 							{#each group.items as item (item.id)}
-								<tr class="group/row transition-colors hover:bg-surface-hover/70">
+								<tr class="group/row transition-colors hover:bg-surface-secondary">
 									<td
-										class="sticky left-0 z-10 max-w-44 bg-surface px-3.5 py-2 transition-colors group-hover/row:bg-surface-secondary sm:max-w-56"
+										class="sticky left-0 z-10 max-w-44 bg-surface px-3.5 py-2 transition-colors group-hover/row:bg-surface-secondary sm:max-w-64 md:w-64"
 									>
 										{#if item.targetId}
-											<a
-												href={targetHref(item.targetId, { source: selectedSourceId })}
-												class="block truncate font-medium text-ink hover:underline"
-											>
-												{item.label}
-											</a>
+											{@const tid = item.targetId}
+											<div class="relative flex items-center">
+												<a
+													href={targetHref(tid, { source: selectedSourceId })}
+													class="flex min-w-0 flex-1 items-center font-medium text-ink hover:underline md:group-hover/row:pr-14"
+												>
+													<TargetLabel text={item.label} />
+												</a>
+												<SidePeekButton targetId={tid} source={selectedSourceId} />
+											</div>
 										{:else}
-											<span class="block truncate text-ink">{item.label}</span>
+											<TargetLabel text={item.label} class="text-ink" />
 										{/if}
 									</td>
 									<td class="px-2.5 py-2 whitespace-nowrap text-ink-muted">

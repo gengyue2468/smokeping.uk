@@ -3,6 +3,7 @@
 	import 'uplot/dist/uPlot.min.css';
 	import {
 		HKT_TIMEZONE,
+		formatHktAxisTicks,
 		formatHktDateTime,
 		preferences,
 		t,
@@ -276,7 +277,11 @@
 					stroke: textColor,
 					font: axisFont,
 					ticks: { stroke: gridColor, width: 1, size: 4 },
-					grid: { stroke: gridColor, width: 1 }
+					grid: { stroke: gridColor, width: 1 },
+					values: (u, vals) => {
+						const span = (u.scales.x.max ?? 0) - (u.scales.x.min ?? 0);
+						return formatHktAxisTicks(vals, span);
+					}
 				},
 				{
 					stroke: textColor,
@@ -522,6 +527,12 @@
 		{/if}
 
 		<div bind:this={containerEl} class="smokeping-uplot w-full"></div>
+		<span
+			aria-hidden="true"
+			class="pointer-events-none absolute right-1 bottom-2 text-[10px] leading-none text-ink-muted/80"
+		>
+			HKT
+		</span>
 	{/if}
 
 	{#if hover}

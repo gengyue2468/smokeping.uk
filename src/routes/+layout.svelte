@@ -17,12 +17,16 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { DropdownMenu, Tooltip as BitsTooltip } from 'bits-ui';
+	import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
+	import twemojiFlagsUrl from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
 	import { animate } from 'motion';
 	import { SkulletProvider } from 'skullet/svelte';
 	import {
 		Desktop,
 		DotsHorizontal,
 		DoubleArrowRight,
+		GithubLogo,
+		Globe,
 		HamburgerMenu,
 		MagnifyingGlass,
 		Moon,
@@ -31,8 +35,14 @@
 	} from 'svelte-radix';
 	import faviconLight from '#lib/assets/favicon.ico';
 	import faviconDark from '#lib/assets/favicon-dark.ico';
+	import BreadcrumbNav, {
+		type BreadcrumbCrumb,
+		type BreadcrumbSibling
+	} from '#lib/components/BreadcrumbNav.svelte';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
+	import SharePopover from '#lib/components/SharePopover.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import SidePeek from '#lib/components/SidePeek.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
@@ -42,6 +52,7 @@
 		formatHktTime,
 		i18n,
 		preferences,
+		sidePeek,
 		smokepingStore,
 		t,
 		targetHref,
@@ -56,12 +67,17 @@
 
 	let { children }: LayoutProps = $props();
 
-	let isMobile = $state(false);
-	let sidebarOpen = $state(true);
+	const initialMobile =
+		typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+
+	let isMobile = $state(initialMobile);
+	let sidebarOpen = $state(!initialMobile);
 	let sidebarPeeking = $state(false);
 	let commandOpen = $state(false);
+	let bannerVisible = $state(true);
 	let mainEl = $state<HTMLElement | null>(null);
 	let peekCloseTimer: ReturnType<typeof setTimeout> | null = null;
+	let lastScrollTop = 0;
 
 	const REFRESH_OPTIONS = $derived<Array<{ id: RefreshInterval; label: string }>>([
 		{ id: 'off', label: t('layout.refreshOff') },
@@ -110,13 +126,36 @@
 
 	const activeItemId = $derived(activeItemIdFromPathname(page.url.pathname));
 
-	interface BreadcrumbCrumb {
-		label: string;
-		href?: string;
+	const CHART_ORDER = ['loss', 'median', 'max', 'stddev'];
+
+	function buildTopLevelSiblings(activeId: string): BreadcrumbSibling[] {
+		const manifest = smokepingStore.manifest;
+		const items: BreadcrumbSibling[] = [
+			{
+				id: 'chart',
+				label: t('sidebar.navChart'),
+				href: chartHref(manifest?.presentation.charts[0]?.id ?? 'loss'),
+				active: activeId === 'chart'
+			}
+		];
+		if (manifest) {
+			for (const node of manifest.targets) {
+				if (node.parent === '' && node.id !== '') {
+					items.push({
+						id: node.id,
+						label: node.menu,
+						href: targetHref(node.id),
+						active: activeId === node.id
+					});
+				}
+			}
+		}
+		return items;
 	}
 
 	const breadcrumbs = $derived.by<BreadcrumbCrumb[]>(() => {
 		const pathname = page.url.pathname;
+		const manifest = smokepingStore.manifest;
 
 		if (pathname.startsWith('/targets/')) {
 			const fullId = targetIdFromPathParam(pathname.slice('/targets/'.length));
@@ -125,11 +164,26 @@
 			const crumbs: BreadcrumbCrumb[] = [];
 			for (let i = 0; i < segments.length; i++) {
 				const id = segments.slice(0, i + 1).join('.');
-				const t = smokepingStore.targetById.get(id);
+				const targetNode = smokepingStore.targetById.get(id);
 				const isLast = i === segments.length - 1;
+				const siblings: BreadcrumbSibling[] =
+					i === 0
+						? buildTopLevelSiblings(id)
+						: manifest
+							? manifest.targets
+									.filter((n) => n.parent === (targetNode?.parent ?? segments.slice(0, i).join('.')))
+									.map((n) => ({
+										id: n.id,
+										label: n.menu,
+										href: targetHref(n.id),
+										active: n.id === id
+									}))
+							: [];
+
 				crumbs.push({
-					label: t?.menu ?? segments[i],
-					href: isLast ? undefined : targetHref(id)
+					label: targetNode?.menu ?? segments[i],
+					href: isLast ? undefined : targetHref(id),
+					siblings
 				});
 			}
 			return crumbs;
@@ -137,10 +191,30 @@
 
 		if (pathname.startsWith('/charts/')) {
 			const chartId = decodeURIComponent(pathname.slice('/charts/'.length).split('/')[0] ?? '');
-			const def = smokepingStore.manifest?.presentation.charts.find((c) => c.id === chartId);
+			const sortedCharts = [...(manifest?.presentation.charts ?? [])].sort((a, b) => {
+				const ia = CHART_ORDER.indexOf(a.id);
+				const ib = CHART_ORDER.indexOf(b.id);
+				return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+			});
+			const def = sortedCharts.find((c) => c.id === chartId);
+			const chartSiblings: BreadcrumbSibling[] = sortedCharts.map((c) => ({
+				id: c.id,
+				label: c.title ?? c.menu ?? c.id,
+				href: chartHref(c.id),
+				active: c.id === chartId,
+				chartId: c.id
+			}));
 			return [
-				{ label: t('sidebar.navChart'), href: chartHref(chartId || 'loss') },
-				{ label: def?.title ?? def?.menu ?? chartId }
+				{
+					label: t('sidebar.navChart'),
+					href: chartHref(chartId || 'loss'),
+					siblings: buildTopLevelSiblings('chart')
+				},
+				{
+					label: def?.title ?? def?.menu ?? chartId,
+					chartId,
+					siblings: chartSiblings
+				}
 			];
 		}
 
@@ -149,9 +223,16 @@
 
 	const updatedTimeFull = $derived(formatHktTime(smokepingStore.summary?.generatedAt));
 
+	const shareTitle = $derived(
+		breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].label : 'smokeping.uk'
+	);
+
 	$effect(() => theme.init());
 	$effect(() => preferences.init());
 	$effect(() => i18n.init());
+	$effect(() => {
+		polyfillCountryFlagEmojis('Twemoji Country Flags', twemojiFlagsUrl);
+	});
 	$effect(() => smokepingStore.init());
 	$effect(() => {
 		const mq = window.matchMedia('(max-width: 767px)');
@@ -171,7 +252,28 @@
 	$effect(() => {
 		void page.url.pathname;
 		mainEl?.scrollTo({ top: 0 });
+		lastScrollTop = 0;
+		bannerVisible = true;
+		sidePeek.close();
 	});
+
+	function handleMainScroll(event: Event) {
+		const el = event.currentTarget as HTMLElement;
+		const st = Math.max(0, el.scrollTop);
+		if (st <= 24) {
+			bannerVisible = true;
+			lastScrollTop = st;
+			return;
+		}
+		const delta = st - lastScrollTop;
+		if (delta > 8) {
+			bannerVisible = false;
+			lastScrollTop = st;
+		} else if (delta < -8) {
+			bannerVisible = true;
+			lastScrollTop = st;
+		}
+	}
 
 	function easeOutExpo(t: number): number {
 		return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
@@ -315,7 +417,7 @@
 						? 'pl-5'
 						: 'pl-3'}"
 				>
-					<div class="flex min-w-0 items-center gap-1.5 text-[13px] sm:gap-2">
+					<div class="flex min-w-0 items-center gap-0.5 text-[13px] sm:gap-1">
 						{#if !sidebarOpen || isMobile}
 							<Tooltip text={t('layout.openSidebar')} side="bottom">
 								{#snippet trigger({ props })}
@@ -339,27 +441,20 @@
 						<a
 							href="/"
 							onclick={() => smokepingStore.setNav('home')}
-							class="shrink-0 font-semibold tracking-tight text-ink transition-opacity hover:opacity-80"
+							class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded px-1.5 font-semibold tracking-tight text-ink transition-colors hover:bg-surface-hover"
 						>
-							smokeping.uk
+							<img
+								src={theme.isDark ? faviconDark : faviconLight}
+								alt=""
+								aria-hidden="true"
+								class="size-4 shrink-0"
+							/>
+							<span>smokeping.uk</span>
 						</a>
-						{#each breadcrumbs as crumb, idx (`${crumb.label}-${idx}`)}
-							{@const isLast = idx === breadcrumbs.length - 1}
-							<span class="text-ink-muted {isLast ? '' : 'hidden sm:inline'}">/</span>
-							{#if crumb.href}
-								<a
-									href={crumb.href}
-									class="hidden truncate text-ink-secondary transition-colors hover:text-ink sm:inline"
-								>
-									{crumb.label}
-								</a>
-							{:else}
-								<span class="truncate font-medium text-ink">{crumb.label}</span>
-							{/if}
-						{/each}
+						<BreadcrumbNav crumbs={breadcrumbs} mobile={isMobile} />
 					</div>
 
-					<!-- Top-right: mobile quick search + single Notion-style menu -->
+					<!-- Top-right: mobile quick search + share popover + single Notion-style menu -->
 					<div class="flex shrink-0 items-center gap-0.5">
 						<button
 							type="button"
@@ -369,6 +464,7 @@
 						>
 							<MagnifyingGlass class="size-3.5" />
 						</button>
+						<SharePopover pageTitle={shareTitle} />
 						<DropdownMenu.Root>
 							<Tooltip text={t('layout.pageOptions')} side="bottom">
 								{#snippet trigger({ props: tipProps })}
@@ -566,8 +662,49 @@
 					</div>
 				</header>
 
+				<!-- Notion-style blue status banner (hide on scroll down, reveal on scroll up) -->
+				<div
+					aria-hidden={!bannerVisible}
+					class="grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
+						? 'grid-rows-[1fr] opacity-100'
+						: 'pointer-events-none grid-rows-[0fr] opacity-0'}"
+				>
+					<div class="overflow-hidden">
+						<div
+							class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 border-b border-accent/20 bg-notion-blue-bg px-4 py-1.5 text-xs text-accent transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
+								? 'translate-y-0'
+								: '-translate-y-1.5'}"
+						>
+							<span class="font-medium">{t('layout.bannerText')}</span>
+							<div class="flex items-center gap-1.5">
+								<a
+									href="https://www.gengyue.dev/?utm_source=smokeping.uk"
+									target="_blank"
+									rel="noopener noreferrer"
+									tabindex={bannerVisible ? 0 : -1}
+									class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
+								>
+									<Globe class="size-3 shrink-0" />
+									<span>{t('layout.bannerWebsite')}</span>
+								</a>
+								<a
+									href="https://github.com/gengyue2468/smokeping.uk"
+									target="_blank"
+									rel="noopener noreferrer"
+									tabindex={bannerVisible ? 0 : -1}
+									class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
+								>
+									<GithubLogo class="size-3 shrink-0" />
+									<span>{t('layout.bannerGithub')}</span>
+								</a>
+							</div>
+						</div>
+					</div>
+				</div>
+
 				<main
 					bind:this={mainEl}
+					onscroll={handleMainScroll}
 					class="sidebar-scroll flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 md:px-10"
 				>
 					{#key page.url.pathname}
@@ -579,6 +716,7 @@
 			</div>
 		</div>
 		<CommandPalette bind:open={commandOpen} />
+		<SidePeek />
 		<Toaster />
 	</BitsTooltip.Provider>
 </SkulletProvider>

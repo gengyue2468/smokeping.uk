@@ -1,5 +1,17 @@
+export {
+	parseLabelPrefix,
+	stripLabelPrefix,
+	type BrandIconId,
+	type ParsedLabel
+} from './label.js';
 export { i18n, t, LOCALES, type Locale, type MessageKey } from './i18n.svelte.js';
-export { HKT_TIMEZONE, formatHktDateTime, formatHktTime } from './time.js';
+export {
+	HKT_TIMEZONE,
+	formatHktAxisTicks,
+	formatHktDateTime,
+	formatHktTime
+} from './time.js';
+export { sidePeek } from './peek.svelte.js';
 export { theme, type ResolvedTheme, type ThemeMode } from './theme.svelte.js';
 export { preferences, type FontStack } from './preferences.svelte.js';
 export { toast, type ToastItem, type ToastTone } from './toast.svelte.js';

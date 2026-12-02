@@ -6,6 +6,7 @@
 	import { Check, ExternalLink, Link2, Reload } from 'svelte-radix';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		formatHktDateTime,
@@ -285,7 +286,7 @@
 	<!-- Single-line target header -->
 	<section class="flex flex-wrap items-baseline justify-between gap-2">
 		<h1 class="text-lg font-semibold tracking-tight text-ink">
-			{target?.title ?? targetId}
+			<TargetLabel text={target?.title ?? targetId} iconClass="size-4" />
 		</h1>
 		<div class="flex items-center gap-2 text-xs text-ink-muted">
 			{#if target?.probe}

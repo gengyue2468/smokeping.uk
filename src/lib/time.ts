@@ -40,3 +40,21 @@ export function formatHktTime(
 	const base = `${p.hour}:${p.minute}:${p.second}`;
 	return options?.suffix === false ? base : `${base} HKT`;
 }
+
+export function formatHktAxisTicks(timestamps: number[], spanSeconds: number): string[] {
+	let prevDay = '';
+	return timestamps.map((ts) => {
+		const p = getHktParts(ts);
+		const day = `${p.month}-${p.day}`;
+		if (spanSeconds <= 86400 * 2) {
+			const label =
+				prevDay && day !== prevDay ? `${day} ${p.hour}:${p.minute}` : `${p.hour}:${p.minute}`;
+			prevDay = day;
+			return label;
+		}
+		if (spanSeconds <= 86400 * 60) {
+			return day;
+		}
+		return `${p.year}-${p.month}`;
+	});
+}
