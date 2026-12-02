@@ -12,7 +12,10 @@
 		PanelLeft,
 		Reload
 	} from 'svelte-radix';
+	import ChartMetricIcon from '#lib/components/ChartMetricIcon.svelte';
 	import NavIcon from '#lib/components/NavIcon.svelte';
+	import SidePeekIcon from '#lib/components/SidePeekIcon.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		NAV_ITEMS,
@@ -20,6 +23,7 @@
 		i18n,
 		itemHref,
 		preferences,
+		sidePeek,
 		t,
 		toast,
 		type FontStack,
@@ -343,7 +347,14 @@
 				? 'bg-surface-active font-medium text-ink'
 				: 'text-ink/85 hover:bg-surface-hover hover:text-ink'}"
 		>
-			<span class="truncate">{item.label}</span>
+			{#if item.kind === 'chart' && item.chartId}
+				<span class="inline-flex min-w-0 items-center gap-1.5">
+					<ChartMetricIcon chartId={item.chartId} />
+					<span class="truncate">{item.label}</span>
+				</span>
+			{:else}
+				<TargetLabel text={item.label} />
+			{/if}
 		</a>
 
 		<DropdownMenu.Root
@@ -355,7 +366,8 @@
 			<DropdownMenu.Trigger
 				type="button"
 				aria-label={t('sidebar.moreActions', { label: item.label })}
-				class="absolute right-1 flex size-5 items-center justify-center rounded text-ink-muted transition-opacity hover:bg-surface-active hover:text-ink {menuOpen
+				class="absolute right-1 flex size-5 items-center justify-center rounded text-ink-muted transition-opacity hover:bg-surface-active hover:text-ink {menuOpen ||
+				mobile
 					? 'opacity-100'
 					: 'opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100'}"
 			>
@@ -379,6 +391,20 @@
 									class="min-w-40 rounded-md border border-line bg-surface-elevated p-1 text-xs text-ink outline-none"
 									style="box-shadow: var(--shadow-popover);"
 								>
+									{#if item.kind === 'target' && item.targetId}
+										{@const tid = item.targetId}
+										<DropdownMenu.Item
+											onSelect={() => {
+												sidePeek.openTarget(tid);
+												onNavigate?.();
+											}}
+											class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-ink-secondary transition-colors outline-none data-highlighted:bg-surface-hover data-highlighted:text-ink"
+										>
+											<SidePeekIcon class="size-3.5" />
+											<span>{t('common.openInSidePeek')}</span>
+										</DropdownMenu.Item>
+									{/if}
+
 									<DropdownMenu.Item
 										onSelect={() => {
 											window.open(href, '_blank', 'noopener,noreferrer');
@@ -416,7 +442,7 @@
 	bind:this={spacerEl}
 	aria-hidden="true"
 	class="h-screen shrink-0"
-	style="width: {SIDEBAR_WIDTH}px;"
+	style="width: {isDockedSpacer ? `${SIDEBAR_WIDTH}px` : '0px'};"
 ></div>
 
 <aside
@@ -549,7 +575,9 @@
 								<ChevronRight class="size-3 shrink-0 opacity-80" />
 							{:else}
 								<ChevronDown
-									class="size-3 shrink-0 opacity-0 transition-opacity group-hover/hdr:opacity-70"
+									class="size-3 shrink-0 transition-opacity {mobile
+										? 'opacity-70'
+										: 'opacity-0 group-hover/hdr:opacity-70'}"
 								/>
 							{/if}
 						</button>
@@ -579,7 +607,7 @@
 													{:else}
 														<ChevronDown class="size-3.5 shrink-0 text-ink-muted" />
 													{/if}
-													<span class="min-w-0 flex-1 truncate">{sub.label}</span>
+													<TargetLabel text={sub.label} class="min-w-0 flex-1" />
 													<span
 														class="shrink-0 text-[11px] font-normal text-ink-muted tabular-nums"
 													>

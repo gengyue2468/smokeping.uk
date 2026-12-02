@@ -4,7 +4,7 @@
 	import { SkeletonBox } from 'skullet/svelte';
 	import GroupView from '#lib/components/GroupView.svelte';
 	import TargetView from '#lib/components/TargetView.svelte';
-	import { smokepingStore, t, targetIdFromPathParam } from '#lib';
+	import { smokepingStore, stripLabelPrefix, t, targetIdFromPathParam } from '#lib';
 
 	const targetId = $derived(targetIdFromPathParam(page.params.target ?? ''));
 	const target = $derived(targetId ? (smokepingStore.targetById.get(targetId) ?? null) : null);
@@ -18,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>{target?.title ?? target?.menu ?? (targetId || 'Targets')} / smokeping.uk</title>
+	<title>{stripLabelPrefix(target?.title ?? target?.menu ?? (targetId || 'Targets'))} / smokeping.uk</title>
 </svelte:head>
 
 {#if !targetId}

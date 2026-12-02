@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SkeletonBox } from 'skullet/svelte';
+	import ChartMetricIcon from '#lib/components/ChartMetricIcon.svelte';
 	import RankingChartCard from '#lib/components/RankingChartCard.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import {
@@ -67,8 +68,9 @@
 
 <div class="mx-auto {preferences.containerClass} space-y-5 pb-10">
 	<section class="flex flex-wrap items-baseline justify-between gap-2">
-		<h1 class="text-lg font-semibold tracking-tight text-ink">
-			{currentDef?.title ?? chartId}
+		<h1 class="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
+			<ChartMetricIcon {chartId} class="size-4" />
+			<span>{currentDef?.title ?? chartId}</span>
 		</h1>
 		<div class="flex items-center gap-3">
 			{#if currentDef}

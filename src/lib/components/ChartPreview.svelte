@@ -4,6 +4,7 @@
 	import { Reload } from 'svelte-radix';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
 		isCancelError,
 		smokepingApi,
@@ -146,7 +147,9 @@
 	<!-- Target meta header -->
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex min-w-0 items-baseline gap-2">
-			<h3 class="truncate text-sm font-semibold text-ink">{target?.title ?? targetId}</h3>
+			<h3 class="min-w-0 text-sm font-semibold text-ink">
+				<TargetLabel text={target?.title ?? targetId} />
+			</h3>
 			{#if target?.probe}
 				<span class="shrink-0 text-[11px] text-ink-muted">
 					{target.probe}{#if target.lookup}
