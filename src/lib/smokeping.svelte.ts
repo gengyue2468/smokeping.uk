@@ -9,11 +9,11 @@ import {
 	type SmokepingSummary,
 	type SmokepingTarget
 } from './smokeping.js';
+import { appState, appStore, type RefreshInterval } from './store.svelte.js';
 import { toast } from './toast.svelte.js';
 
-export type RefreshInterval = 'off' | '30s' | '1m' | '5m';
+export type { RefreshInterval };
 
-const REFRESH_KEY = 'smokeping:refreshInterval';
 const REFRESH_MS: Record<RefreshInterval, number> = {
 	off: 0,
 	'30s': 30_000,
@@ -21,10 +21,6 @@ const REFRESH_MS: Record<RefreshInterval, number> = {
 	'5m': 300_000
 };
 const isBrowser = typeof window !== 'undefined';
-
-function isRefreshInterval(val: string | null): val is RefreshInterval {
-	return val === 'off' || val === '30s' || val === '1m' || val === '5m';
-}
 
 class SmokepingStore {
 	manifest = $state<SmokepingManifest | null>(null);
@@ -36,7 +32,7 @@ class SmokepingStore {
 	summaryError = $state<string | null>(null);
 
 	activeNav = $state<NavId>('home');
-	refreshInterval = $state<RefreshInterval>('5m');
+	refreshInterval = $derived<RefreshInterval>(appState.state.refreshInterval);
 	refreshTick = $state(0);
 
 	sidebarGroups = $derived<SidebarGroup[]>(this.manifest ? buildSidebarGroups(this.manifest) : []);
@@ -143,10 +139,7 @@ class SmokepingStore {
 	}
 
 	setRefreshInterval(next: RefreshInterval) {
-		this.refreshInterval = next;
-		if (isBrowser) {
-			localStorage.setItem(REFRESH_KEY, next);
-		}
+		appStore.getState().setRefreshInterval(next);
 		this.scheduleAutoRefresh();
 	}
 
@@ -172,13 +165,6 @@ class SmokepingStore {
 	}
 
 	init() {
-		if (isBrowser) {
-			const stored = localStorage.getItem(REFRESH_KEY);
-			if (isRefreshInterval(stored)) {
-				this.refreshInterval = stored;
-			}
-		}
-
 		this.loadManifest();
 		this.loadSummary();
 		this.scheduleAutoRefresh();

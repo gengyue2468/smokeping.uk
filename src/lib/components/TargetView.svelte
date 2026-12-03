@@ -10,6 +10,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		formatHktDateTime,
+		getProbeTerms,
 		isCancelError,
 		preferences,
 		smokepingApi,
@@ -77,6 +78,7 @@
 	}
 
 	const target = $derived(smokepingStore.targetById.get(targetId) ?? null);
+	const probeTerms = $derived(getProbeTerms(target?.probe));
 
 	const targetSources = $derived.by<SmokepingSource[]>(() => {
 		if (!target) return [];
@@ -135,7 +137,7 @@
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
-				error = err instanceof Error ? err.message : 'Failed to load history';
+				error = err instanceof Error ? err.message : t('chart.loadFailed');
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) {
@@ -169,8 +171,8 @@
 	}
 
 	const sourceTabItems = $derived<TabItem[]>([
-		...targetSources.map((s) => ({ id: s.id, label: s.name })),
-		...(targetSources.length > 1 ? [{ id: 'all', label: t('common.compareAll') }] : [])
+		...(targetSources.length > 1 ? [{ id: 'all', label: t('common.compareAll') }] : []),
+		...targetSources.map((s) => ({ id: s.id, label: s.name }))
 	]);
 
 	const primarySeries = $derived(
@@ -284,17 +286,15 @@
 
 <div class="mx-auto {preferences.containerClass} space-y-5 pb-10">
 	<!-- Single-line target header -->
-	<section class="flex flex-wrap items-baseline justify-between gap-2">
-		<h1 class="text-lg font-semibold tracking-tight text-ink">
-			<TargetLabel text={target?.title ?? targetId} iconClass="size-4" />
+	<section class="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+		<h1 class="min-w-0 max-w-full text-lg font-semibold tracking-tight text-ink">
+			<TargetLabel text={target?.title ?? targetId} iconClass="size-4" class="max-w-full" />
 		</h1>
-		<div class="flex items-center gap-2 text-xs text-ink-muted">
+		<div class="flex min-w-0 max-w-full items-center gap-2 text-xs text-ink-muted">
 			{#if target?.probe}
-				<span>{target.probe}</span>
-				{#if target.lookup}
-					<span>/</span>
-					<span>{target.lookup}</span>
-				{/if}
+				<span class="truncate">
+					{target.probe}{#if target.lookup}{' / '}{target.lookup}{/if}
+				</span>
 			{/if}
 
 			<div class="ml-1 flex items-center gap-0.5">
@@ -428,7 +428,7 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">Avg Loss</p>
+				<p class="text-[11px] text-ink-muted uppercase">{probeTerms.avgLossHeader}</p>
 				<p
 					class="mt-1 flex h-5 items-center text-sm font-semibold tabular-nums {(loss?.average ??
 						0) > 0
@@ -494,7 +494,13 @@
 						style="height: {chartHeight}px;"
 					>
 						{#if history}
-							<SmokepingChart {history} sources={targetSources} height={chartHeight} {yScale} />
+							<SmokepingChart
+								{history}
+								sources={targetSources}
+								height={chartHeight}
+								{yScale}
+								probe={target?.probe}
+							/>
 						{:else}
 							<div class="skullet-block h-full w-full rounded"></div>
 						{/if}
@@ -512,15 +518,15 @@
 									class="inline-block h-0.5 w-3 rounded-full"
 									style="background-color: {sourceColor(activeSource)};"
 								></span>
-								{t('chart.medianRtt')}
+								{t(probeTerms.medianLegendKey)}
 							</span>
 							<span class="inline-flex items-center gap-1.5">
 								<span class="inline-block h-2.5 w-3 rounded-xs bg-ink/20"></span>
-								{t('chart.pingSpread', { count: history?.pings ?? target?.pings ?? 20 })}
+								{t(probeTerms.spreadLegendKey, { count: history?.pings ?? target?.pings ?? 20 })}
 							</span>
 							<span class="inline-flex items-center gap-1.5">
 								<span class="inline-block h-2.5 w-2 rounded-xs bg-notion-red/50"></span>
-								{t('chart.packetLoss')}
+								{t(probeTerms.lossLegendKey)}
 							</span>
 						</div>
 					{:else}
@@ -589,7 +595,9 @@
 							<th class="px-2.5 py-2 text-right font-medium">Min</th>
 							<th class="px-2.5 py-2 text-right font-medium">Max</th>
 							<th class="px-2.5 py-2 text-right font-medium">Std Dev</th>
-							<th class="px-3.5 py-2 text-right font-medium">Avg Loss</th>
+							<th class="px-3.5 py-2 text-right font-medium">
+								{probeTerms.avgLossHeader}
+							</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-line-subtle tabular-nums">
@@ -693,7 +701,7 @@
 					<dd class="text-ink tabular-nums">
 						{formatStep(target.step)}
 						<span class="text-ink-muted">/</span>
-						{t('target.pingsCount', { count: target.pings })}
+						{t(probeTerms.countKey, { count: target.pings })}
 					</dd>
 				</div>
 

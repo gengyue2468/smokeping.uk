@@ -48,6 +48,8 @@
 	import {
 		LOCALES,
 		activeItemIdFromPathname,
+		appState,
+		appStore,
 		chartHref,
 		formatHktTime,
 		i18n,
@@ -71,8 +73,9 @@
 		typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
 	let isMobile = $state(initialMobile);
-	let sidebarOpen = $state(!initialMobile);
+	let mobileDrawerOpen = $state(false);
 	let sidebarPeeking = $state(false);
+	const sidebarOpen = $derived(isMobile ? mobileDrawerOpen : appState.state.sidebarOpen);
 	let commandOpen = $state(false);
 	let bannerVisible = $state(true);
 	let mainEl = $state<HTMLElement | null>(null);
@@ -239,7 +242,7 @@
 		const syncMobile = (matches: boolean) => {
 			isMobile = matches;
 			if (matches) {
-				sidebarOpen = false;
+				mobileDrawerOpen = false;
 				sidebarPeeking = false;
 			}
 		};
@@ -320,7 +323,11 @@
 
 	function toggleSidebar() {
 		cancelPeekTimer();
-		sidebarOpen = !sidebarOpen;
+		if (isMobile) {
+			mobileDrawerOpen = !mobileDrawerOpen;
+		} else {
+			appStore.getState().toggleSidebarOpen();
+		}
 		sidebarPeeking = false;
 	}
 
@@ -381,7 +388,7 @@
 				<button
 					type="button"
 					transition:backdropFade
-					onclick={() => (sidebarOpen = false)}
+					onclick={() => (mobileDrawerOpen = false)}
 					aria-label={t('layout.closeSidebar')}
 					class="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px]"
 				></button>
@@ -398,10 +405,10 @@
 				{activeItemId}
 				onToggle={toggleSidebar}
 				onNavigate={() => {
-					if (isMobile) sidebarOpen = false;
+					if (isMobile) mobileDrawerOpen = false;
 				}}
 				onOpenSearch={() => {
-					if (isMobile) sidebarOpen = false;
+					if (isMobile) mobileDrawerOpen = false;
 					commandOpen = !commandOpen;
 				}}
 				onPeekEnter={openPeek}
@@ -410,9 +417,13 @@
 				onRetry={() => smokepingStore.loadManifest()}
 			/>
 
-			<div class="flex min-w-0 flex-1 flex-col">
+			<div
+				bind:this={mainEl}
+				onscroll={handleMainScroll}
+				class="sidebar-scroll flex min-w-0 flex-1 flex-col overflow-y-auto"
+			>
 				<header
-					class="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-line-subtle pr-2.5 {sidebarOpen &&
+					class="sticky top-0 z-30 flex h-9 shrink-0 items-center justify-between gap-2 border-b border-line-subtle bg-surface pr-2.5 {sidebarOpen &&
 					!isMobile
 						? 'pl-5'
 						: 'pl-3'}"
@@ -662,51 +673,49 @@
 					</div>
 				</header>
 
-				<!-- Notion-style blue status banner (hide on scroll down, reveal on scroll up) -->
-				<div
-					aria-hidden={!bannerVisible}
-					class="grid shrink-0 transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
-						? 'grid-rows-[1fr] opacity-100'
-						: 'pointer-events-none grid-rows-[0fr] opacity-0'}"
-				>
-					<div class="overflow-hidden">
-						<div
-							class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 border-b border-accent/20 bg-notion-blue-bg px-4 py-1.5 text-xs text-accent transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
-								? 'translate-y-0'
-								: '-translate-y-1.5'}"
-						>
-							<span class="font-medium">{t('layout.bannerText')}</span>
-							<div class="flex items-center gap-1.5">
-								<a
-									href="https://www.gengyue.dev/?utm_source=smokeping.uk"
-									target="_blank"
-									rel="noopener noreferrer"
-									tabindex={bannerVisible ? 0 : -1}
-									class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
-								>
-									<Globe class="size-3 shrink-0" />
-									<span>{t('layout.bannerWebsite')}</span>
-								</a>
-								<a
-									href="https://github.com/gengyue2468/smokeping.uk"
-									target="_blank"
-									rel="noopener noreferrer"
-									tabindex={bannerVisible ? 0 : -1}
-									class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
-								>
-									<GithubLogo class="size-3 shrink-0" />
-									<span>{t('layout.bannerGithub')}</span>
-								</a>
+				<!-- Sticky zero-height overlay wrapper so banner fold animation never changes scrollHeight -->
+				<div class="sticky top-9 z-20 h-0 overflow-visible">
+					<div
+						aria-hidden={!bannerVisible}
+						class="grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
+							? 'grid-rows-[1fr] opacity-100'
+							: 'pointer-events-none grid-rows-[0fr] opacity-0'}"
+					>
+						<div class="overflow-hidden">
+							<div
+								class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 border-b border-accent/20 bg-notion-blue-bg px-4 py-1.5 text-xs text-accent transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
+									? 'translate-y-0'
+									: '-translate-y-1.5'}"
+							>
+								<span class="font-medium">{t('layout.bannerText')}</span>
+								<div class="flex items-center gap-1.5">
+									<a
+										href="https://www.gengyue.dev/?utm_source=smokeping.uk"
+										target="_blank"
+										rel="noopener noreferrer"
+										tabindex={bannerVisible ? 0 : -1}
+										class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
+									>
+										<Globe class="size-3 shrink-0" />
+										<span>{t('layout.bannerWebsite')}</span>
+									</a>
+									<a
+										href="https://github.com/gengyue2468/smokeping.uk"
+										target="_blank"
+										rel="noopener noreferrer"
+										tabindex={bannerVisible ? 0 : -1}
+										class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
+									>
+										<GithubLogo class="size-3 shrink-0" />
+										<span>{t('layout.bannerGithub')}</span>
+									</a>
+								</div>
 							</div>
 						</div>
 					</div>
 				</div>
 
-				<main
-					bind:this={mainEl}
-					onscroll={handleMainScroll}
-					class="sidebar-scroll flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 md:px-10"
-				>
+				<main class="flex-1 px-4 pt-20 pb-4 sm:px-6 sm:pt-15 sm:pb-6 md:px-10">
 					{#key page.url.pathname}
 						<div use:pageEnter>
 							{@render children()}

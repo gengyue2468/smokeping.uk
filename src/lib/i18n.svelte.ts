@@ -1,8 +1,8 @@
 import { en, type MessageKey } from './locales/en.js';
 import { zhCN } from './locales/zh-CN.js';
+import { appState, appStore, type Locale } from './store.svelte.js';
 
-export type Locale = 'en' | 'zh-CN';
-export type { MessageKey };
+export type { Locale, MessageKey };
 
 export const LOCALES: Array<{ id: Locale; label: string }> = [
 	{ id: 'en', label: 'English' },
@@ -14,15 +14,10 @@ const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
 	'zh-CN': zhCN
 };
 
-const STORAGE_KEY = 'smokeping:locale';
 const isBrowser = typeof window !== 'undefined';
 
-function isLocale(value: string | null): value is Locale {
-	return value === 'en' || value === 'zh-CN';
-}
-
 class I18nStore {
-	locale = $state<Locale>('en');
+	locale = $derived<Locale>(appState.state.locale);
 
 	private apply(next: Locale) {
 		if (!isBrowser) return;
@@ -30,19 +25,11 @@ class I18nStore {
 	}
 
 	init() {
-		if (!isBrowser) return;
-		const stored = localStorage.getItem(STORAGE_KEY);
-		if (isLocale(stored)) {
-			this.locale = stored;
-		}
 		this.apply(this.locale);
 	}
 
 	set(next: Locale) {
-		this.locale = next;
-		if (isBrowser) {
-			localStorage.setItem(STORAGE_KEY, next);
-		}
+		appStore.getState().setLocale(next);
 		this.apply(next);
 	}
 

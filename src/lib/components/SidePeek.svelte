@@ -6,6 +6,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		formatHktDateTime,
+		getProbeTerms,
 		sidePeek,
 		smokepingStore,
 		t,
@@ -217,7 +218,7 @@
 						<dd class="text-ink tabular-nums">
 							{formatStep(target.step)}
 							<span class="text-ink-muted">/</span>
-							{t('target.pingsCount', { count: target.pings })}
+							{t(getProbeTerms(target.probe).countKey, { count: target.pings })}
 						</dd>
 					</div>
 					<div class="flex items-baseline gap-3">

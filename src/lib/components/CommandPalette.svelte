@@ -139,7 +139,11 @@
 		}
 
 		if (maxLoss >= 50) {
-			return { badge: `${Math.round(maxLoss)}% loss`, badgeTone: 'danger', hasLoss: true };
+			return {
+				badge: t('common.lossPercent', { pct: Math.round(maxLoss) }),
+				badgeTone: 'danger',
+				hasLoss: true
+			};
 		}
 		if (medians.length > 0) {
 			medians.sort((a, b) => a - b);
@@ -205,7 +209,7 @@
 					subtitle: `Top ${chart.limit} / ${chart.unit}`,
 					chartId: chart.id,
 					href: chartHref(chart.id),
-					keywords: `${label} ${chart.menu ?? ''} ${chart.id} chart ranking`.toLowerCase()
+					keywords: `${label} ${chart.menu ?? ''} ${chart.id} chart ranking 排行 榜单`.toLowerCase()
 				});
 			}
 		}
@@ -576,6 +580,7 @@
 										ariaLabel="Search scope"
 										bordered={false}
 										compact
+										surface="elevated"
 									/>
 
 									<button

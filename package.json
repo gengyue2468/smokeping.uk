@@ -49,6 +49,7 @@
 		"motion": "^14.14.0",
 		"skullet": "^0.0.3",
 		"svelte-radix": "^3.0.2",
-		"uplot": "^1.6.32"
+		"uplot": "^1.6.32",
+		"zustand": "^5.1.0"
 	}
 }

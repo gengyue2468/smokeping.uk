@@ -6,6 +6,7 @@
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
+		getProbeTerms,
 		isCancelError,
 		smokepingApi,
 		smokepingStore,
@@ -47,6 +48,7 @@
 	});
 
 	const target = $derived(smokepingStore.targetById.get(targetId) ?? null);
+	const probeTerms = $derived(getProbeTerms(target?.probe));
 
 	const targetSources = $derived.by<SmokepingSource[]>(() => {
 		if (!target) return [];
@@ -67,8 +69,8 @@
 	);
 
 	const sourceTabItems = $derived<TabItem[]>([
-		...targetSources.map((s) => ({ id: s.id, label: s.name })),
-		...(targetSources.length > 1 ? [{ id: 'all', label: t('common.all') }] : [])
+		...(targetSources.length > 1 ? [{ id: 'all', label: t('common.all') }] : []),
+		...targetSources.map((s) => ({ id: s.id, label: s.name }))
 	]);
 
 	$effect(() => {
@@ -94,7 +96,7 @@
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
-				error = err instanceof Error ? err.message : 'Failed to load history';
+				error = err instanceof Error ? err.message : t('chart.loadFailed');
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) {
@@ -240,7 +242,7 @@
 				</p>
 			</div>
 			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">Loss</p>
+				<p class="text-[10px] text-ink-muted uppercase">{probeTerms.shortLossHeader}</p>
 				<p
 					class="mt-0.5 flex h-4 items-center text-xs font-semibold tabular-nums {(loss?.average ??
 						0) > 0
@@ -305,7 +307,13 @@
 						: 'opacity-100'}"
 				>
 					{#if history}
-						<SmokepingChart {history} sources={targetSources} height={260} {yScale} />
+						<SmokepingChart
+							{history}
+							sources={targetSources}
+							height={260}
+							{yScale}
+							probe={target?.probe}
+						/>
 					{:else}
 						<div class="skullet-block h-full w-full rounded"></div>
 					{/if}

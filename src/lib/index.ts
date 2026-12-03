@@ -1,4 +1,11 @@
 export {
+	appStore,
+	appState,
+	APP_STORAGE_KEY,
+	type AppPersistedState,
+	type AppStoreState
+} from './store.svelte.js';
+export {
 	parseLabelPrefix,
 	stripLabelPrefix,
 	type BrandIconId,
@@ -24,6 +31,12 @@ export {
 	isHttpError,
 	type HttpErrorOptions
 } from './http.js';
+export {
+	getProbeTerms,
+	resolveProbeCategory,
+	type ProbeCategory,
+	type ProbeTerminology
+} from './probes.js';
 export {
 	smokepingApi,
 	type SmokepingArchive,

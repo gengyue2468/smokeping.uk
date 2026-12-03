@@ -61,7 +61,7 @@
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
-				error = err instanceof Error ? err.message : 'Failed to load history';
+				error = err instanceof Error ? err.message : t('chart.loadFailed');
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) {
@@ -178,7 +178,13 @@
 						: 'opacity-100'}"
 				>
 					{#if history}
-						<SmokepingChart {history} sources={chartSources} height={220} {yScale} />
+						<SmokepingChart
+							{history}
+							sources={chartSources}
+							height={220}
+							{yScale}
+							probe={target?.probe}
+						/>
 					{:else}
 						<div class="skullet-block h-full w-full rounded"></div>
 					{/if}

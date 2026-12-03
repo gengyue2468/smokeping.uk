@@ -20,15 +20,17 @@
 		<script>
 			(function () {
 				try {
-					var stored = localStorage.getItem('theme');
+					var raw = localStorage.getItem('smokeping:state');
+					var persisted = raw ? JSON.parse(raw).state || {} : {};
+					var storedTheme = persisted.theme;
 					var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-					var isDark = stored === 'dark' || (stored !== 'light' && prefersDark);
+					var isDark = storedTheme === 'dark' || (storedTheme !== 'light' && prefersDark);
 					document.documentElement.classList.toggle('dark', isDark);
-					var font = localStorage.getItem('smokeping:font');
+					var font = persisted.font;
 					if (font === 'mono' || font === 'sans' || font === 'serif') {
 						document.documentElement.dataset.font = font;
 					}
-					var locale = localStorage.getItem('smokeping:locale');
+					var locale = persisted.locale;
 					if (locale === 'en' || locale === 'zh-CN') {
 						document.documentElement.lang = locale;
 					}

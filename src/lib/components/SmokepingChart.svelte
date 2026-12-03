@@ -5,6 +5,7 @@
 		HKT_TIMEZONE,
 		formatHktAxisTicks,
 		formatHktDateTime,
+		getProbeTerms,
 		preferences,
 		t,
 		theme,
@@ -18,9 +19,12 @@
 		sources: SmokepingSource[];
 		height?: number;
 		yScale?: 'zero' | 'auto';
+		probe?: string | null;
 	}
 
-	let { history, sources, height = 340, yScale = 'zero' }: Props = $props();
+	let { history, sources, height = 340, yScale = 'zero', probe = null }: Props = $props();
+
+	const probeTerms = $derived(getProbeTerms(probe));
 
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let uplotInstance: uPlot | null = null;
@@ -555,11 +559,11 @@
 						<span class="font-medium text-ink">{formatMs(r.medianMs)}</span>
 					</div>
 					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">Range</span>
+						<span class="text-ink-secondary">{t('chart.hoverRange')}</span>
 						<span class="text-ink">{formatMs(r.minMs)} – {formatMs(r.maxMs)}</span>
 					</div>
 					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">Loss</span>
+						<span class="text-ink-secondary">{probeTerms.shortLossHeader}</span>
 						<span
 							class={(r.lossPercent ?? 0) >= 50
 								? 'font-medium text-notion-red'
