@@ -722,7 +722,7 @@
 		size="xl"
 		flush
 	>
-		<div class="grid max-h-[calc(82vh-2.25rem)] grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)]">
+		<div class="grid max-h-[calc(82svh-2.25rem)] grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)]">
 			<!-- Left selector list -->
 			<div
 				class="sidebar-scroll max-h-56 space-y-0.5 overflow-y-auto border-b border-line-subtle p-2.5 md:max-h-none md:border-r md:border-b-0"

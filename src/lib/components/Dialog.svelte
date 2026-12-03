@@ -99,7 +99,7 @@
 						<div
 							in:panelTransition={{ duration: 190 }}
 							out:panelTransition={{ duration: 140 }}
-							class="flex max-h-[88vh] flex-col overflow-hidden rounded-md border border-line bg-surface text-ink sm:max-h-[82vh]"
+							class="flex max-h-[88svh] flex-col overflow-hidden rounded-md border border-line bg-surface text-ink sm:max-h-[82svh]"
 							style="box-shadow: var(--shadow-popover);"
 						>
 							<!-- Notion Center Peek header -->

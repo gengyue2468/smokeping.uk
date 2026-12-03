@@ -440,7 +440,7 @@
 <div
 	bind:this={spacerEl}
 	aria-hidden="true"
-	class="h-screen shrink-0"
+	class="h-svh shrink-0"
 	style="width: {isDockedSpacer ? `${SIDEBAR_WIDTH}px` : '0px'};"
 ></div>
 
