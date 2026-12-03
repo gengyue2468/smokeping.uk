@@ -108,7 +108,22 @@
 		</div>
 	</section>
 
-	{#if chartTabItems.length > 0 || smokepingStore.probeSources.length > 0}
+	{#if smokepingStore.loadingManifest && !smokepingStore.manifest}
+		<div class="space-y-2 border-b border-line-subtle pb-2">
+			<div class="flex items-center justify-between gap-4">
+				<div class="flex items-center gap-2">
+					{#each [0, 1, 2, 3, 4] as idx (idx)}
+						<SkeletonBox width="64px" height="22px" radius="4px" />
+					{/each}
+				</div>
+				<div class="hidden items-center gap-1.5 sm:flex">
+					{#each [0, 1, 2, 3] as idx (idx)}
+						<SkeletonBox width="52px" height="22px" radius="4px" />
+					{/each}
+				</div>
+			</div>
+		</div>
+	{:else if chartTabItems.length > 0 || smokepingStore.probeSources.length > 0}
 		<div class="space-y-2">
 			<div
 				class="flex flex-col gap-1.5 border-b border-line-subtle sm:flex-row sm:items-center sm:justify-between sm:gap-4"

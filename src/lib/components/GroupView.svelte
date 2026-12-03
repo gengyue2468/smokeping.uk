@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { SkeletonBox } from 'skullet/svelte';
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
+		getProbeTerms,
 		preferences,
 		smokepingStore,
 		t,
@@ -45,6 +47,8 @@
 		...smokepingStore.probeSources.map((s) => ({ id: s.id, label: s.name }))
 	]);
 
+	const isSummaryLoading = $derived(smokepingStore.loadingSummary && !smokepingStore.summary);
+
 	function setSource(id: string) {
 		void goto(targetHref(groupId, { source: id === '__all__' ? null : id }), { replace: true });
 	}
@@ -73,9 +77,13 @@
 </script>
 
 <div class="mx-auto {preferences.containerClass} space-y-6 pb-10">
-	<section class="flex flex-wrap items-baseline justify-between gap-2">
-		<h1 class="text-lg font-semibold tracking-tight text-ink">
-			<TargetLabel text={containerTarget?.title ?? containerTarget?.menu ?? groupId} iconClass="size-4" />
+	<section class="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+		<h1 class="min-w-0 max-w-full text-lg font-semibold tracking-tight text-ink">
+			<TargetLabel
+				text={containerTarget?.title ?? containerTarget?.menu ?? groupId}
+				iconClass="size-4"
+				class="max-w-full"
+			/>
 		</h1>
 		<span class="text-xs text-ink-muted tabular-nums">
 			{t('common.targetsCount', { count: totalTargets })}
@@ -156,34 +164,40 @@
 											? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
 											: undefined}
 										<td class="px-2 py-1.5 text-right whitespace-nowrap">
-											<span
-												class="inline-flex items-center justify-end gap-1 rounded-sm px-1.5 py-0.5 tabular-nums {sampleCellClass(
-													sample
-												)}"
-											>
-												{#if !sample || !sample.available}
-													<span>—</span>
-												{:else if (sample.lossPercent ?? 0) >= 100}
-													<span>100% loss</span>
-												{:else}
-													<span>
-														{#if sample.medianMs !== null}
-															{formatMsNum(sample.medianMs)}<span
-																class="ml-0.5 text-[10px] text-ink-muted"
-															>
-																ms
-															</span>
-														{:else}
-															—
-														{/if}
-													</span>
-													{#if (sample.lossPercent ?? 0) > 0}
-														<span class="text-[10px] opacity-85">
-															({formatPercent(sample.lossPercent)})
+											{#if isSummaryLoading}
+												<span class="inline-flex items-center justify-end py-0.5">
+													<SkeletonBox width="44px" height="14px" radius="3px" />
+												</span>
+											{:else}
+												<span
+													class="inline-flex items-center justify-end gap-1 rounded-sm px-1.5 py-0.5 tabular-nums {sampleCellClass(
+														sample
+													)}"
+												>
+													{#if !sample || !sample.available}
+														<span>—</span>
+													{:else if (sample.lossPercent ?? 0) >= 100}
+														<span>{t(getProbeTerms(item.probe).fullLossKey, { pct: 100 })}</span>
+													{:else}
+														<span>
+															{#if sample.medianMs !== null}
+																{formatMsNum(sample.medianMs)}<span
+																	class="ml-0.5 text-[10px] text-ink-muted"
+																>
+																	ms
+																</span>
+															{:else}
+																—
+															{/if}
 														</span>
+														{#if (sample.lossPercent ?? 0) > 0}
+															<span class="text-[10px] opacity-85">
+																({formatPercent(sample.lossPercent)})
+															</span>
+														{/if}
 													{/if}
-												{/if}
-											</span>
+												</span>
+											{/if}
 										</td>
 									{/each}
 								</tr>

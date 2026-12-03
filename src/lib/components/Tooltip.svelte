@@ -57,7 +57,7 @@
 	{/if}
 
 	<BitsTooltip.Portal>
-		<BitsTooltip.Content {side} {sideOffset} class="z-50">
+		<BitsTooltip.Content {side} {sideOffset} class="z-[80]">
 			<div
 				use:tooltipMotion={side}
 				class="rounded border border-line bg-surface-elevated px-2 py-1 text-xs text-ink shadow-sm"

@@ -20,6 +20,8 @@
 	import {
 		NAV_ITEMS,
 		SAMPLE_SIDEBAR_GROUPS,
+		appState,
+		appStore,
 		i18n,
 		itemHref,
 		preferences,
@@ -71,13 +73,10 @@
 	let spacerEl = $state<HTMLDivElement | null>(null);
 	let asideEl = $state<HTMLElement | null>(null);
 	let openMenuId = $state<string | null>(null);
-	let collapsedGroups = $state<Record<string, boolean>>({});
+	const collapsedGroups = $derived(appState.state.collapsedGroups);
 
 	function toggleGroup(groupId: string) {
-		collapsedGroups = {
-			...collapsedGroups,
-			[groupId]: !collapsedGroups[groupId]
-		};
+		appStore.getState().toggleGroupCollapsed(groupId);
 	}
 
 	function groupCollapse(node: Element): TransitionConfig {

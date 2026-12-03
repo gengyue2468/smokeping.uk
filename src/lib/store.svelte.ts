@@ -1,0 +1,102 @@
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { createStore } from 'zustand/vanilla';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type FontStack = 'mono' | 'sans' | 'serif';
+export type Locale = 'en' | 'zh-CN';
+export type RefreshInterval = 'off' | '30s' | '1m' | '5m';
+
+export interface AppPersistedState {
+	theme: ThemeMode;
+	font: FontStack;
+	fullWidth: boolean;
+	locale: Locale;
+	refreshInterval: RefreshInterval;
+	sidebarOpen: boolean;
+	collapsedGroups: Record<string, boolean>;
+}
+
+export interface AppStoreState extends AppPersistedState {
+	setTheme: (next: ThemeMode) => void;
+	setFont: (next: FontStack) => void;
+	setFullWidth: (next: boolean) => void;
+	toggleFullWidth: () => void;
+	setLocale: (next: Locale) => void;
+	setRefreshInterval: (next: RefreshInterval) => void;
+	setSidebarOpen: (next: boolean) => void;
+	toggleSidebarOpen: () => void;
+	toggleGroupCollapsed: (groupId: string) => void;
+}
+
+export const APP_STORAGE_KEY = 'smokeping:state';
+
+const memoryStorage: Storage = {
+	length: 0,
+	clear() {},
+	getItem() {
+		return null;
+	},
+	key() {
+		return null;
+	},
+	removeItem() {},
+	setItem() {}
+};
+
+export const appStore = createStore<AppStoreState>()(
+	persist(
+		(set) => ({
+			theme: 'system',
+			font: 'mono',
+			fullWidth: false,
+			locale: 'en',
+			refreshInterval: '5m',
+			sidebarOpen: true,
+			collapsedGroups: {},
+
+			setTheme: (next) => set({ theme: next }),
+			setFont: (next) => set({ font: next }),
+			setFullWidth: (next) => set({ fullWidth: next }),
+			toggleFullWidth: () => set((s) => ({ fullWidth: !s.fullWidth })),
+			setLocale: (next) => set({ locale: next }),
+			setRefreshInterval: (next) => set({ refreshInterval: next }),
+			setSidebarOpen: (next) => set({ sidebarOpen: next }),
+			toggleSidebarOpen: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+			toggleGroupCollapsed: (groupId) =>
+				set((s) => ({
+					collapsedGroups: {
+						...s.collapsedGroups,
+						[groupId]: !s.collapsedGroups[groupId]
+					}
+				}))
+		}),
+		{
+			name: APP_STORAGE_KEY,
+			version: 1,
+			storage: createJSONStorage(() =>
+				typeof window !== 'undefined' ? window.localStorage : memoryStorage
+			),
+			partialize: (state): AppPersistedState => ({
+				theme: state.theme,
+				font: state.font,
+				fullWidth: state.fullWidth,
+				locale: state.locale,
+				refreshInterval: state.refreshInterval,
+				sidebarOpen: state.sidebarOpen,
+				collapsedGroups: state.collapsedGroups
+			})
+		}
+	)
+);
+
+class ReactiveAppState {
+	state = $state<AppStoreState>(appStore.getState());
+
+	constructor() {
+		appStore.subscribe((next) => {
+			this.state = next;
+		});
+	}
+}
+
+export const appState = new ReactiveAppState();

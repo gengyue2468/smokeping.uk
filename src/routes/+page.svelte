@@ -13,6 +13,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		chartHref,
+		getProbeTerms,
 		groupHref,
 		preferences,
 		smokepingStore,
@@ -667,7 +668,7 @@
 																{#if !sample || !sample.available}
 																	<span>—</span>
 																{:else if (sample.lossPercent ?? 0) >= 100}
-																	<span>100% loss</span>
+																	<span>{t(getProbeTerms(item.probe).fullLossKey, { pct: 100 })}</span>
 																{:else}
 																	<span>
 																		{#if sample.medianMs !== null}

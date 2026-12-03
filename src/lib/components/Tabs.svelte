@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight } from 'svelte-radix';
-	import { i18n, preferences, type FontStack, type Locale } from '#lib';
+	import { i18n, preferences, t, type FontStack, type Locale } from '#lib';
 
 	export interface TabItem {
 		id: string;
@@ -15,6 +15,7 @@
 		ariaLabel?: string;
 		bordered?: boolean;
 		compact?: boolean;
+		surface?: 'default' | 'elevated';
 	}
 
 	let {
@@ -23,7 +24,8 @@
 		onChange,
 		ariaLabel = 'Tabs',
 		bordered = true,
-		compact = false
+		compact = false,
+		surface = 'default'
 	}: Props = $props();
 
 	let scrollEl = $state<HTMLDivElement | null>(null);
@@ -146,16 +148,22 @@
 	}
 </script>
 
-<div class="relative max-w-full min-w-0 {bordered ? 'border-b border-line-subtle' : ''}">
+<div class="relative isolate max-w-full min-w-0 {bordered ? 'border-b border-line-subtle' : ''}">
 	{#if canScrollLeft}
 		<div
-			class="pointer-events-none absolute top-0 bottom-0 left-0 z-20 flex items-start bg-gradient-to-r from-surface via-surface/90 to-transparent pr-3"
+			class="pointer-events-none absolute top-0 bottom-0 left-0 z-10 flex items-start bg-gradient-to-r pr-3 {surface ===
+			'elevated'
+				? 'from-surface-elevated via-surface-elevated/90 to-transparent'
+				: 'from-surface via-surface/90 to-transparent'}"
 		>
 			<button
 				type="button"
 				onclick={() => scrollTabs(-1)}
-				aria-label="Scroll tabs left"
-				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle bg-surface text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
+				aria-label={t('common.scrollTabsLeft')}
+				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 {surface ===
+				'elevated'
+					? 'bg-surface-elevated'
+					: 'bg-surface'}"
 			>
 				<ChevronLeft class="size-3.5" />
 			</button>
@@ -197,7 +205,7 @@
 					role="tab"
 					aria-selected={active}
 					onclick={() => onChange(item.id)}
-					class="relative z-10 inline-flex h-6 shrink-0 items-center rounded text-xs whitespace-nowrap transition-colors {compact
+					class="relative z-[1] inline-flex h-6 shrink-0 items-center rounded text-xs whitespace-nowrap transition-colors {compact
 						? 'px-2 tabular-nums'
 						: 'px-2.5'} {active
 						? 'font-medium text-ink'
@@ -214,13 +222,19 @@
 
 	{#if canScrollRight}
 		<div
-			class="pointer-events-none absolute top-0 right-0 bottom-0 z-20 flex items-start bg-gradient-to-l from-surface via-surface/90 to-transparent pl-3"
+			class="pointer-events-none absolute top-0 right-0 bottom-0 z-10 flex items-start bg-gradient-to-l pl-3 {surface ===
+			'elevated'
+				? 'from-surface-elevated via-surface-elevated/90 to-transparent'
+				: 'from-surface via-surface/90 to-transparent'}"
 		>
 			<button
 				type="button"
 				onclick={() => scrollTabs(1)}
-				aria-label="Scroll tabs right"
-				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle bg-surface text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
+				aria-label={t('common.scrollTabsRight')}
+				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 {surface ===
+				'elevated'
+					? 'bg-surface-elevated'
+					: 'bg-surface'}"
 			>
 				<ChevronRight class="size-3.5" />
 			</button>

@@ -69,7 +69,7 @@
 		},
 		{
 			id: 'email',
-			label: 'Email',
+			label: t('layout.shareEmail'),
 			href: `mailto:?subject=${encodeURIComponent(shareText)}&body=${encodeURIComponent(shareUrl)}`
 		}
 	]);
