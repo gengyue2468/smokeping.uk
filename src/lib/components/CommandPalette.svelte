@@ -495,14 +495,14 @@
 				{#if isOpen}
 					<div
 						{...props}
-						class="fixed top-[6vh] left-1/2 z-50 w-[calc(100vw-1.25rem)] -translate-x-1/2 transition-[max-width] duration-200 ease-out outline-none sm:top-[10vh] sm:w-[calc(100vw-2rem)] {showPreview
+						class="fixed top-[6svh] left-1/2 z-50 w-[calc(100vw-1.25rem)] -translate-x-1/2 transition-[max-width] duration-200 ease-out outline-none sm:top-[10svh] sm:w-[calc(100vw-2rem)] {showPreview
 							? 'max-w-4xl'
 							: 'max-w-2xl'}"
 					>
 						<div
 							in:panelTransition={{ duration: 180 }}
 							out:panelTransition={{ duration: 130 }}
-							class="flex h-[82vh] max-h-[620px] flex-col overflow-hidden rounded-md border border-line bg-surface-elevated text-ink sm:h-[74vh]"
+							class="flex h-[82svh] max-h-[620px] flex-col overflow-hidden rounded-md border border-line bg-surface-elevated text-ink sm:h-[74svh]"
 							style="box-shadow: var(--shadow-popover);"
 						>
 							<BitsDialog.Title class="sr-only">{t('palette.title')}</BitsDialog.Title>

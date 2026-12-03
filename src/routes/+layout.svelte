@@ -373,7 +373,7 @@
 
 <SkulletProvider theme={skulletTheme} mode={theme.resolved} reveal="together">
 	<BitsTooltip.Provider delayDuration={300}>
-		<div class="flex h-screen overflow-hidden bg-surface text-ink">
+		<div class="flex h-svh overflow-hidden overscroll-none bg-surface text-ink">
 			<!-- Left-edge hover hotzone for Notion-style peek when collapsed (desktop only) -->
 			{#if !isMobile && !sidebarOpen && !sidebarPeeking}
 				<div
