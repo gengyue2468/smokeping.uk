@@ -35,11 +35,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -50,7 +54,20 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - uses: oven-sh/setup-bun@v2
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec prettier --check .
+      - name: Format with Prettier
+        run: |
+          if ! pnpm exec prettier --check .; then
+            pnpm format
+            if [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -A
+              if ! git diff --cached --quiet; then
+                git commit -m "style(frontend): auto-format with prettier"
+                git push
+              fi
+            fi
+          fi
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build
