@@ -23,6 +23,7 @@
 		resolveGroupLabel,
 		resolveNavDisplay,
 		resolveSourceLabel,
+		resolveTargetLabel,
 		smokepingStore,
 		t,
 		targetHref,
@@ -349,7 +350,9 @@
 	}
 
 	function targetLabel(targetId: string): string {
-		return smokepingStore.targetById.get(targetId)?.menu ?? targetId.split('.').pop() ?? targetId;
+		const raw =
+			smokepingStore.targetById.get(targetId)?.menu ?? targetId.split('.').pop() ?? targetId;
+		return resolveTargetLabel(targetId, raw, i18n.locale);
 	}
 
 	function sourceMeta(sourceId: string): { name: string; color: string | null } {
@@ -668,7 +671,9 @@
 																	href={targetHref(tid, { source: selectedSourceId })}
 																	class="flex min-w-0 flex-1 items-center text-left text-ink hover:underline md:group-hover/row:pr-14"
 																>
-																	<TargetLabel text={item.label} />
+																	<TargetLabel
+																		text={resolveTargetLabel(tid, item.label, i18n.locale)}
+																	/>
 																</a>
 																<SidePeekButton targetId={tid} source={selectedSourceId} />
 															</div>

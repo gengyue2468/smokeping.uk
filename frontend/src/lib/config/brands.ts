@@ -4,6 +4,9 @@ export const BRAND_ICON_IDS = [
 	'alibaba',
 	'tencent',
 	'bunny',
+	'telecom',
+	'unicom',
+	'mobile',
 	'custom'
 ] as const;
 

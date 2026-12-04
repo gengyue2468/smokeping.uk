@@ -60,6 +60,7 @@
 		preferences,
 		resolveChartLabel,
 		resolveGroupLabel,
+		resolveTargetLabel,
 		sidePeek,
 		siteConfig,
 		smokepingStore,
@@ -177,7 +178,9 @@
 				const isLast = i === segments.length - 1;
 				const isContainer = !targetNode || targetNode.sources.length === 0;
 				const rawLabel = targetNode?.menu ?? segments[i];
-				const label = isContainer ? resolveGroupLabel(id, rawLabel, i18n.locale) : rawLabel;
+				const label = isContainer
+					? resolveGroupLabel(id, rawLabel, i18n.locale)
+					: resolveTargetLabel(id, rawLabel, i18n.locale);
 				const siblings: BreadcrumbSibling[] =
 					i === 0
 						? buildTopLevelSiblings(id)
@@ -191,7 +194,7 @@
 										label:
 											n.sources.length === 0
 												? resolveGroupLabel(n.id, n.menu, i18n.locale)
-												: n.menu,
+												: resolveTargetLabel(n.id, n.menu, i18n.locale),
 										href: targetHref(n.id),
 										active: n.id === id
 									}))

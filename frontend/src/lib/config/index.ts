@@ -21,11 +21,13 @@ export {
 	NAV_ICON_MATCHERS,
 	SECTION_ADAPTERS,
 	SOURCE_LABELS,
+	TARGET_LABELS,
 	resolveChartLabel,
 	resolveGroupLabel,
 	resolveNavDisplay,
 	resolveNavIcon,
 	resolveSourceLabel,
+	resolveTargetLabel,
 	type NavDisplayInfo,
 	type NavIconKind,
 	type SectionAdapter

@@ -12,6 +12,7 @@
 		i18n,
 		isCancelError,
 		resolveSourceLabel,
+		resolveTargetLabel,
 		smokepingApi,
 		smokepingStore,
 		t,
@@ -157,7 +158,7 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex min-w-0 items-baseline gap-2">
 			<h3 class="min-w-0 text-sm font-semibold text-ink">
-				<TargetLabel text={target?.title ?? targetId} />
+				<TargetLabel text={resolveTargetLabel(targetId, target?.title ?? targetId, i18n.locale)} />
 			</h3>
 			{#if target?.probe}
 				<span class="shrink-0 text-[11px] text-ink-muted">

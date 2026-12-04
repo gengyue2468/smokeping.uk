@@ -20,6 +20,7 @@
 		preferences,
 		resolveChartLabel,
 		resolveGroupLabel,
+		resolveTargetLabel,
 		siteConfig,
 		smokepingStore,
 		stripLabelPrefix,
@@ -163,10 +164,11 @@
 			for (const item of group.items) {
 				if (!item.targetId) continue;
 				const { badge, badgeTone, hasLoss } = targetSummaryBadge(item.targetId);
+				const localizedLabel = resolveTargetLabel(item.targetId, item.label, i18n.locale);
 				items.push({
 					id: item.id,
 					section: 'Targets',
-					label: item.label,
+					label: localizedLabel,
 					subtitle: localizedGroup,
 					badge,
 					badgeTone,
@@ -174,7 +176,7 @@
 					targetId: item.targetId,
 					href: targetHref(item.targetId),
 					keywords:
-						`${item.label} ${item.title} ${group.label} ${localizedGroup} ${item.targetId} ${item.probe ?? ''}`.toLowerCase()
+						`${item.label} ${localizedLabel} ${item.title} ${group.label} ${localizedGroup} ${item.targetId} ${item.probe ?? ''}`.toLowerCase()
 				});
 			}
 		}
