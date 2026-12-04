@@ -6,7 +6,10 @@
 		formatHktAxisTicks,
 		formatHktDateTime,
 		getProbeTerms,
+		i18n,
 		preferences,
+		resolveSourceLabel,
+		siteConfig,
 		t,
 		theme,
 		type SmokepingHistory,
@@ -97,6 +100,13 @@
 		const num = Number.parseInt(clean, 16);
 		if (Number.isNaN(num)) return null;
 		return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+	}
+
+	function sourceBadgeStyle(color: string | null | undefined): string {
+		if (!color) {
+			return 'color: var(--text-secondary); background-color: var(--bg-tertiary);';
+		}
+		return `color: color-mix(in srgb, ${color} 38%, var(--text-primary)); background-color: color-mix(in srgb, ${color} 12%, var(--bg-tertiary));`;
 	}
 
 	function rgbaFromColor(hex: string | null | undefined, alpha: number, isDark: boolean): string {
@@ -196,7 +206,7 @@
 				const meta = sourceMap.get(s.source);
 				const stroke = meta?.color ?? (isDark ? '#d4d4d4' : '#37352f');
 				return {
-					label: meta?.name ?? s.source,
+					label: resolveSourceLabel(meta ?? s.source, i18n.locale),
 					stroke,
 					width: singleMode ? 1.75 : 1.5,
 					spanGaps: false,
@@ -461,7 +471,7 @@
 							}
 							return {
 								sourceId: s.source,
-								name: meta?.name ?? s.source,
+								name: resolveSourceLabel(meta ?? s.source, i18n.locale),
 								color: meta?.color ?? (isDark ? '#d4d4d4' : '#37352f'),
 								medianMs: row ? row[0] : null,
 								minMs,
@@ -524,7 +534,7 @@
 			<button
 				type="button"
 				onclick={resetZoom}
-				class="absolute top-2 right-3 z-20 rounded border border-accent/30 bg-notion-blue-bg px-2 py-0.5 text-[11px] font-medium text-accent transition-opacity hover:opacity-90"
+				class="absolute top-2 right-3 z-20 rounded border border-accent/30 bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent transition-opacity hover:opacity-90"
 			>
 				{t('chart.resetZoom')}
 			</button>
@@ -535,7 +545,7 @@
 			aria-hidden="true"
 			class="pointer-events-none absolute right-1 bottom-2 text-[10px] leading-none text-ink-muted/80"
 		>
-			HKT
+			{siteConfig.timezoneLabel}
 		</span>
 	{/if}
 
@@ -555,7 +565,7 @@
 				{@const r = hover.rows[0]}
 				<div class="space-y-1 tabular-nums">
 					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">Median</span>
+						<span class="text-ink-secondary">{t('metric.median')}</span>
 						<span class="font-medium text-ink">{formatMs(r.medianMs)}</span>
 					</div>
 					<div class="flex items-center justify-between gap-4">
@@ -563,12 +573,12 @@
 						<span class="text-ink">{formatMs(r.minMs)} – {formatMs(r.maxMs)}</span>
 					</div>
 					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">{probeTerms.shortLossHeader}</span>
+						<span class="text-ink-secondary">{t(probeTerms.shortLossHeaderKey)}</span>
 						<span
 							class={(r.lossPercent ?? 0) >= 50
-								? 'font-medium text-notion-red'
+								? 'font-medium text-status-error'
 								: (r.lossPercent ?? 0) > 0
-									? 'text-notion-orange'
+									? 'text-status-warn'
 									: 'text-ink-secondary'}
 						>
 							{formatPercent(r.lossPercent)}
@@ -579,16 +589,17 @@
 				<div class="space-y-1 tabular-nums">
 					{#each hover.rows as r (r.sourceId)}
 						<div class="flex items-center justify-between gap-3">
-							<span class="inline-flex items-center gap-1.5 text-ink-secondary">
-								<span class="size-1.5 shrink-0 rounded-full" style="background-color: {r.color};"
-								></span>
+							<span
+								style={sourceBadgeStyle(r.color)}
+								class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] leading-none"
+							>
 								{r.name}
 							</span>
 							<span class="flex items-center gap-1.5">
 								<span class="font-medium text-ink">{formatMs(r.medianMs)}</span>
 								{#if (r.lossPercent ?? 0) > 0}
 									<span
-										class={(r.lossPercent ?? 0) >= 50 ? 'text-notion-red' : 'text-notion-orange'}
+										class={(r.lossPercent ?? 0) >= 50 ? 'text-status-error' : 'text-status-warn'}
 									>
 										({formatPercent(r.lossPercent)})
 									</span>
@@ -612,7 +623,7 @@
 	}
 
 	.smokeping-uplot :global(.u-select) {
-		background: var(--notion-blue-bg);
+		background: var(--accent-soft);
 		opacity: 0.45;
 	}
 </style>

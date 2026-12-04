@@ -27,27 +27,16 @@
 	/* Accent & Focus */
 	--accent: #2383e2;
 	--accent-hover: #0077d4;
+	--accent-soft: #e7f3f8;
 	--ring-focus: rgba(35, 131, 226, 0.45);
 
-	/* Notion semantic palette (text & soft bg) */
-	--notion-gray: #787774;
-	--notion-gray-bg: #f1f1ef;
-	--notion-brown: #9f6b53;
-	--notion-brown-bg: #f4eeee;
-	--notion-orange: #d9730d;
-	--notion-orange-bg: #fbecdd;
-	--notion-yellow: #cb912f;
-	--notion-yellow-bg: #fbf3db;
-	--notion-green: #448361;
-	--notion-green-bg: #edf3ec;
-	--notion-blue: #337ea9;
-	--notion-blue-bg: #e7f3f8;
-	--notion-purple: #9065b0;
-	--notion-purple-bg: #f6f3f9;
-	--notion-pink: #c14c8a;
-	--notion-pink-bg: #faf1f5;
-	--notion-red: #d44c47;
-	--notion-red-bg: #fdebec;
+	/* Semantic status colors */
+	--status-ok: #448361;
+	--status-ok-bg: #edf3ec;
+	--status-warn: #d9730d;
+	--status-warn-bg: #fbecdd;
+	--status-error: #d44c47;
+	--status-error-bg: #fdebec;
 
 	/* Shadows */
 	--shadow-sm: 0 1px 2px rgba(15, 15, 15, 0.04);
@@ -79,27 +68,16 @@
 	/* Accent & Focus */
 	--accent: #529cca;
 	--accent-hover: #6cb0d6;
+	--accent-soft: #203645;
 	--ring-focus: rgba(82, 156, 202, 0.5);
 
-	/* Notion semantic palette (text & soft bg) */
-	--notion-gray: #9b9b9b;
-	--notion-gray-bg: #2f2f2f;
-	--notion-brown: #ba856f;
-	--notion-brown-bg: #3b2f2b;
-	--notion-orange: #ffa344;
-	--notion-orange-bg: #493424;
-	--notion-yellow: #ffdc49;
-	--notion-yellow-bg: #463e22;
-	--notion-green: #4dab9a;
-	--notion-green-bg: #233b30;
-	--notion-blue: #529cca;
-	--notion-blue-bg: #203645;
-	--notion-purple: #9a6dd7;
-	--notion-purple-bg: #372b47;
-	--notion-pink: #e255a1;
-	--notion-pink-bg: #452638;
-	--notion-red: #ff7369;
-	--notion-red-bg: #4a2525;
+	/* Semantic status colors */
+	--status-ok: #4dab9a;
+	--status-ok-bg: #233b30;
+	--status-warn: #ffa344;
+	--status-warn-bg: #493424;
+	--status-error: #ff7369;
+	--status-error-bg: #4a2525;
 
 	/* Shadows */
 	--shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
@@ -138,26 +116,15 @@
 	/* Accent */
 	--color-accent: var(--accent);
 	--color-accent-hover: var(--accent-hover);
+	--color-accent-soft: var(--accent-soft);
 
-	/* Notion semantic colors: text-notion-blue, bg-notion-blue-bg, etc. */
-	--color-notion-gray: var(--notion-gray);
-	--color-notion-gray-bg: var(--notion-gray-bg);
-	--color-notion-brown: var(--notion-brown);
-	--color-notion-brown-bg: var(--notion-brown-bg);
-	--color-notion-orange: var(--notion-orange);
-	--color-notion-orange-bg: var(--notion-orange-bg);
-	--color-notion-yellow: var(--notion-yellow);
-	--color-notion-yellow-bg: var(--notion-yellow-bg);
-	--color-notion-green: var(--notion-green);
-	--color-notion-green-bg: var(--notion-green-bg);
-	--color-notion-blue: var(--notion-blue);
-	--color-notion-blue-bg: var(--notion-blue-bg);
-	--color-notion-purple: var(--notion-purple);
-	--color-notion-purple-bg: var(--notion-purple-bg);
-	--color-notion-pink: var(--notion-pink);
-	--color-notion-pink-bg: var(--notion-pink-bg);
-	--color-notion-red: var(--notion-red);
-	--color-notion-red-bg: var(--notion-red-bg);
+	/* Semantic status colors */
+	--color-status-ok: var(--status-ok);
+	--color-status-ok-bg: var(--status-ok-bg);
+	--color-status-warn: var(--status-warn);
+	--color-status-warn-bg: var(--status-warn-bg);
+	--color-status-error: var(--status-error);
+	--color-status-error-bg: var(--status-error-bg);
 }
 
 @layer base {
@@ -202,7 +169,7 @@
 	}
 
 	::selection {
-		background-color: var(--notion-blue-bg);
+		background-color: var(--accent-soft);
 		color: var(--text-primary);
 	}
 

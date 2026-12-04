@@ -1,9 +1,11 @@
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
+import { detectBrowserLocale, siteConfig, type Locale } from './config/index.js';
+import type { SmokepingRange } from './smokeping.js';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type FontStack = 'mono' | 'sans' | 'serif';
-export type Locale = 'en' | 'zh-CN';
+export type { Locale };
 export type RefreshInterval = 'off' | '30s' | '1m' | '5m';
 
 export interface AppPersistedState {
@@ -14,6 +16,8 @@ export interface AppPersistedState {
 	refreshInterval: RefreshInterval;
 	sidebarOpen: boolean;
 	collapsedGroups: Record<string, boolean>;
+	preferredSource: string;
+	preferredRange: SmokepingRange;
 }
 
 export interface AppStoreState extends AppPersistedState {
@@ -26,6 +30,8 @@ export interface AppStoreState extends AppPersistedState {
 	setSidebarOpen: (next: boolean) => void;
 	toggleSidebarOpen: () => void;
 	toggleGroupCollapsed: (groupId: string) => void;
+	setPreferredSource: (next: string) => void;
+	setPreferredRange: (next: SmokepingRange) => void;
 }
 
 export const APP_STORAGE_KEY = 'smokeping:state';
@@ -46,13 +52,15 @@ const memoryStorage: Storage = {
 export const appStore = createStore<AppStoreState>()(
 	persist(
 		(set) => ({
-			theme: 'system',
-			font: 'mono',
-			fullWidth: false,
-			locale: 'en',
-			refreshInterval: '5m',
+			theme: siteConfig.defaults.theme,
+			font: siteConfig.defaults.font,
+			fullWidth: siteConfig.defaults.fullWidth,
+			locale: detectBrowserLocale(siteConfig.defaults.locale),
+			refreshInterval: siteConfig.defaults.refreshInterval,
 			sidebarOpen: true,
 			collapsedGroups: {},
+			preferredSource: siteConfig.defaults.preferredSource,
+			preferredRange: siteConfig.defaults.preferredRange,
 
 			setTheme: (next) => set({ theme: next }),
 			setFont: (next) => set({ font: next }),
@@ -68,7 +76,9 @@ export const appStore = createStore<AppStoreState>()(
 						...s.collapsedGroups,
 						[groupId]: !s.collapsedGroups[groupId]
 					}
-				}))
+				})),
+			setPreferredSource: (next) => set({ preferredSource: next }),
+			setPreferredRange: (next) => set({ preferredRange: next })
 		}),
 		{
 			name: APP_STORAGE_KEY,
@@ -83,7 +93,9 @@ export const appStore = createStore<AppStoreState>()(
 				locale: state.locale,
 				refreshInterval: state.refreshInterval,
 				sidebarOpen: state.sidebarOpen,
-				collapsedGroups: state.collapsedGroups
+				collapsedGroups: state.collapsedGroups,
+				preferredSource: state.preferredSource,
+				preferredRange: state.preferredRange
 			})
 		}
 	)

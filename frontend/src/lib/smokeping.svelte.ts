@@ -1,6 +1,12 @@
 import { isCancelError } from './http.js';
 import { t } from './i18n.svelte.js';
-import { buildSidebarGroups, type NavId, type SidebarGroup } from './navigation.js';
+import {
+	buildNavItems,
+	buildSidebarGroups,
+	type NavId,
+	type NavItem,
+	type SidebarGroup
+} from './navigation.js';
 import {
 	smokepingApi,
 	type SmokepingManifest,
@@ -48,6 +54,7 @@ class SmokepingStore {
 	refreshInterval = $derived<RefreshInterval>(appState.state.refreshInterval);
 	refreshTick = $state(0);
 
+	navItems = $derived<NavItem[]>(buildNavItems(this.manifest));
 	sidebarGroups = $derived<SidebarGroup[]>(this.manifest ? buildSidebarGroups(this.manifest) : []);
 
 	probeSources = $derived<SmokepingSource[]>(

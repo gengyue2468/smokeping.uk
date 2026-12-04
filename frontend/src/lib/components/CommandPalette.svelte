@@ -4,7 +4,7 @@
 	import { Dialog as BitsDialog } from 'bits-ui';
 	import {
 		Check,
-		ExternalLink,
+		ArrowTopRight,
 		Link2,
 		MagnifyingGlass,
 		MixerHorizontal,
@@ -18,6 +18,9 @@
 		chartHref,
 		i18n,
 		preferences,
+		resolveChartLabel,
+		resolveGroupLabel,
+		siteConfig,
 		smokepingStore,
 		stripLabelPrefix,
 		t,
@@ -105,14 +108,6 @@
 		};
 	}
 
-	function previewSwap(_node: Element): TransitionConfig {
-		return {
-			duration: 140,
-			easing: easeOutExpo,
-			css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * 4}px);`
-		};
-	}
-
 	function formatMsNum(value: number): string {
 		if (value < 10) return value.toFixed(2);
 		if (value < 100) return value.toFixed(1);
@@ -164,6 +159,7 @@
 		// 1. Leaf targets
 		for (const group of smokepingStore.sidebarGroups) {
 			if (group.navId === 'chart') continue;
+			const localizedGroup = resolveGroupLabel(group.id, group.label, i18n.locale);
 			for (const item of group.items) {
 				if (!item.targetId) continue;
 				const { badge, badgeTone, hasLoss } = targetSummaryBadge(item.targetId);
@@ -171,14 +167,14 @@
 					id: item.id,
 					section: 'Targets',
 					label: item.label,
-					subtitle: group.label,
+					subtitle: localizedGroup,
 					badge,
 					badgeTone,
 					hasLoss,
 					targetId: item.targetId,
 					href: targetHref(item.targetId),
 					keywords:
-						`${item.label} ${item.title} ${group.label} ${item.targetId} ${item.probe ?? ''}`.toLowerCase()
+						`${item.label} ${item.title} ${group.label} ${localizedGroup} ${item.targetId} ${item.probe ?? ''}`.toLowerCase()
 				});
 			}
 		}
@@ -188,20 +184,25 @@
 			for (const t of manifest.targets) {
 				if (t.id === '' || t.sources.length > 0) continue;
 				const parentTarget = t.parent ? smokepingStore.targetById.get(t.parent) : null;
+				const localizedLabel = resolveGroupLabel(t.id, t.menu, i18n.locale);
+				const localizedParent = parentTarget
+					? resolveGroupLabel(parentTarget.id, parentTarget.menu, i18n.locale)
+					: undefined;
 				items.push({
 					id: `group:${t.id}`,
 					section: 'Groups',
-					label: t.menu,
-					subtitle: parentTarget?.menu,
+					label: localizedLabel,
+					subtitle: localizedParent,
 					groupId: t.id,
 					href: targetHref(t.id),
-					keywords: `${t.menu} ${t.title} ${t.id} group`.toLowerCase()
+					keywords: `${t.menu} ${localizedLabel} ${t.title} ${t.id} group`.toLowerCase()
 				});
 			}
 
 			// 3. Rankings
 			for (const chart of manifest.presentation.charts) {
-				const label = chart.title ?? chart.menu ?? chart.id;
+				const rawLabel = chart.title ?? chart.menu ?? chart.id;
+				const label = resolveChartLabel(chart.id, rawLabel, i18n.locale);
 				items.push({
 					id: `chart:${chart.id}`,
 					section: 'Rankings',
@@ -209,7 +210,7 @@
 					subtitle: `Top ${chart.limit} / ${chart.unit}`,
 					chartId: chart.id,
 					href: chartHref(chart.id),
-					keywords: `${label} ${chart.menu ?? ''} ${chart.id} chart ranking 排行 榜单`.toLowerCase()
+					keywords: `${label} ${rawLabel} ${chart.menu ?? ''} ${chart.id} chart ranking 排行 榜单`.toLowerCase()
 				});
 			}
 		}
@@ -320,6 +321,17 @@
 				action: () => {
 					i18n.set('en');
 					toast.info(t('toast.languageChanged', { label: 'English' }));
+				}
+			},
+			{
+				id: 'cmd:lang-zh-tw',
+				section: 'Commands',
+				label: t('cmd.langZhTw'),
+				description: t('cmd.langZhTwDesc'),
+				keywords: 'language chinese zh tw hk hant i18n 语言 語言 中文 繁体 繁體 正体 正體',
+				action: () => {
+					i18n.set('zh-TW');
+					toast.info(t('toast.languageChanged', { label: '正體中文' }));
 				}
 			},
 			{
@@ -505,7 +517,9 @@
 							class="flex h-[82svh] max-h-[620px] flex-col overflow-hidden rounded-md border border-line bg-surface-elevated text-ink sm:h-[74svh]"
 							style="box-shadow: var(--shadow-popover);"
 						>
-							<BitsDialog.Title class="sr-only">{t('palette.title')}</BitsDialog.Title>
+							<BitsDialog.Title class="sr-only"
+								>{t('palette.title', { site: siteConfig.title })}</BitsDialog.Title
+							>
 
 							<!-- Top Notion search input bar -->
 							<div
@@ -517,8 +531,8 @@
 									bind:value={query}
 									onkeydown={handleInputKeydown}
 									type="text"
-									placeholder={t('palette.placeholder')}
-									aria-label={t('palette.title')}
+									placeholder={t('palette.placeholder', { site: siteConfig.title })}
+									aria-label={t('palette.title', { site: siteConfig.title })}
 									class="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-muted focus:outline-none"
 								/>
 
@@ -536,7 +550,7 @@
 													? t('palette.hidePreview')
 													: t('palette.showPreview')}
 												class="hidden size-6 items-center justify-center rounded transition-colors md:flex {showPreview
-													? 'bg-notion-blue-bg text-accent'
+													? 'bg-accent-soft text-accent'
 													: 'text-ink-muted hover:bg-surface-hover hover:text-ink'}"
 											>
 												<PanelRight class="size-3.5" />
@@ -557,7 +571,7 @@
 													? t('palette.hideFilters')
 													: t('palette.showFilters')}
 												class="flex size-6 items-center justify-center rounded transition-colors {showFilters
-													? 'bg-notion-blue-bg text-accent'
+													? 'bg-accent-soft text-accent'
 													: 'text-ink-muted hover:bg-surface-hover hover:text-ink'}"
 											>
 												<MixerHorizontal class="size-3.5" />
@@ -587,10 +601,10 @@
 										type="button"
 										onclick={() => (lossOnly = !lossOnly)}
 										class="mb-1.5 inline-flex h-6 items-center rounded px-2 text-[11px] transition-colors {lossOnly
-											? 'bg-notion-red-bg/80 font-medium text-notion-red'
+											? 'bg-status-error-bg/80 font-medium text-status-error'
 											: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 									>
-										Loss &gt; 0%
+										{t('palette.lossOnly')}
 									</button>
 								</div>
 							{/if}
@@ -638,9 +652,9 @@
 																<span
 																	class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] tabular-nums {item.badgeTone ===
 																	'danger'
-																		? 'bg-notion-red-bg/70 text-notion-red'
+																		? 'bg-status-error-bg/70 text-status-error'
 																		: item.badgeTone === 'warn'
-																			? 'bg-notion-orange-bg/60 text-notion-orange'
+																			? 'bg-status-warn-bg/60 text-status-warn'
 																			: 'text-ink-muted'}"
 																>
 																	{item.badge}
@@ -683,7 +697,7 @@
 																	class="flex size-6 items-center justify-center text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
 																>
 																	{#if copied}
-																		<Check class="size-3 text-notion-green" />
+																		<Check class="size-3 text-status-ok" />
 																	{:else}
 																		<Link2 class="size-3" />
 																	{/if}
@@ -701,7 +715,7 @@
 																	aria-label={t('common.openInNewTab')}
 																	class="flex size-6 items-center justify-center text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
 																>
-																	<ExternalLink class="size-3" />
+																	<ArrowTopRight class="size-3" />
 																</a>
 															{/snippet}
 														</Tooltip>
@@ -710,7 +724,7 @@
 											{/if}
 
 											{#key activeItem?.id}
-												<div in:previewSwap class="flex min-w-0 flex-1 flex-col">
+												<div class="flex min-w-0 flex-1 flex-col">
 													{#if !activeItem}
 														<div
 															class="flex flex-1 items-center justify-center text-xs text-ink-muted"

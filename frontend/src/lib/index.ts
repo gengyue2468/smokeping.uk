@@ -5,7 +5,40 @@ export {
 	type AppPersistedState,
 	type AppStoreState
 } from './store.svelte.js';
-export { parseLabelPrefix, stripLabelPrefix, type BrandIconId, type ParsedLabel } from './label.js';
+export {
+	BRAND_ICON_IDS,
+	CHART_LABELS,
+	GROUP_LABELS,
+	NAV_ICON_MATCHERS,
+	PROBE_MATCHERS,
+	PROBE_TERMS,
+	SECTION_ADAPTERS,
+	SOURCE_LABELS,
+	compareChartIds,
+	getProbeTerms,
+	parseLabelPrefix,
+	pickLocalized,
+	resolveChartLabel,
+	resolveGroupLabel,
+	resolveNavDisplay,
+	resolveNavIcon,
+	resolveProbeCategory,
+	resolveSourceLabel,
+	siteConfig,
+	stripLabelPrefix,
+	type BannerLink,
+	type BannerLinkIcon,
+	type BrandIconId,
+	type LocalizedText,
+	type NavDisplayInfo,
+	type NavIconKind,
+	type ParsedLabel,
+	type ProbeCategory,
+	type ProbeTerminology,
+	type SectionAdapter,
+	type SiteBannerConfig,
+	type SiteConfig
+} from './config/index.js';
 export { i18n, t, LOCALES, type Locale, type MessageKey } from './i18n.svelte.js';
 export { HKT_TIMEZONE, formatHktAxisTicks, formatHktDateTime, formatHktTime } from './time.js';
 export { sidePeek } from './peek.svelte.js';
@@ -21,12 +54,6 @@ export {
 	isHttpError,
 	type HttpErrorOptions
 } from './http.js';
-export {
-	getProbeTerms,
-	resolveProbeCategory,
-	type ProbeCategory,
-	type ProbeTerminology
-} from './probes.js';
 export {
 	smokepingApi,
 	type SmokepingArchive,
@@ -49,9 +76,10 @@ export {
 	type SmokepingTarget
 } from './smokeping.js';
 export {
-	NAV_ITEMS,
+	DEFAULT_NAV_ITEMS,
 	SAMPLE_SIDEBAR_GROUPS,
 	activeItemIdFromPathname,
+	buildNavItems,
 	buildSidebarGroups,
 	chartHref,
 	groupHref,

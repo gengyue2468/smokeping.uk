@@ -1,7 +1,9 @@
-export const HKT_TIMEZONE = 'Asia/Hong_Kong';
+import { siteConfig } from './config/index.js';
+
+export const HKT_TIMEZONE = siteConfig.timezone;
 
 const dateTimePartsFmt = new Intl.DateTimeFormat('en-GB', {
-	timeZone: HKT_TIMEZONE,
+	timeZone: siteConfig.timezone,
 	year: 'numeric',
 	month: '2-digit',
 	day: '2-digit',
@@ -28,7 +30,7 @@ export function formatHktDateTime(
 	const p = getHktParts(unixSeconds);
 	const time = options?.seconds ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`;
 	const base = `${p.year}-${p.month}-${p.day} ${time}`;
-	return options?.suffix === false ? base : `${base} HKT`;
+	return options?.suffix === false ? base : `${base} ${siteConfig.timezoneLabel}`;
 }
 
 export function formatHktTime(
@@ -38,7 +40,7 @@ export function formatHktTime(
 	if (unixSeconds === null || unixSeconds === undefined || Number.isNaN(unixSeconds)) return '—';
 	const p = getHktParts(unixSeconds);
 	const base = `${p.hour}:${p.minute}:${p.second}`;
-	return options?.suffix === false ? base : `${base} HKT`;
+	return options?.suffix === false ? base : `${base} ${siteConfig.timezoneLabel}`;
 }
 
 export function formatHktAxisTicks(timestamps: number[], spanSeconds: number): string[] {

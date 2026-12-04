@@ -4,10 +4,26 @@
 	import { SkeletonBox } from 'skullet/svelte';
 	import GroupView from '#lib/components/GroupView.svelte';
 	import TargetView from '#lib/components/TargetView.svelte';
-	import { preferences, smokepingStore, stripLabelPrefix, t, targetIdFromPathParam } from '#lib';
+	import {
+		i18n,
+		preferences,
+		resolveGroupLabel,
+		siteConfig,
+		smokepingStore,
+		stripLabelPrefix,
+		t,
+		targetIdFromPathParam
+	} from '#lib';
 
 	const targetId = $derived(targetIdFromPathParam(page.params.target ?? ''));
 	const target = $derived(targetId ? (smokepingStore.targetById.get(targetId) ?? null) : null);
+	const pageHeading = $derived.by(() => {
+		const raw = target?.title ?? target?.menu ?? (targetId || 'Targets');
+		if (!target || target.sources.length === 0) {
+			return resolveGroupLabel(targetId, raw, i18n.locale);
+		}
+		return stripLabelPrefix(raw);
+	});
 
 	// Empty /targets path redirects home
 	$effect(() => {
@@ -18,9 +34,7 @@
 </script>
 
 <svelte:head>
-	<title
-		>{stripLabelPrefix(target?.title ?? target?.menu ?? (targetId || 'Targets'))} / smokeping.uk</title
-	>
+	<title>{pageHeading} / {siteConfig.title}</title>
 </svelte:head>
 
 {#if !targetId}

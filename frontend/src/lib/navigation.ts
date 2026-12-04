@@ -1,18 +1,21 @@
+import { resolveNavIcon, type NavIconKind } from './config/index.js';
 import type { SmokepingManifest, SmokepingTarget } from './smokeping.js';
 
-export type NavId = 'home' | 'chart' | 'Servers' | 'PublicDNS' | 'Nameservers';
+export type NavId = string;
 
 export interface NavItem {
 	id: NavId;
 	label: string;
-	shortLabel: string;
+	title?: string;
+	icon: NavIconKind;
+	builtin?: boolean;
 }
 
 export interface SidebarItem {
 	id: string;
 	label: string;
 	title: string;
-	navId: Exclude<NavId, 'home'>;
+	navId: NavId;
 	kind: 'chart' | 'target';
 	targetId?: string;
 	chartId?: string;
@@ -22,17 +25,17 @@ export interface SidebarItem {
 
 export interface SidebarGroup {
 	id: string;
-	navId: Exclude<NavId, 'home'>;
+	navId: NavId;
 	label: string;
 	items: SidebarItem[];
 }
 
-export const NAV_ITEMS: NavItem[] = [
-	{ id: 'home', label: 'Home', shortLabel: 'Home' },
-	{ id: 'chart', label: 'Chart', shortLabel: 'Chart' },
-	{ id: 'Servers', label: 'Servers', shortLabel: 'Servers' },
-	{ id: 'PublicDNS', label: 'Public DNS', shortLabel: 'DNS' },
-	{ id: 'Nameservers', label: 'Nameservers', shortLabel: 'NS' }
+export const DEFAULT_NAV_ITEMS: NavItem[] = [
+	{ id: 'home', label: 'Home', icon: 'home', builtin: true },
+	{ id: 'chart', label: 'Chart', icon: 'chart', builtin: true },
+	{ id: '__placeholder_1', label: 'Servers', icon: 'server' },
+	{ id: '__placeholder_2', label: 'DNS', icon: 'globe' },
+	{ id: '__placeholder_3', label: 'Services', icon: 'layers' }
 ];
 
 export const SAMPLE_SIDEBAR_GROUPS: SidebarGroup[] = [
@@ -94,14 +97,7 @@ export const SAMPLE_SIDEBAR_GROUPS: SidebarGroup[] = [
 	}
 ];
 
-function isSectionNavId(id: string): id is Exclude<NavId, 'home' | 'chart'> {
-	return id === 'Servers' || id === 'PublicDNS' || id === 'Nameservers';
-}
-
-function toTargetItem(
-	target: SmokepingTarget,
-	navId: Exclude<NavId, 'home' | 'chart'>
-): SidebarItem {
+function toTargetItem(target: SmokepingTarget, navId: NavId): SidebarItem {
 	return {
 		id: `target:${target.id}`,
 		label: target.menu,
@@ -112,6 +108,61 @@ function toTargetItem(
 		host: target.host,
 		probe: target.probe
 	};
+}
+
+function indexByParent(targets: SmokepingTarget[]): Map<string, SmokepingTarget[]> {
+	const byParent = new Map<string, SmokepingTarget[]>();
+	for (const target of targets) {
+		if (target.parent === null) continue;
+		const list = byParent.get(target.parent) ?? [];
+		list.push(target);
+		byParent.set(target.parent, list);
+	}
+	return byParent;
+}
+
+function collectLeafTargets(
+	parentId: string,
+	byParent: Map<string, SmokepingTarget[]>
+): SmokepingTarget[] {
+	const leaves: SmokepingTarget[] = [];
+	const children = byParent.get(parentId) ?? [];
+	for (const child of children) {
+		if (child.sources.length > 0) {
+			leaves.push(child);
+		} else {
+			leaves.push(...collectLeafTargets(child.id, byParent));
+		}
+	}
+	return leaves;
+}
+
+export function buildNavItems(manifest: SmokepingManifest | null): NavItem[] {
+	if (!manifest) return DEFAULT_NAV_ITEMS;
+
+	const items: NavItem[] = [{ id: 'home', label: 'Home', icon: 'home', builtin: true }];
+
+	if (manifest.presentation.charts.length > 0) {
+		items.push({ id: 'chart', label: 'Chart', icon: 'chart', builtin: true });
+	}
+
+	const byParent = indexByParent(manifest.targets);
+	const topSections = byParent.get('') ?? [];
+	for (const section of topSections) {
+		const hasLeaves =
+			section.sources.length > 0 || collectLeafTargets(section.id, byParent).length > 0;
+		if (!hasLeaves) continue;
+
+		const label = section.menu || section.title || section.id;
+		items.push({
+			id: section.id,
+			label,
+			title: section.title,
+			icon: resolveNavIcon({ id: section.id, label, title: section.title })
+		});
+	}
+
+	return items;
 }
 
 export function targetHref(
@@ -192,17 +243,19 @@ export function buildSidebarGroups(manifest: SmokepingManifest): SidebarGroup[] 
 	}
 
 	// 2. Target hierarchy grouped by top-level sections & subgroups
-	const byParent = new Map<string, SmokepingTarget[]>();
-	for (const target of manifest.targets) {
-		if (target.parent === null) continue;
-		const list = byParent.get(target.parent) ?? [];
-		list.push(target);
-		byParent.set(target.parent, list);
-	}
+	const byParent = indexByParent(manifest.targets);
 
 	const topSections = byParent.get('') ?? [];
 	for (const section of topSections) {
-		if (!isSectionNavId(section.id)) continue;
+		if (section.sources.length > 0) {
+			groups.push({
+				id: section.id,
+				navId: section.id,
+				label: section.menu || section.title || section.id,
+				items: [toTargetItem(section, section.id)]
+			});
+			continue;
+		}
 
 		const children = byParent.get(section.id) ?? [];
 		const directLeaves = children.filter((c) => c.sources.length > 0);
@@ -212,23 +265,19 @@ export function buildSidebarGroups(manifest: SmokepingManifest): SidebarGroup[] 
 			groups.push({
 				id: section.id,
 				navId: section.id,
-				label: section.menu,
-				items: directLeaves.map((t) =>
-					toTargetItem(t, section.id as Exclude<NavId, 'home' | 'chart'>)
-				)
+				label: section.menu || section.title || section.id,
+				items: directLeaves.map((t) => toTargetItem(t, section.id))
 			});
 		}
 
 		for (const sub of subContainers) {
-			const subLeaves = (byParent.get(sub.id) ?? []).filter((c) => c.sources.length > 0);
+			const subLeaves = collectLeafTargets(sub.id, byParent);
 			if (subLeaves.length > 0) {
 				groups.push({
 					id: sub.id,
 					navId: section.id,
-					label: sub.menu,
-					items: subLeaves.map((t) =>
-						toTargetItem(t, section.id as Exclude<NavId, 'home' | 'chart'>)
-					)
+					label: sub.menu || sub.title || sub.id,
+					items: subLeaves.map((t) => toTargetItem(t, section.id))
 				});
 			}
 		}
