@@ -691,9 +691,9 @@
 										? 'translate-y-0'
 										: '-translate-y-1.5'}"
 								>
-									<span class="font-medium"
-										>{pickLocalized(siteConfig.banner.text, i18n.locale, '')}</span
-									>
+									<span class="font-medium">
+										{pickLocalized(siteConfig.banner.text, i18n.locale, '')}
+									</span>
 									{#if siteConfig.banner.links.length > 0}
 										<div class="flex items-center gap-1.5">
 											{#each siteConfig.banner.links as link (link.id)}

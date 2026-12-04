@@ -88,11 +88,13 @@ export const SOURCE_LABELS: Record<string, LocalizedText> = {
  */
 export const NAV_ICON_MATCHERS: Array<{ pattern: RegExp; icon: NavIconKind }> = [
 	{
-		pattern: /\b(server|servers|node|nodes|host|hosts|vps|vm|vms|infra|compute|cluster|machine)s?\b/i,
+		pattern:
+			/\b(server|servers|node|nodes|host|hosts|vps|vm|vms|infra|compute|cluster|machine)s?\b/i,
 		icon: 'server'
 	},
 	{
-		pattern: /\b(nameserver|nameservers|ns|service|services|stack|zone|zones|domain|domains|app|apps)\b/i,
+		pattern:
+			/\b(nameserver|nameservers|ns|service|services|stack|zone|zones|domain|domains|app|apps)\b/i,
 		icon: 'layers'
 	},
 	{
@@ -121,11 +123,7 @@ function compactShortLabel(label: string): string {
 	return `${trimmed.slice(0, 9)}…`;
 }
 
-export function resolveNavIcon(input: {
-	id: string;
-	label?: string;
-	title?: string;
-}): NavIconKind {
+export function resolveNavIcon(input: { id: string; label?: string; title?: string }): NavIconKind {
 	if (input.id === 'home') return 'home';
 	if (input.id === 'chart') return 'chart';
 
@@ -163,11 +161,7 @@ export function resolveNavDisplay(
 	return { label, shortLabel, icon };
 }
 
-export function resolveGroupLabel(
-	groupId: string,
-	fallbackLabel: string,
-	locale: Locale
-): string {
+export function resolveGroupLabel(groupId: string, fallbackLabel: string, locale: Locale): string {
 	const groupOverride = GROUP_LABELS[normalizeGroupKey(groupId)]?.[locale];
 	if (groupOverride) return groupOverride;
 
@@ -179,11 +173,7 @@ export function resolveGroupLabel(
 	return fallbackLabel;
 }
 
-export function resolveChartLabel(
-	chartId: string,
-	fallbackLabel: string,
-	locale: Locale
-): string {
+export function resolveChartLabel(chartId: string, fallbackLabel: string, locale: Locale): string {
 	return CHART_LABELS[chartId.toLowerCase()]?.[locale] ?? fallbackLabel;
 }
 

@@ -311,9 +311,7 @@
 		return {
 			update(next: NavMotionParams) {
 				const layoutChanged =
-					next.font !== prevFont ||
-					next.locale !== prevLocale ||
-					next.itemsKey !== prevItemsKey;
+					next.font !== prevFont || next.locale !== prevLocale || next.itemsKey !== prevItemsKey;
 				prevFont = next.font;
 				prevLocale = next.locale;
 				prevItemsKey = next.itemsKey;

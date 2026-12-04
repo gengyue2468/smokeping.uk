@@ -521,13 +521,13 @@
 										class="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink"
 									>
 										<ChartMetricIcon chartId={card.def.id} />
-										<span class="truncate"
-											>{resolveChartLabel(
+										<span class="truncate">
+											{resolveChartLabel(
 												card.def.id,
 												card.def.title ?? card.def.menu ?? card.def.id,
 												i18n.locale
-											)}</span
-										>
+											)}
+										</span>
 									</h3>
 									<Tooltip text={t('common.expand')} side="top">
 										{#snippet trigger({ props })}
