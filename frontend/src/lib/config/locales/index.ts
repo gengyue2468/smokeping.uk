@@ -36,9 +36,9 @@ export function pickLocalized(
 export function detectBrowserLocale(fallback: Locale = 'en'): Locale {
 	if (typeof navigator === 'undefined') return fallback;
 
-	const candidates =
+	const candidates: readonly string[] =
 		Array.isArray(navigator.languages) && navigator.languages.length > 0
-			? navigator.languages
+			? (navigator.languages as readonly string[])
 			: navigator.language
 				? [navigator.language]
 				: [];

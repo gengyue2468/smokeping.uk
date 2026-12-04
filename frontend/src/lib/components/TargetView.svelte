@@ -324,7 +324,7 @@
 		<div class="flex max-w-full min-w-0 items-center gap-2 text-xs text-ink-muted">
 			{#if target?.probe}
 				<span class="truncate">
-					{target.probe}{#if target.lookup}{' / '}{target.lookup}{/if}
+					{target.lookup ? `${target.probe} / ${target.lookup}` : target.probe}
 				</span>
 			{/if}
 

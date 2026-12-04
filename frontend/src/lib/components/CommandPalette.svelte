@@ -210,7 +210,8 @@
 					subtitle: `Top ${chart.limit} / ${chart.unit}`,
 					chartId: chart.id,
 					href: chartHref(chart.id),
-					keywords: `${label} ${rawLabel} ${chart.menu ?? ''} ${chart.id} chart ranking 排行 榜单`.toLowerCase()
+					keywords:
+						`${label} ${rawLabel} ${chart.menu ?? ''} ${chart.id} chart ranking 排行 榜单`.toLowerCase()
 				});
 			}
 		}
@@ -517,9 +518,9 @@
 							class="flex h-[82svh] max-h-[620px] flex-col overflow-hidden rounded-md border border-line bg-surface-elevated text-ink sm:h-[74svh]"
 							style="box-shadow: var(--shadow-popover);"
 						>
-							<BitsDialog.Title class="sr-only"
-								>{t('palette.title', { site: siteConfig.title })}</BitsDialog.Title
-							>
+							<BitsDialog.Title class="sr-only">
+								{t('palette.title', { site: siteConfig.title })}
+							</BitsDialog.Title>
 
 							<!-- Top Notion search input bar -->
 							<div
