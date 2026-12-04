@@ -6,8 +6,12 @@
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
+		appState,
+		appStore,
 		getProbeTerms,
+		i18n,
 		isCancelError,
+		resolveSourceLabel,
 		smokepingApi,
 		smokepingStore,
 		t,
@@ -32,13 +36,14 @@
 		{ id: '360d', label: '360d' }
 	];
 
-	let selectedRange = $state<SmokepingRange>('3h');
 	let userSource = $state<string | null>(null);
 	let yScale = $state<'zero' | 'auto'>('zero');
 	let history = $state<SmokepingHistory | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let reloadNonce = $state(0);
+
+	const selectedRange = $derived<SmokepingRange>(appState.state.preferredRange);
 
 	// Reset local source override when switching previewed target/initialSource
 	$effect(() => {
@@ -58,10 +63,12 @@
 	});
 
 	const activeSource = $derived.by<string>(() => {
-		const candidate = userSource ?? initialSource;
-		if (candidate === 'all') return 'all';
+		const candidate = userSource ?? initialSource ?? appState.state.preferredSource;
+		if (candidate === 'all') {
+			return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
+		}
 		if (candidate && targetSources.some((s) => s.id === candidate)) return candidate;
-		return targetSources[0]?.id ?? 'all';
+		return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
 	});
 
 	const requestedSourceIds = $derived<string[]>(
@@ -70,7 +77,7 @@
 
 	const sourceTabItems = $derived<TabItem[]>([
 		...(targetSources.length > 1 ? [{ id: 'all', label: t('common.all') }] : []),
-		...targetSources.map((s) => ({ id: s.id, label: s.name }))
+		...targetSources.map((s) => ({ id: s.id, label: resolveSourceLabel(s, i18n.locale) }))
 	]);
 
 	$effect(() => {
@@ -171,10 +178,10 @@
 				aria-pressed={yScale === 'zero'}
 				class="rounded-xs px-1.5 py-0.5 text-[10px] leading-none transition-colors {yScale ===
 				'zero'
-					? 'bg-notion-blue-bg font-medium text-accent'
+					? 'bg-accent-soft font-medium text-accent'
 					: 'text-ink-muted hover:text-ink'}"
 			>
-				0-base
+				{t('chart.yScaleZero')}
 			</button>
 			<button
 				type="button"
@@ -182,10 +189,10 @@
 				aria-pressed={yScale === 'auto'}
 				class="rounded-xs px-1.5 py-0.5 text-[10px] leading-none transition-colors {yScale ===
 				'auto'
-					? 'bg-notion-blue-bg font-medium text-accent'
+					? 'bg-accent-soft font-medium text-accent'
 					: 'text-ink-muted hover:text-ink'}"
 			>
-				Auto
+				{t('chart.yScaleAuto')}
 			</button>
 		</div>
 	</div>
@@ -200,7 +207,7 @@
 			class="grid grid-cols-4 divide-x divide-line-subtle overflow-hidden rounded border border-line-subtle bg-surface-secondary/35"
 		>
 			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">Last</p>
+				<p class="text-[10px] text-ink-muted uppercase">{t('metric.last')}</p>
 				<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="44px" height="12px" radius="4px" />
@@ -214,7 +221,7 @@
 				</p>
 			</div>
 			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">Avg</p>
+				<p class="text-[10px] text-ink-muted uppercase">{t('metric.avg')}</p>
 				<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="44px" height="12px" radius="4px" />
@@ -228,7 +235,7 @@
 				</p>
 			</div>
 			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">Max</p>
+				<p class="text-[10px] text-ink-muted uppercase">{t('metric.max')}</p>
 				<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="44px" height="12px" radius="4px" />
@@ -242,11 +249,11 @@
 				</p>
 			</div>
 			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">{probeTerms.shortLossHeader}</p>
+				<p class="text-[10px] text-ink-muted uppercase">{t(probeTerms.shortLossHeaderKey)}</p>
 				<p
 					class="mt-0.5 flex h-4 items-center text-xs font-semibold tabular-nums {(loss?.average ??
 						0) > 0
-						? 'text-notion-red'
+						? 'text-status-error'
 						: 'text-ink'}"
 				>
 					{#if showStatSkeleton}
@@ -269,6 +276,7 @@
 				value={activeSource}
 				onChange={(id: string) => {
 					userSource = id;
+					appStore.getState().setPreferredSource(id);
 				}}
 				ariaLabel="Preview probe source"
 				bordered={false}
@@ -278,7 +286,7 @@
 		<Tabs
 			items={RANGES}
 			value={selectedRange}
-			onChange={(id) => (selectedRange = id as SmokepingRange)}
+			onChange={(id: string) => appStore.getState().setPreferredRange(id as SmokepingRange)}
 			ariaLabel="Preview time range"
 			bordered={false}
 			compact
@@ -289,7 +297,7 @@
 	<div class="rounded border border-line-subtle bg-surface-secondary/25 px-2.5 pt-2.5 pb-2">
 		{#if error && !history}
 			<div class="flex h-[260px] flex-col items-center justify-center gap-2 text-center">
-				<p class="text-xs text-notion-red">{error}</p>
+				<p class="text-xs text-status-error">{error}</p>
 				<button
 					type="button"
 					onclick={() => (reloadNonce += 1)}

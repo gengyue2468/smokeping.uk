@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { t } from '#lib';
+	import { siteConfig, t } from '#lib';
 </script>
 
 <svelte:head>
-	<title>{page.status} / smokeping.uk</title>
+	<title>{page.status} / {siteConfig.title}</title>
 </svelte:head>
 
 <div class="mx-auto flex max-w-md flex-col items-center py-20 text-center">

@@ -6,16 +6,21 @@
 	import RankingChartCard from '#lib/components/RankingChartCard.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import {
+		appState,
+		appStore,
 		chartHref,
+		compareChartIds,
+		i18n,
 		preferences,
+		resolveChartLabel,
+		resolveSourceLabel,
+		siteConfig,
 		smokepingStore,
 		t,
 		type SmokepingChartDef,
 		type SmokepingChartEntry,
 		type SmokepingRange
 	} from '#lib';
-
-	const CHART_ORDER = ['loss', 'median', 'max', 'stddev'];
 
 	const RANGES: Array<{ id: SmokepingRange; label: string }> = [
 		{ id: '3h', label: '3h' },
@@ -25,7 +30,7 @@
 		{ id: '360d', label: '360d' }
 	];
 
-	let selectedRange = $state<SmokepingRange>('3h');
+	const selectedRange = $derived<SmokepingRange>(appState.state.preferredRange);
 	let yScale = $state<'zero' | 'auto'>('zero');
 
 	const chartId = $derived(decodeURIComponent(page.params.id ?? 'loss'));
@@ -33,22 +38,27 @@
 
 	const chartDefs = $derived.by<SmokepingChartDef[]>(() => {
 		const defs = smokepingStore.manifest?.presentation.charts ?? [];
-		return [...defs].sort((a, b) => {
-			const ia = CHART_ORDER.indexOf(a.id);
-			const ib = CHART_ORDER.indexOf(b.id);
-			return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-		});
+		return [...defs].sort((a, b) => compareChartIds(a.id, b.id));
 	});
 
 	const currentDef = $derived(chartDefs.find((c) => c.id === chartId) ?? null);
+	const currentTitle = $derived(
+		resolveChartLabel(chartId, currentDef?.title ?? currentDef?.menu ?? chartId, i18n.locale)
+	);
 
 	const chartTabItems = $derived<TabItem[]>(
-		chartDefs.map((c) => ({ id: c.id, label: c.menu ?? c.title ?? c.id }))
+		chartDefs.map((c) => ({
+			id: c.id,
+			label: resolveChartLabel(c.id, c.menu ?? c.title ?? c.id, i18n.locale)
+		}))
 	);
 
 	const probeTabItems = $derived<TabItem[]>([
 		{ id: '__all__', label: t('common.allProbes'), count: smokepingStore.probeSources.length },
-		...smokepingStore.probeSources.map((s) => ({ id: s.id, label: s.name }))
+		...smokepingStore.probeSources.map((s) => ({
+			id: s.id,
+			label: resolveSourceLabel(s, i18n.locale)
+		}))
 	]);
 
 	const entries = $derived.by<SmokepingChartEntry[] | null>(() => {
@@ -63,14 +73,14 @@
 </script>
 
 <svelte:head>
-	<title>{currentDef?.title ?? chartId} / smokeping.uk</title>
+	<title>{currentTitle} / {siteConfig.title}</title>
 </svelte:head>
 
 <div class="mx-auto {preferences.containerClass} space-y-5 pb-10">
 	<section class="flex flex-wrap items-baseline justify-between gap-2">
 		<h1 class="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
 			<ChartMetricIcon {chartId} class="size-4" />
-			<span>{currentDef?.title ?? chartId}</span>
+			<span>{currentTitle}</span>
 		</h1>
 		<div class="flex items-center gap-3">
 			{#if currentDef}
@@ -88,10 +98,10 @@
 					aria-pressed={yScale === 'zero'}
 					class="rounded-xs px-1.5 py-0.5 text-[11px] leading-none transition-colors {yScale ===
 					'zero'
-						? 'bg-notion-blue-bg font-medium text-accent'
+						? 'bg-accent-soft font-medium text-accent'
 						: 'text-ink-muted hover:text-ink'}"
 				>
-					0-base
+					{t('chart.yScaleZero')}
 				</button>
 				<button
 					type="button"
@@ -99,10 +109,10 @@
 					aria-pressed={yScale === 'auto'}
 					class="rounded-xs px-1.5 py-0.5 text-[11px] leading-none transition-colors {yScale ===
 					'auto'
-						? 'bg-notion-blue-bg font-medium text-accent'
+						? 'bg-accent-soft font-medium text-accent'
 						: 'text-ink-muted hover:text-ink'}"
 				>
-					Auto
+					{t('chart.yScaleAuto')}
 				</button>
 			</div>
 		</div>
@@ -154,7 +164,7 @@
 				<Tabs
 					items={RANGES}
 					value={selectedRange}
-					onChange={(id) => (selectedRange = id as SmokepingRange)}
+					onChange={(id: string) => appStore.getState().setPreferredRange(id as SmokepingRange)}
 					ariaLabel="Time range"
 					bordered={false}
 					compact

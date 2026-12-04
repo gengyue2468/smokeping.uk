@@ -49,9 +49,6 @@ export const en = {
 	'layout.share': 'Share',
 	'layout.sharePage': 'Share page',
 	'layout.shareSubtitle': 'Real-time network latency & packet loss',
-	'layout.bannerText': 'Created and maintained by gengyue.',
-	'layout.bannerWebsite': 'Website',
-	'layout.bannerGithub': 'GitHub',
 	'layout.shareEmail': 'Email',
 	'layout.font': 'Font',
 	'layout.theme': 'Theme',
@@ -69,9 +66,6 @@ export const en = {
 	'sidebar.openQuickSearch': 'Open quick search',
 	'sidebar.navHome': 'Home',
 	'sidebar.navChart': 'Chart',
-	'sidebar.navServers': 'Servers',
-	'sidebar.navPublicDns': 'Public DNS',
-	'sidebar.navNameservers': 'Nameservers',
 	'sidebar.moreActions': 'More actions for {label}',
 
 	// Home page
@@ -112,8 +106,24 @@ export const en = {
 	'chart.probeFailure': 'Probe failure',
 	'chart.dragHint': 'Drag to zoom / Double-click to reset',
 	'chart.yScaleLabel': 'Y-axis scale',
+	'chart.yScaleZero': '0-base',
+	'chart.yScaleAuto': 'Auto',
 	'chart.hoverRange': 'Range',
 	'chart.loadFailed': 'Failed to load history',
+
+	// Metric labels
+	'metric.last': 'Last',
+	'metric.average': 'Average',
+	'metric.avg': 'Avg',
+	'metric.p95': 'P95',
+	'metric.min': 'Min',
+	'metric.max': 'Max',
+	'metric.stddev': 'Std Dev',
+	'metric.median': 'Median',
+	'metric.avgLoss': 'Avg Loss',
+	'metric.avgFail': 'Avg Fail',
+	'metric.loss': 'Loss',
+	'metric.fail': 'Fail',
 
 	// Target properties
 	'target.propProbe': 'Probe',
@@ -133,8 +143,8 @@ export const en = {
 	'target.samplesProbes': '{available} / {total} probes ({range})',
 
 	// Command Palette
-	'palette.title': 'Search smokeping.uk',
-	'palette.placeholder': 'Search smokeping.uk...',
+	'palette.title': 'Search {site}',
+	'palette.placeholder': 'Search {site}...',
 	'palette.showPreview': 'Show preview',
 	'palette.hidePreview': 'Hide preview',
 	'palette.showFilters': 'Show filters',
@@ -144,6 +154,7 @@ export const en = {
 	'palette.scopeGroups': 'Groups',
 	'palette.scopeRankings': 'Rankings',
 	'palette.scopeCommands': 'Commands',
+	'palette.lossOnly': 'Loss > 0%',
 	'palette.selectPreview': 'Select an item to preview',
 	'palette.pressEnter': 'Press Enter to run',
 	'palette.footerNewTab': 'Ctrl+↵ Open in new tab',
@@ -173,6 +184,8 @@ export const en = {
 	'cmd.langEnDesc': 'Switch interface language to English.',
 	'cmd.langZh': 'Language: 简体中文',
 	'cmd.langZhDesc': 'Switch interface language to Simplified Chinese.',
+	'cmd.langZhTw': 'Language: 正體中文',
+	'cmd.langZhTwDesc': 'Switch interface language to Traditional Chinese.',
 
 	// Error page
 	'error.notFound': 'Page not found',

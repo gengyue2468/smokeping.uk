@@ -7,7 +7,10 @@
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
 		getProbeTerms,
+		i18n,
 		preferences,
+		resolveGroupLabel,
+		resolveSourceLabel,
 		smokepingStore,
 		t,
 		targetHref,
@@ -44,7 +47,10 @@
 
 	const probeTabItems = $derived<TabItem[]>([
 		{ id: '__all__', label: t('common.allProbes'), count: smokepingStore.probeSources.length },
-		...smokepingStore.probeSources.map((s) => ({ id: s.id, label: s.name }))
+		...smokepingStore.probeSources.map((s) => ({
+			id: s.id,
+			label: resolveSourceLabel(s, i18n.locale)
+		}))
 	]);
 
 	const isSummaryLoading = $derived(smokepingStore.loadingSummary && !smokepingStore.summary);
@@ -70,8 +76,8 @@
 	function sampleCellClass(sample: SmokepingSample | undefined): string {
 		if (!sample || !sample.available || sample.stale) return 'text-ink-muted';
 		const loss = sample.lossPercent ?? 0;
-		if (loss >= 50) return 'bg-notion-red-bg/70 text-notion-red';
-		if (loss > 0) return 'bg-notion-orange-bg/60 text-notion-orange';
+		if (loss >= 50) return 'bg-status-error-bg/70 text-status-error';
+		if (loss > 0) return 'bg-status-warn-bg/60 text-status-warn';
 		return 'text-ink';
 	}
 </script>
@@ -80,7 +86,11 @@
 	<section class="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
 		<h1 class="max-w-full min-w-0 text-lg font-semibold tracking-tight text-ink">
 			<TargetLabel
-				text={containerTarget?.title ?? containerTarget?.menu ?? groupId}
+				text={resolveGroupLabel(
+					groupId,
+					containerTarget?.title ?? containerTarget?.menu ?? groupId,
+					i18n.locale
+				)}
 				iconClass="size-4"
 				class="max-w-full"
 			/>
@@ -110,7 +120,7 @@
 							href={targetHref(group.id, { source: selectedSourceId })}
 							class="inline-flex min-w-0 items-center text-xs font-medium text-ink hover:underline"
 						>
-							<TargetLabel text={group.label} />
+							<TargetLabel text={resolveGroupLabel(group.id, group.label, i18n.locale)} />
 						</a>
 						<span class="text-[11px] text-ink-muted tabular-nums">{group.items.length}</span>
 					</div>
@@ -130,7 +140,7 @@
 								<th class="px-2.5 py-2 text-left font-medium">{t('common.probe')}</th>
 								{#each visibleSources as src (src.id)}
 									<th class="px-2.5 py-2 text-right font-medium whitespace-nowrap">
-										{src.name}
+										{resolveSourceLabel(src, i18n.locale)}
 									</th>
 								{/each}
 							</tr>

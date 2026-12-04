@@ -3,16 +3,20 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Skeleton, SkeletonBox } from 'skullet/svelte';
-	import { Check, ExternalLink, Link2, Reload } from 'svelte-radix';
+	import { Check, ArrowTopRight, Link2, Reload } from 'svelte-radix';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
+		appState,
+		appStore,
 		formatHktDateTime,
 		getProbeTerms,
+		i18n,
 		isCancelError,
 		preferences,
+		resolveSourceLabel,
 		smokepingApi,
 		smokepingStore,
 		t,
@@ -64,7 +68,11 @@
 
 	async function copyCurrentLink() {
 		try {
-			await navigator.clipboard.writeText(window.location.href);
+			const url = new URL(
+				targetHref(targetId, { source: activeSource, range: selectedRange }),
+				window.location.origin
+			).href;
+			await navigator.clipboard.writeText(url);
 			copied = true;
 			toast.success(t('toast.linkCopied'));
 			if (copyTimer) clearTimeout(copyTimer);
@@ -87,17 +95,25 @@
 			.filter((s): s is SmokepingSource => s !== undefined);
 	});
 
-	const selectedRange = $derived<SmokepingRange>(
-		isValidRange(page.url.searchParams.get('range'))
-			? (page.url.searchParams.get('range') as SmokepingRange)
-			: '3h'
-	);
+	const selectedRange = $derived.by<SmokepingRange>(() => {
+		const param = page.url.searchParams.get('range');
+		if (isValidRange(param)) return param;
+		const preferred = appState.state.preferredRange;
+		return isValidRange(preferred) ? preferred : '3h';
+	});
 
 	const activeSource = $derived.by<string>(() => {
 		const param = page.url.searchParams.get('source');
-		if (param === 'all') return 'all';
+		if (param === 'all') return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
 		if (param && targetSources.some((s) => s.id === param)) return param;
-		return targetSources[0]?.id ?? 'all';
+
+		const preferred = appState.state.preferredSource;
+		if (preferred === 'all') {
+			return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
+		}
+		if (preferred && targetSources.some((s) => s.id === preferred)) return preferred;
+
+		return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
 	});
 
 	const requestedSourceIds = $derived<string[]>(
@@ -105,6 +121,12 @@
 	);
 
 	function updateQuery(next: { source?: string; range?: SmokepingRange }) {
+		if (next.source !== undefined) {
+			appStore.getState().setPreferredSource(next.source);
+		}
+		if (next.range !== undefined) {
+			appStore.getState().setPreferredRange(next.range);
+		}
 		const source = next.source ?? activeSource;
 		const range = next.range ?? selectedRange;
 		void goto(targetHref(targetId, { source, range }), { replace: true });
@@ -163,16 +185,25 @@
 	}
 
 	function sourceName(sourceId: string): string {
-		return smokepingStore.sourceById.get(sourceId)?.name ?? sourceId;
+		const s = smokepingStore.sourceById.get(sourceId);
+		return resolveSourceLabel(s ?? sourceId, i18n.locale);
 	}
 
 	function sourceColor(sourceId: string): string {
 		return smokepingStore.sourceById.get(sourceId)?.color ?? 'var(--text-muted)';
 	}
 
+	function sourceBadgeStyle(sourceId: string): string {
+		const color = smokepingStore.sourceById.get(sourceId)?.color ?? null;
+		if (!color) {
+			return 'color: var(--text-secondary); background-color: var(--bg-tertiary);';
+		}
+		return `color: color-mix(in srgb, ${color} 38%, var(--text-primary)); background-color: color-mix(in srgb, ${color} 12%, var(--bg-tertiary));`;
+	}
+
 	const sourceTabItems = $derived<TabItem[]>([
 		...(targetSources.length > 1 ? [{ id: 'all', label: t('common.compareAll') }] : []),
-		...targetSources.map((s) => ({ id: s.id, label: s.name }))
+		...targetSources.map((s) => ({ id: s.id, label: resolveSourceLabel(s, i18n.locale) }))
 	]);
 
 	const primarySeries = $derived(
@@ -308,7 +339,7 @@
 							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 						>
 							{#if copied}
-								<Check class="size-3.5 text-notion-green" />
+								<Check class="size-3.5 text-status-ok" />
 							{:else}
 								<Link2 class="size-3.5" />
 							{/if}
@@ -326,7 +357,7 @@
 							aria-label={t('common.openInNewTab')}
 							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 						>
-							<ExternalLink class="size-3.5" />
+							<ArrowTopRight class="size-3.5" />
 						</a>
 					{/snippet}
 				</Tooltip>
@@ -344,7 +375,7 @@
 			class="grid grid-cols-2 divide-x divide-y divide-line-subtle overflow-hidden rounded-md border border-line-subtle bg-surface-secondary/35 sm:grid-cols-4 lg:grid-cols-7 lg:divide-y-0"
 		>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">Last</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t('metric.last')}</p>
 				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="56px" height="14px" radius="4px" />
@@ -358,7 +389,7 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">Average</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t('metric.average')}</p>
 				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="56px" height="14px" radius="4px" />
@@ -372,7 +403,7 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">P95</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t('metric.p95')}</p>
 				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="56px" height="14px" radius="4px" />
@@ -386,7 +417,7 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">Min</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t('metric.min')}</p>
 				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="56px" height="14px" radius="4px" />
@@ -400,7 +431,7 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">Max</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t('metric.max')}</p>
 				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="56px" height="14px" radius="4px" />
@@ -414,7 +445,7 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">Std Dev</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t('metric.stddev')}</p>
 				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
 					{#if showStatSkeleton}
 						<SkeletonBox width="56px" height="14px" radius="4px" />
@@ -428,11 +459,11 @@
 				</p>
 			</div>
 			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{probeTerms.avgLossHeader}</p>
+				<p class="text-[11px] text-ink-muted uppercase">{t(probeTerms.avgLossHeaderKey)}</p>
 				<p
 					class="mt-1 flex h-5 items-center text-sm font-semibold tabular-nums {(loss?.average ??
 						0) > 0
-						? 'text-notion-red'
+						? 'text-status-error'
 						: 'text-ink'}"
 				>
 					{#if showStatSkeleton}
@@ -475,7 +506,7 @@
 		<div class="rounded-md border border-line-subtle bg-surface-secondary/25 px-3 pt-3 pb-2.5">
 			{#if error && !history}
 				<div class="flex h-80 flex-col items-center justify-center gap-2.5 text-center">
-					<p class="text-xs text-notion-red">{error}</p>
+					<p class="text-xs text-status-error">{error}</p>
 					<button
 						type="button"
 						onclick={() => (reloadNonce += 1)}
@@ -525,7 +556,7 @@
 								{t(probeTerms.spreadLegendKey, { count: history?.pings ?? target?.pings ?? 20 })}
 							</span>
 							<span class="inline-flex items-center gap-1.5">
-								<span class="inline-block h-2.5 w-2 rounded-xs bg-notion-red/50"></span>
+								<span class="inline-block h-2.5 w-2 rounded-xs bg-status-error/50"></span>
 								{t(probeTerms.lossLegendKey)}
 							</span>
 						</div>
@@ -537,7 +568,7 @@
 										class="inline-block h-0.5 w-3 rounded-full"
 										style="background-color: {src.color ?? 'var(--text-muted)'};"
 									></span>
-									{src.name}
+									{resolveSourceLabel(src, i18n.locale)}
 								</span>
 							{/each}
 						</div>
@@ -556,10 +587,10 @@
 								aria-pressed={yScale === 'zero'}
 								class="rounded-xs px-1.5 py-0.5 text-[11px] leading-none transition-colors {yScale ===
 								'zero'
-									? 'bg-notion-blue-bg font-medium text-accent'
+									? 'bg-accent-soft font-medium text-accent'
 									: 'text-ink-muted hover:text-ink'}"
 							>
-								0-base
+								{t('chart.yScaleZero')}
 							</button>
 							<button
 								type="button"
@@ -567,10 +598,10 @@
 								aria-pressed={yScale === 'auto'}
 								class="rounded-xs px-1.5 py-0.5 text-[11px] leading-none transition-colors {yScale ===
 								'auto'
-									? 'bg-notion-blue-bg font-medium text-accent'
+									? 'bg-accent-soft font-medium text-accent'
 									: 'text-ink-muted hover:text-ink'}"
 							>
-								Auto
+								{t('chart.yScaleAuto')}
 							</button>
 						</div>
 					</div>
@@ -589,14 +620,14 @@
 							class="border-b border-line-subtle bg-surface-secondary/60 text-[11px] text-ink-muted"
 						>
 							<th class="px-3.5 py-2 text-left font-medium">{t('common.probe')}</th>
-							<th class="px-2.5 py-2 text-right font-medium">Last</th>
-							<th class="px-2.5 py-2 text-right font-medium">Average</th>
-							<th class="px-2.5 py-2 text-right font-medium">P95</th>
-							<th class="px-2.5 py-2 text-right font-medium">Min</th>
-							<th class="px-2.5 py-2 text-right font-medium">Max</th>
-							<th class="px-2.5 py-2 text-right font-medium">Std Dev</th>
+							<th class="px-2.5 py-2 text-right font-medium">{t('metric.last')}</th>
+							<th class="px-2.5 py-2 text-right font-medium">{t('metric.average')}</th>
+							<th class="px-2.5 py-2 text-right font-medium">{t('metric.p95')}</th>
+							<th class="px-2.5 py-2 text-right font-medium">{t('metric.min')}</th>
+							<th class="px-2.5 py-2 text-right font-medium">{t('metric.max')}</th>
+							<th class="px-2.5 py-2 text-right font-medium">{t('metric.stddev')}</th>
 							<th class="px-3.5 py-2 text-right font-medium">
-								{probeTerms.avgLossHeader}
+								{t(probeTerms.avgLossHeaderKey)}
 							</th>
 						</tr>
 					</thead>
@@ -610,12 +641,9 @@
 									<button
 										type="button"
 										onclick={() => updateQuery({ source: s.source })}
-										class="inline-flex items-center gap-2 text-left text-ink hover:underline"
+										style={sourceBadgeStyle(s.source)}
+										class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none transition-opacity hover:opacity-85"
 									>
-										<span
-											class="size-1.5 rounded-full"
-											style="background-color: {sourceColor(s.source)};"
-										></span>
 										{sourceName(s.source)}
 									</button>
 								</td>
@@ -668,9 +696,9 @@
 								<td class="px-3.5 py-2 text-right">
 									<span
 										class={(loss?.average ?? 0) >= 50
-											? 'rounded-sm bg-notion-red-bg/70 px-1.5 py-0.5 text-notion-red'
+											? 'rounded-sm bg-status-error-bg/70 px-1.5 py-0.5 text-status-error'
 											: (loss?.average ?? 0) > 0
-												? 'rounded-sm bg-notion-orange-bg/60 px-1.5 py-0.5 text-notion-orange'
+												? 'rounded-sm bg-status-warn-bg/60 px-1.5 py-0.5 text-status-warn'
 												: 'text-ink-secondary'}
 									>
 										{formatPercent(loss?.average)}

@@ -1,18 +1,7 @@
-import { en, type MessageKey } from './locales/en.js';
-import { zhCN } from './locales/zh-CN.js';
-import { appState, appStore, type Locale } from './store.svelte.js';
+import { LOCALES, MESSAGES, type Locale, type MessageKey } from './config/index.js';
+import { appState, appStore } from './store.svelte.js';
 
-export type { Locale, MessageKey };
-
-export const LOCALES: Array<{ id: Locale; label: string }> = [
-	{ id: 'en', label: 'English' },
-	{ id: 'zh-CN', label: '简体中文' }
-];
-
-const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
-	en,
-	'zh-CN': zhCN
-};
+export { LOCALES, type Locale, type MessageKey };
 
 const isBrowser = typeof window !== 'undefined';
 

@@ -1,11 +1,11 @@
-import type { MessageKey } from './locales/en.js';
+import type { MessageKey } from './locales/index.js';
 
 export type ProbeCategory = 'icmp' | 'dns' | 'http' | 'tcp';
 
 export interface ProbeTerminology {
 	category: ProbeCategory;
-	avgLossHeader: string;
-	shortLossHeader: string;
+	avgLossHeaderKey: MessageKey;
+	shortLossHeaderKey: MessageKey;
 	medianLegendKey: MessageKey;
 	spreadLegendKey: MessageKey;
 	lossLegendKey: MessageKey;
@@ -13,18 +13,18 @@ export interface ProbeTerminology {
 	fullLossKey: MessageKey;
 }
 
-const PROBE_MATCHERS: Array<{ category: ProbeCategory; pattern: RegExp }> = [
+export const PROBE_MATCHERS: Array<{ category: ProbeCategory; pattern: RegExp }> = [
 	{ category: 'dns', pattern: /dns/i },
 	{ category: 'http', pattern: /http|curl|web/i },
 	{ category: 'tcp', pattern: /tcp|ssh/i },
 	{ category: 'icmp', pattern: /fping|ping|icmp/i }
 ];
 
-const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
+export const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	icmp: {
 		category: 'icmp',
-		avgLossHeader: 'Avg Loss',
-		shortLossHeader: 'Loss',
+		avgLossHeaderKey: 'metric.avgLoss',
+		shortLossHeaderKey: 'metric.loss',
 		medianLegendKey: 'chart.medianRtt',
 		spreadLegendKey: 'chart.pingSpread',
 		lossLegendKey: 'chart.packetLoss',
@@ -33,8 +33,8 @@ const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	},
 	dns: {
 		category: 'dns',
-		avgLossHeader: 'Avg Fail',
-		shortLossHeader: 'Fail',
+		avgLossHeaderKey: 'metric.avgFail',
+		shortLossHeaderKey: 'metric.fail',
 		medianLegendKey: 'chart.medianQuery',
 		spreadLegendKey: 'chart.querySpread',
 		lossLegendKey: 'chart.queryFailure',
@@ -43,8 +43,8 @@ const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	},
 	http: {
 		category: 'http',
-		avgLossHeader: 'Avg Fail',
-		shortLossHeader: 'Fail',
+		avgLossHeaderKey: 'metric.avgFail',
+		shortLossHeaderKey: 'metric.fail',
 		medianLegendKey: 'chart.medianResponse',
 		spreadLegendKey: 'chart.requestSpread',
 		lossLegendKey: 'chart.requestFailure',
@@ -53,8 +53,8 @@ const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	},
 	tcp: {
 		category: 'tcp',
-		avgLossHeader: 'Avg Fail',
-		shortLossHeader: 'Fail',
+		avgLossHeaderKey: 'metric.avgFail',
+		shortLossHeaderKey: 'metric.fail',
 		medianLegendKey: 'chart.medianRtt',
 		spreadLegendKey: 'chart.probeSpread',
 		lossLegendKey: 'chart.probeFailure',

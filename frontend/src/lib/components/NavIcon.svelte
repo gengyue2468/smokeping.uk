@@ -1,25 +1,25 @@
 <script lang="ts">
-	import type { NavId } from '#lib';
+	import type { NavIconKind } from '#lib';
 
 	interface Props {
-		id: NavId;
+		icon: NavIconKind;
 		class?: string;
 	}
 
-	let { id, class: className = 'size-4' }: Props = $props();
+	let { icon, class: className = 'size-4' }: Props = $props();
 </script>
 
 <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class={className}>
-	{#if id === 'home'}
+	{#if icon === 'home'}
 		<path
 			d="M8 1.6a.75.75 0 0 1 .48.17l5.5 4.55a.75.75 0 0 1 .27.58v6.35c0 .69-.56 1.25-1.25 1.25H10v-4a.75.75 0 0 0-.75-.75h-2.5A.75.75 0 0 0 6 10.5v4H3c-.69 0-1.25-.56-1.25-1.25V6.9c0-.22.1-.44.27-.58l5.5-4.55A.75.75 0 0 1 8 1.6Z"
 		/>
-	{:else if id === 'chart'}
+	{:else if icon === 'chart'}
 		<rect x="1.5" y="9" width="2.4" height="5.5" rx="0.7" />
 		<rect x="5" y="5.5" width="2.4" height="9" rx="0.7" />
 		<rect x="8.5" y="7.25" width="2.4" height="7.25" rx="0.7" />
 		<rect x="12" y="2.25" width="2.4" height="12.25" rx="0.7" />
-	{:else if id === 'Servers'}
+	{:else if icon === 'server'}
 		<path
 			fill-rule="evenodd"
 			clip-rule="evenodd"
@@ -30,7 +30,7 @@
 			clip-rule="evenodd"
 			d="M2.75 9h10.5c.69 0 1.25.56 1.25 1.25v2.5c0 .69-.56 1.25-1.25 1.25H2.75c-.69 0-1.25-.56-1.25-1.25v-2.5C1.5 9.56 2.06 9 2.75 9Zm1.5 3.35a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7Zm5.25-1.45a.6.6 0 0 0 0 1.2h2.25a.6.6 0 0 0 0-1.2H9.5Z"
 		/>
-	{:else if id === 'PublicDNS'}
+	{:else if icon === 'globe'}
 		<path
 			d="M6.3 1.72C6.84 1.58 7.41 1.5 8 1.5s1.16.08 1.7.22c.46 1.26.75 3.25.8 5.73H5.5c.05-2.48.34-4.47.8-5.73Z"
 		/>
@@ -41,8 +41,7 @@
 		<path d="M11.65 7.45c-.06-2.07-.28-3.87-.73-5.25a6.5 6.5 0 0 1 3.54 5.25h-2.81Z" />
 		<path d="M1.54 8.55h2.81c.06 2.07.28 3.87.73 5.25a6.5 6.5 0 0 1-3.54-5.25Z" />
 		<path d="M11.65 8.55h2.81a6.5 6.5 0 0 1-3.54 5.25c.45-1.38.67-3.18.73-5.25Z" />
-	{:else}
-		<!-- Nameservers: solid stacked layers -->
+	{:else if icon === 'layers'}
 		<path
 			d="M7.65 1.66a.75.75 0 0 1 .7 0l6 3.15a.65.65 0 0 1 0 1.15l-6 3.15a.75.75 0 0 1-.7 0l-6-3.15a.65.65 0 0 1 0-1.15l6-3.15Z"
 		/>
@@ -51,6 +50,15 @@
 		/>
 		<path
 			d="M2.15 10.88 7.65 13.77a.75.75 0 0 0 .7 0l5.5-2.89a.6.6 0 0 1 .56 1.06l-6.06 3.18a.75.75 0 0 1-.7 0l-6.06-3.18a.6.6 0 0 1 .56-1.06Z"
+		/>
+	{:else if icon === 'cloud'}
+		<path
+			d="M4.75 13.25h7a3.25 3.25 0 0 0 .48-6.46A4.5 4.5 0 0 0 3.55 6.2a3.25 3.25 0 0 0 1.2 7.05Z"
+		/>
+	{:else}
+		<!-- Default folder icon for arbitrary top-level sections -->
+		<path
+			d="M1.5 3.75C1.5 2.78 2.28 2 3.25 2h2.76c.46 0 .9.18 1.23.51l.82.82c.14.14.33.22.53.22h4.16c.97 0 1.75.78 1.75 1.75v6.95c0 .97-.78 1.75-1.75 1.75H3.25c-.97 0-1.75-.78-1.75-1.75V3.75Z"
 		/>
 	{/if}
 </svg>

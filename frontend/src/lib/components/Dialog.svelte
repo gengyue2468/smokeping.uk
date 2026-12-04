@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { TransitionConfig } from 'svelte/transition';
 	import { Dialog as BitsDialog } from 'bits-ui';
-	import { Check, Cross2, ExternalLink, Link2 } from 'svelte-radix';
+	import { Check, Cross2, ArrowTopRight, Link2 } from 'svelte-radix';
 	import ExpandIcon from '#lib/components/ExpandIcon.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
@@ -143,7 +143,7 @@
 													aria-label={t('common.openInNewTab')}
 													class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 												>
-													<ExternalLink class="size-3.5" />
+													<ArrowTopRight class="size-3.5" />
 												</a>
 											{/snippet}
 										</Tooltip>
@@ -161,7 +161,7 @@
 													class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 												>
 													{#if copied}
-														<Check class="size-3.5 text-notion-green" />
+														<Check class="size-3.5 text-status-ok" />
 													{:else}
 														<Link2 class="size-3.5" />
 													{/if}

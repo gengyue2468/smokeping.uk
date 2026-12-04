@@ -20,11 +20,12 @@
 	import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 	import twemojiFlagsUrl from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
 	import { animate } from 'motion';
-	import { SkulletProvider } from 'skullet/svelte';
+	import { SkeletonBox, SkulletProvider } from 'skullet/svelte';
 	import {
 		Desktop,
 		DotsHorizontal,
 		DoubleArrowRight,
+		ExclamationTriangle,
 		GithubLogo,
 		Globe,
 		HamburgerMenu,
@@ -51,11 +52,16 @@
 		appState,
 		appStore,
 		chartHref,
+		compareChartIds,
 		formatHktDateTime,
 		formatHktTime,
 		i18n,
+		pickLocalized,
 		preferences,
+		resolveChartLabel,
+		resolveGroupLabel,
 		sidePeek,
+		siteConfig,
 		smokepingStore,
 		t,
 		targetHref,
@@ -130,24 +136,23 @@
 
 	const activeItemId = $derived(activeItemIdFromPathname(page.url.pathname));
 
-	const CHART_ORDER = ['loss', 'median', 'max', 'stddev'];
-
 	function buildTopLevelSiblings(activeId: string): BreadcrumbSibling[] {
 		const manifest = smokepingStore.manifest;
-		const items: BreadcrumbSibling[] = [
-			{
+		const items: BreadcrumbSibling[] = [];
+		if ((manifest?.presentation.charts.length ?? 0) > 0) {
+			items.push({
 				id: 'chart',
 				label: t('sidebar.navChart'),
 				href: chartHref(manifest?.presentation.charts[0]?.id ?? 'loss'),
 				active: activeId === 'chart'
-			}
-		];
+			});
+		}
 		if (manifest) {
 			for (const node of manifest.targets) {
 				if (node.parent === '' && node.id !== '') {
 					items.push({
 						id: node.id,
-						label: node.menu,
+						label: resolveGroupLabel(node.id, node.menu, i18n.locale),
 						href: targetHref(node.id),
 						active: activeId === node.id
 					});
@@ -170,6 +175,9 @@
 				const id = segments.slice(0, i + 1).join('.');
 				const targetNode = smokepingStore.targetById.get(id);
 				const isLast = i === segments.length - 1;
+				const isContainer = !targetNode || targetNode.sources.length === 0;
+				const rawLabel = targetNode?.menu ?? segments[i];
+				const label = isContainer ? resolveGroupLabel(id, rawLabel, i18n.locale) : rawLabel;
 				const siblings: BreadcrumbSibling[] =
 					i === 0
 						? buildTopLevelSiblings(id)
@@ -180,14 +188,17 @@
 									)
 									.map((n) => ({
 										id: n.id,
-										label: n.menu,
+										label:
+											n.sources.length === 0
+												? resolveGroupLabel(n.id, n.menu, i18n.locale)
+												: n.menu,
 										href: targetHref(n.id),
 										active: n.id === id
 									}))
 							: [];
 
 				crumbs.push({
-					label: targetNode?.menu ?? segments[i],
+					label,
 					href: isLast ? undefined : targetHref(id),
 					siblings
 				});
@@ -197,15 +208,13 @@
 
 		if (pathname.startsWith('/charts/')) {
 			const chartId = decodeURIComponent(pathname.slice('/charts/'.length).split('/')[0] ?? '');
-			const sortedCharts = [...(manifest?.presentation.charts ?? [])].sort((a, b) => {
-				const ia = CHART_ORDER.indexOf(a.id);
-				const ib = CHART_ORDER.indexOf(b.id);
-				return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-			});
+			const sortedCharts = [...(manifest?.presentation.charts ?? [])].sort((a, b) =>
+				compareChartIds(a.id, b.id)
+			);
 			const def = sortedCharts.find((c) => c.id === chartId);
 			const chartSiblings: BreadcrumbSibling[] = sortedCharts.map((c) => ({
 				id: c.id,
-				label: c.title ?? c.menu ?? c.id,
+				label: resolveChartLabel(c.id, c.title ?? c.menu ?? c.id, i18n.locale),
 				href: chartHref(c.id),
 				active: c.id === chartId,
 				chartId: c.id
@@ -217,7 +226,7 @@
 					siblings: buildTopLevelSiblings('chart')
 				},
 				{
-					label: def?.title ?? def?.menu ?? chartId,
+					label: resolveChartLabel(chartId, def?.title ?? def?.menu ?? chartId, i18n.locale),
 					chartId,
 					siblings: chartSiblings
 				}
@@ -228,9 +237,12 @@
 	});
 
 	const updatedTimeFull = $derived(formatHktTime(smokepingStore.summary?.generatedAt));
+	const syncWarning = $derived(
+		smokepingStore.syncError || smokepingStore.syncStale || smokepingStore.syncFuture
+	);
 
 	const shareTitle = $derived(
-		breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].label : 'smokeping.uk'
+		breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].label : siteConfig.title
 	);
 
 	$effect(() => theme.init());
@@ -353,23 +365,10 @@
 			}
 		};
 	}
-
-	function pageEnter(node: HTMLElement) {
-		const controls = animate(
-			node,
-			{ opacity: [0, 1], y: [6, 0] },
-			{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }
-		);
-		return {
-			destroy() {
-				controls.stop();
-			}
-		};
-	}
 </script>
 
 <svelte:head>
-	<title>smokeping.uk</title>
+	<title>{siteConfig.title}</title>
 	<link rel="icon" href={faviconLight} media="(prefers-color-scheme: light)" />
 	<link rel="icon" href={faviconDark} media="(prefers-color-scheme: dark)" />
 </svelte:head>
@@ -401,6 +400,7 @@
 				open={sidebarOpen}
 				peeking={sidebarPeeking}
 				mobile={isMobile}
+				navItems={smokepingStore.navItems}
 				groups={smokepingStore.sidebarGroups}
 				loading={smokepingStore.loadingManifest}
 				error={smokepingStore.manifestError}
@@ -463,7 +463,7 @@
 								aria-hidden="true"
 								class="size-4 shrink-0"
 							/>
-							<span>smokeping.uk</span>
+							<span>{siteConfig.title}</span>
 						</a>
 						<BreadcrumbNav crumbs={breadcrumbs} mobile={isMobile} />
 					</div>
@@ -524,7 +524,7 @@
 																	type="button"
 																	onclick={() => preferences.setFont(opt.id)}
 																	class="flex flex-col items-center rounded py-1.5 transition-colors {active
-																		? 'bg-notion-blue-bg text-accent'
+																		? 'bg-accent-soft text-accent'
 																		: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 																>
 																	<span
@@ -555,7 +555,7 @@
 																	type="button"
 																	onclick={() => theme.set(opt.id)}
 																	class="flex items-center justify-center gap-1 rounded py-1 text-[11px] transition-colors {active
-																		? 'bg-notion-blue-bg font-medium text-accent'
+																		? 'bg-accent-soft font-medium text-accent'
 																		: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 																>
 																	{#if opt.id === 'system'}
@@ -580,14 +580,14 @@
 														>
 															{t('layout.language')}
 														</p>
-														<div class="grid grid-cols-2 gap-1">
+														<div class="grid grid-cols-3 gap-1">
 															{#each LOCALES as loc (loc.id)}
 																{@const active = i18n.locale === loc.id}
 																<button
 																	type="button"
 																	onclick={() => i18n.set(loc.id)}
 																	class="flex items-center justify-center rounded py-1 text-[11px] transition-colors {active
-																		? 'bg-notion-blue-bg font-medium text-accent'
+																		? 'bg-accent-soft font-medium text-accent'
 																		: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 																>
 																	{loc.label}
@@ -643,7 +643,7 @@
 																	type="button"
 																	onclick={() => smokepingStore.setRefreshInterval(opt.id)}
 																	class="flex items-center justify-center rounded py-1 text-[11px] tabular-nums transition-colors {active
-																		? 'bg-notion-blue-bg font-medium text-accent'
+																		? 'bg-accent-soft font-medium text-accent'
 																		: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 																>
 																	{opt.label}
@@ -676,81 +676,109 @@
 					</div>
 				</header>
 
-				<!-- Sticky zero-height overlay wrapper so banner fold animation never changes scrollHeight -->
-				<div class="sticky top-9 z-20 h-0 overflow-visible">
-					<div
-						aria-hidden={!bannerVisible}
-						class="grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
-							? 'grid-rows-[1fr] opacity-100'
-							: 'pointer-events-none grid-rows-[0fr] opacity-0'}"
-					>
-						<div class="overflow-hidden">
-							<div
-								class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 border-b border-accent/20 bg-notion-blue-bg px-4 py-1.5 text-xs text-accent transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
-									? 'translate-y-0'
-									: '-translate-y-1.5'}"
-							>
-								<span class="font-medium">{t('layout.bannerText')}</span>
-								<div class="flex items-center gap-1.5">
-									<a
-										href="https://www.gengyue.dev/?utm_source=smokeping.uk"
-										target="_blank"
-										rel="noopener noreferrer"
-										tabindex={bannerVisible ? 0 : -1}
-										class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
+				{#if siteConfig.banner.enabled}
+					<!-- Sticky zero-height overlay wrapper so banner fold animation never changes scrollHeight -->
+					<div class="sticky top-9 z-20 h-0 overflow-visible">
+						<div
+							aria-hidden={!bannerVisible}
+							class="grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
+								? 'grid-rows-[1fr] opacity-100'
+								: 'pointer-events-none grid-rows-[0fr] opacity-0'}"
+						>
+							<div class="overflow-hidden">
+								<div
+									class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 border-b border-accent/20 bg-accent-soft px-4 py-1.5 text-xs text-accent transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] {bannerVisible
+										? 'translate-y-0'
+										: '-translate-y-1.5'}"
+								>
+									<span class="font-medium"
+										>{pickLocalized(siteConfig.banner.text, i18n.locale, '')}</span
 									>
-										<Globe class="size-3 shrink-0" />
-										<span>{t('layout.bannerWebsite')}</span>
-									</a>
-									<a
-										href="https://github.com/gengyue2468/smokeping.uk"
-										target="_blank"
-										rel="noopener noreferrer"
-										tabindex={bannerVisible ? 0 : -1}
-										class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
-									>
-										<GithubLogo class="size-3 shrink-0" />
-										<span>{t('layout.bannerGithub')}</span>
-									</a>
+									{#if siteConfig.banner.links.length > 0}
+										<div class="flex items-center gap-1.5">
+											{#each siteConfig.banner.links as link (link.id)}
+												<a
+													href={link.href}
+													target="_blank"
+													rel="noopener noreferrer"
+													tabindex={bannerVisible ? 0 : -1}
+													class="inline-flex h-6 items-center gap-1.5 rounded border border-accent/45 px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 active:scale-[0.98]"
+												>
+													{#if link.icon === 'github'}
+														<GithubLogo class="size-3 shrink-0" />
+													{:else}
+														<Globe class="size-3 shrink-0" />
+													{/if}
+													<span>{pickLocalized(link.label, i18n.locale, link.id)}</span>
+												</a>
+											{/each}
+										</div>
+									{/if}
 								</div>
 							</div>
 						</div>
 					</div>
-				</div>
+				{/if}
 
-				<main class="flex-1 px-4 pt-20 pb-4 sm:px-6 sm:pt-15 sm:pb-6 md:px-10">
+				<main
+					class="flex-1 px-4 pb-4 sm:px-6 sm:pb-6 md:px-10 {siteConfig.banner.enabled
+						? 'pt-20 sm:pt-15'
+						: 'pt-4 sm:pt-6'}"
+				>
 					<div
-						class="mb-4 rounded border border-line-subtle px-3 py-2 text-xs {smokepingStore.syncError ||
-						smokepingStore.syncStale ||
-						smokepingStore.syncFuture
-							? 'text-notion-orange'
-							: 'text-ink-muted'}"
 						role="status"
+						class="mx-auto {preferences.containerClass} mb-4 flex items-center justify-between gap-3 text-[11px] {syncWarning
+							? 'rounded-md border border-status-warn/30 bg-status-warn-bg/45 px-3 py-1.5 text-status-warn'
+							: 'px-0.5 text-ink-muted'}"
 					>
-						{#if smokepingStore.sync}
-							{t('layout.syncCompleted')}: {formatHktDateTime(smokepingStore.sync.completedAt, {
-								seconds: true
-							})}
-							{#if smokepingStore.syncFuture}
-								· {t('layout.syncFuture')}
-							{:else if smokepingStore.syncStale}
-								· {t('layout.syncStale')}
-							{:else if !smokepingStore.syncFreshnessConfigured}
-								· {t('layout.syncFreshnessUnknown')}
+						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+							{#if syncWarning}
+								<ExclamationTriangle class="size-3.5 shrink-0" />
 							{/if}
-						{/if}
-						{#if smokepingStore.syncError}
+
 							{#if smokepingStore.sync}
-								·
-							{/if}{t('layout.syncUnavailable')}
-						{:else if !smokepingStore.sync}
-							{t('layout.syncLoading')}
-						{/if}
+								<span>{t('layout.syncCompleted')}</span>
+								<span class="tabular-nums {syncWarning ? 'font-medium' : 'text-ink-secondary'}">
+									{formatHktDateTime(smokepingStore.sync.completedAt, { seconds: true })}
+								</span>
+								{#if smokepingStore.syncFuture}
+									<span class="opacity-50">/</span>
+									<span>{t('layout.syncFuture')}</span>
+								{:else if smokepingStore.syncStale}
+									<span class="opacity-50">/</span>
+									<span>{t('layout.syncStale')}</span>
+								{/if}
+							{/if}
+
+							{#if smokepingStore.syncError}
+								{#if smokepingStore.sync}
+									<span class="opacity-50">/</span>
+								{/if}
+								<span>{t('layout.syncUnavailable')}</span>
+							{:else if !smokepingStore.sync}
+								<SkeletonBox width="180px" height="12px" radius="3px" />
+							{/if}
+						</div>
+
+						<Tooltip text={t('layout.refreshNow')} side="bottom">
+							{#snippet trigger({ props })}
+								<button
+									{...props}
+									type="button"
+									onclick={() => smokepingStore.refreshAll(true)}
+									disabled={smokepingStore.refreshing}
+									aria-label={t('layout.refreshNow')}
+									class="flex size-5 shrink-0 items-center justify-center rounded transition-colors active:scale-95 disabled:opacity-50 {syncWarning
+										? 'text-status-warn hover:bg-status-warn/15'
+										: 'text-ink-muted hover:bg-surface-hover hover:text-ink'}"
+								>
+									<Reload class="size-3 {smokepingStore.refreshing ? 'animate-spin' : ''}" />
+								</button>
+							{/snippet}
+						</Tooltip>
 					</div>
 					{#key page.url.pathname}
-						<div use:pageEnter>
-							{@render children()}
-						</div>
+						{@render children()}
 					{/key}
 				</main>
 			</div>

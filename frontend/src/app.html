@@ -31,9 +31,33 @@
 						document.documentElement.dataset.font = font;
 					}
 					var locale = persisted.locale;
-					if (locale === 'en' || locale === 'zh-CN') {
-						document.documentElement.lang = locale;
+					if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') {
+						var langs =
+							Array.isArray(navigator.languages) && navigator.languages.length > 0
+								? navigator.languages
+								: navigator.language
+									? [navigator.language]
+									: [];
+						locale = 'en';
+						for (var i = 0; i < langs.length; i++) {
+							var tag = String(langs[i] || '').toLowerCase();
+							if (tag === 'en' || tag.indexOf('en-') === 0) {
+								locale = 'en';
+								break;
+							}
+							if (tag === 'zh' || tag.indexOf('zh-') === 0) {
+								locale =
+									tag.indexOf('hant') !== -1 ||
+									tag.indexOf('zh-tw') === 0 ||
+									tag.indexOf('zh-hk') === 0 ||
+									tag.indexOf('zh-mo') === 0
+										? 'zh-TW'
+										: 'zh-CN';
+								break;
+							}
+						}
 					}
+					document.documentElement.lang = locale;
 				} catch (e) {}
 			})();
 		</script>

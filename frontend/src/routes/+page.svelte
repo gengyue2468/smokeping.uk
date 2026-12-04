@@ -13,10 +13,16 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		chartHref,
+		compareChartIds,
 		formatHktDateTime,
 		getProbeTerms,
 		groupHref,
+		i18n,
 		preferences,
+		resolveChartLabel,
+		resolveGroupLabel,
+		resolveNavDisplay,
+		resolveSourceLabel,
 		smokepingStore,
 		t,
 		targetHref,
@@ -119,9 +125,18 @@
 		if (!manifest || !summary) return null;
 
 		const leafTargets = manifest.targets.filter((t) => t.sources.length > 0);
-		const serversCount = leafTargets.filter((t) => t.id.startsWith('Servers.')).length;
-		const dnsCount = leafTargets.filter((t) => t.id.startsWith('PublicDNS.')).length;
-		const nsCount = leafTargets.filter((t) => t.id.startsWith('Nameservers.')).length;
+		const sectionNavs = smokepingStore.navItems.filter((n) => !n.builtin);
+		const targetBreakdown = sectionNavs
+			.map((nav) => {
+				const count = leafTargets.filter(
+					(t) => t.id === nav.id || t.id.startsWith(`${nav.id}.`)
+				).length;
+				if (count === 0) return null;
+				const { shortLabel } = resolveNavDisplay(nav, i18n.locale);
+				return `${count} ${shortLabel}`;
+			})
+			.filter((part): part is string => part !== null)
+			.join(' / ');
 
 		const scopedSamples = selectedSourceId
 			? summary.samples.filter((s) => s.source === selectedSourceId)
@@ -140,7 +155,7 @@
 
 		return {
 			targetCount: leafTargets.length,
-			targetBreakdown: `${serversCount} servers / ${dnsCount} DNS / ${nsCount} NS`,
+			targetBreakdown,
 			activeProbes: availableSamples.length,
 			totalProbes: scopedSamples.length,
 			sourceCount: visibleSources.length,
@@ -209,18 +224,12 @@
 		}
 	];
 
-	const CHART_ORDER = ['loss', 'median', 'max', 'stddev'];
-
 	const rankingsData = $derived.by<RankingCardData[] | null>(() => {
 		const manifest = smokepingStore.manifest;
 		const summary = smokepingStore.summary;
 		if (!manifest || !summary) return null;
 
-		const defs = [...manifest.presentation.charts].sort((a, b) => {
-			const ia = CHART_ORDER.indexOf(a.id);
-			const ib = CHART_ORDER.indexOf(b.id);
-			return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-		});
+		const defs = [...manifest.presentation.charts].sort((a, b) => compareChartIds(a.id, b.id));
 
 		return defs.map((def) => {
 			const raw = summary.charts[def.id] ?? [];
@@ -346,7 +355,7 @@
 	function sourceMeta(sourceId: string): { name: string; color: string | null } {
 		const s = smokepingStore.sourceById.get(sourceId);
 		return {
-			name: s?.name ?? sourceId,
+			name: resolveSourceLabel(s ?? sourceId, i18n.locale),
 			color: s?.color ?? null
 		};
 	}
@@ -363,8 +372,8 @@
 			return 'text-ink-muted';
 		}
 		const loss = sample.lossPercent ?? 0;
-		if (loss >= 50) return 'bg-notion-red-bg/70 text-notion-red';
-		if (loss > 0) return 'bg-notion-orange-bg/60 text-notion-orange';
+		if (loss >= 50) return 'bg-status-error-bg/70 text-status-error';
+		if (loss > 0) return 'bg-status-warn-bg/60 text-status-warn';
 		return 'text-ink';
 	}
 
@@ -387,12 +396,15 @@
 
 	const probeTabItems = $derived<TabItem[]>([
 		{ id: '__all__', label: t('common.allProbes'), count: smokepingStore.probeSources.length },
-		...smokepingStore.probeSources.map((s) => ({ id: s.id, label: s.name }))
+		...smokepingStore.probeSources.map((s) => ({
+			id: s.id,
+			label: resolveSourceLabel(s, i18n.locale)
+		}))
 	]);
 
 	function rankingBadgeClass(metric: SmokepingChartDef['metric'], value: number): string {
-		if (metric === 'loss' && value >= 50) return 'bg-notion-red-bg/70 text-notion-red';
-		if (metric === 'loss' && value > 0) return 'bg-notion-orange-bg/60 text-notion-orange';
+		if (metric === 'loss' && value >= 50) return 'bg-status-error-bg/70 text-status-error';
+		if (metric === 'loss' && value > 0) return 'bg-status-warn-bg/60 text-status-warn';
 		return 'bg-surface-tertiary text-ink-secondary';
 	}
 </script>
@@ -400,9 +412,9 @@
 <div class="mx-auto {preferences.containerClass} space-y-7 pb-10">
 	{#if loadError && !isReady}
 		<div
-			class="flex items-center justify-between rounded-md border border-line bg-notion-red-bg/40 px-4 py-3 text-[13px]"
+			class="flex items-center justify-between rounded-md border border-line bg-status-error-bg/40 px-4 py-3 text-[13px]"
 		>
-			<span class="text-notion-red">{loadError}</span>
+			<span class="text-status-error">{loadError}</span>
 			<button
 				type="button"
 				onclick={() => {
@@ -509,7 +521,13 @@
 										class="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink"
 									>
 										<ChartMetricIcon chartId={card.def.id} />
-										<span class="truncate">{card.def.title ?? card.def.menu ?? card.def.id}</span>
+										<span class="truncate"
+											>{resolveChartLabel(
+												card.def.id,
+												card.def.title ?? card.def.menu ?? card.def.id,
+												i18n.locale
+											)}</span
+										>
 									</h3>
 									<Tooltip text={t('common.expand')} side="top">
 										{#snippet trigger({ props })}
@@ -604,7 +622,7 @@
 									class="flex items-center justify-between border-b border-line-subtle bg-surface-secondary/70 px-3.5 py-1.5"
 								>
 									<h3 class="min-w-0 text-xs font-medium text-ink">
-										<TargetLabel text={group.label} />
+										<TargetLabel text={resolveGroupLabel(group.id, group.label, i18n.locale)} />
 									</h3>
 									<Tooltip text={t('common.expand')} side="top">
 										{#snippet trigger({ props })}
@@ -632,7 +650,7 @@
 												</th>
 												{#each matrix.sources as src (src.id)}
 													<th class="px-2.5 py-2 text-right font-medium whitespace-nowrap">
-														{src.name}
+														{resolveSourceLabel(src, i18n.locale)}
 													</th>
 												{/each}
 											</tr>
@@ -664,7 +682,7 @@
 															: undefined}
 														<td class="px-2 py-1.5 text-right whitespace-nowrap">
 															<span
-																title={sampleTooltip(sample, src.name)}
+																title={sampleTooltip(sample, resolveSourceLabel(src, i18n.locale))}
 																class="inline-flex items-center justify-end gap-1 rounded-sm px-1.5 py-0.5 tabular-nums {sampleCellClass(
 																	sample
 																)}"
@@ -694,7 +712,7 @@
 																	{/if}
 																{/if}
 																{#if sample?.available && sample.stale}
-																	<span class="text-[10px] text-notion-orange">
+																	<span class="text-[10px] text-status-warn">
 																		{t('home.stale')}
 																	</span>
 																{/if}
@@ -720,8 +738,12 @@
 	<Dialog
 		bind:open={peekOpen}
 		title={peekModal.kind === 'ranking'
-			? (peekModal.card.def.title ?? peekModal.card.def.menu ?? peekModal.card.def.id)
-			: peekModal.group.label}
+			? resolveChartLabel(
+					peekModal.card.def.id,
+					peekModal.card.def.title ?? peekModal.card.def.menu ?? peekModal.card.def.id,
+					i18n.locale
+				)
+			: resolveGroupLabel(peekModal.group.id, peekModal.group.label, i18n.locale)}
 		subtitle={peekModal.kind === 'ranking'
 			? `Top ${peekModal.card.def.limit} / ${peekModal.card.def.unit}`
 			: t('common.targetsCount', { count: peekModal.group.items.length })}
@@ -804,9 +826,9 @@
 							{#if sample && sample.available}
 								<span
 									class="shrink-0 text-[11px] tabular-nums {(sample.lossPercent ?? 0) >= 50
-										? 'text-notion-red'
+										? 'text-status-error'
 										: (sample.lossPercent ?? 0) > 0
-											? 'text-notion-orange'
+											? 'text-status-warn'
 											: 'text-ink-muted'}"
 								>
 									{#if (sample.lossPercent ?? 0) >= 100}

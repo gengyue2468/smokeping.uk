@@ -4,7 +4,7 @@
 	import { Popover } from 'bits-ui';
 	import { Check, Link2 } from 'svelte-radix';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { stripLabelPrefix, t, toast } from '#lib';
+	import { siteConfig, stripLabelPrefix, t, toast } from '#lib';
 
 	interface Props {
 		pageTitle: string;
@@ -18,7 +18,7 @@
 
 	const shareUrl = $derived(page.url.href);
 	const cleanTitle = $derived(stripLabelPrefix(pageTitle));
-	const shareText = $derived(`${cleanTitle} / smokeping.uk`);
+	const shareText = $derived(`${cleanTitle} / ${siteConfig.title}`);
 
 	function easeOutExpo(tVal: number): number {
 		return tVal === 1 ? 1 : 1 - Math.pow(2, -10 * tVal);

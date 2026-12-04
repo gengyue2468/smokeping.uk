@@ -7,7 +7,7 @@
 		ChevronDown,
 		ChevronRight,
 		DotsHorizontal,
-		ExternalLink,
+		ArrowTopRight,
 		Link2,
 		PanelLeft,
 		Reload
@@ -18,19 +18,23 @@
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
-		NAV_ITEMS,
+		DEFAULT_NAV_ITEMS,
 		SAMPLE_SIDEBAR_GROUPS,
 		appState,
 		appStore,
 		i18n,
 		itemHref,
 		preferences,
+		resolveChartLabel,
+		resolveGroupLabel,
+		resolveNavDisplay,
 		sidePeek,
 		t,
 		toast,
 		type FontStack,
 		type Locale,
 		type NavId,
+		type NavItem,
 		type SidebarGroup
 	} from '#lib';
 
@@ -38,6 +42,7 @@
 		open: boolean;
 		peeking?: boolean;
 		mobile?: boolean;
+		navItems?: NavItem[];
 		groups: SidebarGroup[];
 		loading?: boolean;
 		error?: string | null;
@@ -56,6 +61,7 @@
 		open,
 		peeking = false,
 		mobile = false,
+		navItems = DEFAULT_NAV_ITEMS,
 		groups,
 		loading = false,
 		error = null,
@@ -116,19 +122,11 @@
 		}
 	}
 
-	function navLabel(id: NavId): string {
-		if (id === 'home') return t('sidebar.navHome');
-		if (id === 'chart') return t('sidebar.navChart');
-		if (id === 'Servers') return t('sidebar.navServers');
-		if (id === 'PublicDNS') return t('sidebar.navPublicDns');
-		return t('sidebar.navNameservers');
-	}
+	const effectiveActiveNav = $derived<NavId>(
+		navItems.some((item) => item.id === activeNav) ? activeNav : 'home'
+	);
 
-	function navShortLabel(id: NavId, fallback: string): string {
-		if (id === 'home') return t('sidebar.navHome');
-		if (id === 'chart') return t('sidebar.navChart');
-		return fallback;
-	}
+	const navItemsKey = $derived(navItems.map((item) => item.id).join('|'));
 
 	const SIDEBAR_WIDTH = 268;
 	const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -143,33 +141,37 @@
 	const isDockedSpacer = $derived(open && !mobile);
 
 	const visibleGroups = $derived<SidebarGroup[]>(
-		activeNav === 'home' ? groups : groups.filter((g) => g.navId === activeNav)
+		effectiveActiveNav === 'home' ? groups : groups.filter((g) => g.navId === effectiveActiveNav)
 	);
 
 	interface MajorSection {
-		id: Exclude<NavId, 'home'>;
+		id: NavId;
 		label: string;
 		subgroups: SidebarGroup[];
 		flat: boolean;
 	}
 
 	function groupIntoMajorSections(list: SidebarGroup[]): MajorSection[] {
-		const order: Array<Exclude<NavId, 'home'>> = ['chart', 'Servers', 'PublicDNS', 'Nameservers'];
-		const labelMap = new Map<string, string>(NAV_ITEMS.map((n) => [n.id, n.label]));
-		const byNav = new Map<Exclude<NavId, 'home'>, SidebarGroup[]>();
+		const navById = new Map<string, NavItem>(navItems.map((n) => [n.id, n]));
+		const order: NavId[] = navItems.filter((n) => n.id !== 'home').map((n) => n.id);
+		const byNav = new Map<NavId, SidebarGroup[]>();
 
 		for (const g of list) {
 			const bucket = byNav.get(g.navId) ?? [];
 			bucket.push(g);
 			byNav.set(g.navId, bucket);
+			if (!order.includes(g.navId)) {
+				order.push(g.navId);
+			}
 		}
 
 		const sections: MajorSection[] = [];
 		for (const id of order) {
 			const subgroups = byNav.get(id);
 			if (!subgroups || subgroups.length === 0) continue;
-			const rawLabel = labelMap.get(id) ?? id;
-			const label = navLabel(id);
+			const navItem = navById.get(id) ?? { id, label: subgroups[0].label, icon: 'folder' as const };
+			const rawLabel = navItem.label;
+			const { label } = resolveNavDisplay(navItem, i18n.locale);
 			const flat = subgroups.length === 1 && subgroups[0].label === rawLabel;
 			sections.push({ id, label, subgroups, flat });
 		}
@@ -220,10 +222,15 @@
 		return () => slideAnim.stop();
 	});
 
-	function navMotion(
-		container: HTMLDivElement,
-		params: { nav: NavId; font: FontStack; locale: Locale }
-	) {
+	interface NavMotionParams {
+		nav: NavId;
+		items: NavItem[];
+		itemsKey: string;
+		font: FontStack;
+		locale: Locale;
+	}
+
+	function navMotion(container: HTMLDivElement, params: NavMotionParams) {
 		let running: Array<{ stop: () => void }> = [];
 
 		function stopAll() {
@@ -231,15 +238,15 @@
 			running = [];
 		}
 
-		function apply(currentNav: NavId, immediate: boolean) {
+		function apply(currentNav: NavId, items: NavItem[], immediate: boolean) {
 			stopAll();
 
-			const activeIndex = NAV_ITEMS.findIndex((item) => item.id === currentNav);
+			const activeIndex = items.findIndex((item) => item.id === currentNav);
 			if (activeIndex === -1) return;
 
 			const pill = container.querySelector<HTMLDivElement>('[data-nav-pill]');
 			const activeText = container.querySelector<HTMLSpanElement>(
-				`[data-nav-text="${currentNav}"]`
+				`[data-nav-text="${CSS.escape(currentNav)}"]`
 			);
 			const activeTextWidth = activeText ? Math.ceil(activeText.getBoundingClientRect().width) : 0;
 			const targetX = activeIndex * (NAV_BTN_BASE_WIDTH + NAV_BTN_GAP);
@@ -251,9 +258,10 @@
 					pill.style.transform = `translateX(${targetX}px)`;
 					pill.style.width = `${targetWidth}px`;
 				}
-				for (const item of NAV_ITEMS) {
-					const wrap = container.querySelector<HTMLSpanElement>(`[data-nav-wrap="${item.id}"]`);
-					const text = container.querySelector<HTMLSpanElement>(`[data-nav-text="${item.id}"]`);
+				for (const item of items) {
+					const escaped = CSS.escape(item.id);
+					const wrap = container.querySelector<HTMLSpanElement>(`[data-nav-wrap="${escaped}"]`);
+					const text = container.querySelector<HTMLSpanElement>(`[data-nav-text="${escaped}"]`);
 					if (!wrap || !text) continue;
 					const isCurrent = item.id === currentNav;
 					const textW = Math.ceil(text.getBoundingClientRect().width);
@@ -274,9 +282,10 @@
 				);
 			}
 
-			for (const item of NAV_ITEMS) {
-				const wrap = container.querySelector<HTMLSpanElement>(`[data-nav-wrap="${item.id}"]`);
-				const text = container.querySelector<HTMLSpanElement>(`[data-nav-text="${item.id}"]`);
+			for (const item of items) {
+				const escaped = CSS.escape(item.id);
+				const wrap = container.querySelector<HTMLSpanElement>(`[data-nav-wrap="${escaped}"]`);
+				const text = container.querySelector<HTMLSpanElement>(`[data-nav-text="${escaped}"]`);
 				if (!wrap || !text) continue;
 				const isCurrent = item.id === currentNav;
 				const textW = Math.ceil(text.getBoundingClientRect().width);
@@ -296,17 +305,22 @@
 
 		let prevFont = params.font;
 		let prevLocale = params.locale;
-		apply(params.nav, true);
+		let prevItemsKey = params.itemsKey;
+		apply(params.nav, params.items, true);
 
 		return {
-			update(next: { nav: NavId; font: FontStack; locale: Locale }) {
-				const layoutChanged = next.font !== prevFont || next.locale !== prevLocale;
+			update(next: NavMotionParams) {
+				const layoutChanged =
+					next.font !== prevFont ||
+					next.locale !== prevLocale ||
+					next.itemsKey !== prevItemsKey;
 				prevFont = next.font;
 				prevLocale = next.locale;
+				prevItemsKey = next.itemsKey;
 				if (layoutChanged) {
-					requestAnimationFrame(() => apply(next.nav, true));
+					requestAnimationFrame(() => apply(next.nav, next.items, true));
 				} else {
-					apply(next.nav, false);
+					apply(next.nav, next.items, false);
 				}
 			},
 			destroy() {
@@ -349,7 +363,7 @@
 			{#if item.kind === 'chart' && item.chartId}
 				<span class="inline-flex min-w-0 items-center gap-1.5">
 					<ChartMetricIcon chartId={item.chartId} />
-					<span class="truncate">{item.label}</span>
+					<span class="truncate">{resolveChartLabel(item.chartId, item.label, i18n.locale)}</span>
 				</span>
 			{:else}
 				<TargetLabel text={item.label} />
@@ -410,7 +424,7 @@
 										}}
 										class="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-ink-secondary transition-colors outline-none data-highlighted:bg-surface-hover data-highlighted:text-ink"
 									>
-										<ExternalLink class="size-3.5 shrink-0" />
+										<ArrowTopRight class="size-3.5 shrink-0" />
 										<span>{t('common.openInNewTab')}</span>
 									</DropdownMenu.Item>
 
@@ -508,8 +522,14 @@
 	<nav aria-label="Primary sections" class="px-2.5 pb-2">
 		<Skeleton id="sidebar-nav" loading={isInitialLoading}>
 			<div
-				use:navMotion={{ nav: activeNav, font: preferences.font, locale: i18n.locale }}
-				class="relative flex items-center gap-1"
+				use:navMotion={{
+					nav: effectiveActiveNav,
+					items: navItems,
+					itemsKey: navItemsKey,
+					font: preferences.font,
+					locale: i18n.locale
+				}}
+				class="no-scrollbar relative flex items-center gap-1 overflow-x-auto"
 			>
 				<div
 					data-nav-pill
@@ -517,11 +537,14 @@
 					class="skullet-ignore pointer-events-none absolute top-0 left-0 h-7 rounded bg-surface-active"
 				></div>
 
-				{#each NAV_ITEMS as nav (nav.id)}
-					{@const isActive = activeNav === nav.id}
-					{@const label = navLabel(nav.id)}
-					{@const shortLabel = navShortLabel(nav.id, nav.shortLabel)}
-					<Tooltip text={label} side="bottom" disabled={isActive && label === shortLabel}>
+				{#each navItems as nav (nav.id)}
+					{@const isActive = effectiveActiveNav === nav.id}
+					{@const display = resolveNavDisplay(nav, i18n.locale)}
+					<Tooltip
+						text={display.label}
+						side="bottom"
+						disabled={isActive && display.label === display.shortLabel}
+					>
 						{#snippet trigger({ props })}
 							<button
 								{...props}
@@ -532,13 +555,13 @@
 									? 'text-ink'
 									: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 							>
-								<NavIcon id={nav.id} class="size-4 shrink-0" />
+								<NavIcon icon={display.icon} class="size-4 shrink-0" />
 								<span
 									data-nav-wrap={nav.id}
 									class="inline-flex overflow-hidden whitespace-nowrap"
 									style="width: 0px; margin-left: 0px; opacity: 0;"
 								>
-									<span data-nav-text={nav.id} class="font-medium">{shortLabel}</span>
+									<span data-nav-text={nav.id} class="font-medium">{display.shortLabel}</span>
 								</span>
 							</button>
 						{/snippet}
@@ -606,7 +629,10 @@
 													{:else}
 														<ChevronDown class="size-3.5 shrink-0 text-ink-muted" />
 													{/if}
-													<TargetLabel text={sub.label} class="min-w-0 flex-1" />
+													<TargetLabel
+														text={resolveGroupLabel(sub.id, sub.label, i18n.locale)}
+														class="min-w-0 flex-1"
+													/>
 													<span
 														class="shrink-0 text-[11px] font-normal text-ink-muted tabular-nums"
 													>
@@ -637,7 +663,7 @@
 
 			{#snippet errorMessage(err)}
 				<div class="space-y-2 px-2 py-6 text-center">
-					<p class="text-xs text-notion-red">{String(err)}</p>
+					<p class="text-xs text-status-error">{String(err)}</p>
 					{#if onRetry}
 						<button
 							type="button"

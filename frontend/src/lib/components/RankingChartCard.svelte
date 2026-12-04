@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { Skeleton } from 'skullet/svelte';
-	import { ExternalLink, Reload } from 'svelte-radix';
+	import { ArrowTopRight, Reload } from 'svelte-radix';
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
+		i18n,
 		isCancelError,
+		resolveSourceLabel,
 		smokepingApi,
 		smokepingStore,
 		t,
@@ -91,8 +93,8 @@
 	}
 
 	function valueBadgeClass(metric: SmokepingChartDef['metric'] | undefined, value: number): string {
-		if (metric === 'loss' && value >= 50) return 'bg-notion-red-bg/70 text-notion-red';
-		if (metric === 'loss' && value > 0) return 'bg-notion-orange-bg/60 text-notion-orange';
+		if (metric === 'loss' && value >= 50) return 'bg-status-error-bg/70 text-status-error';
+		if (metric === 'loss' && value > 0) return 'bg-status-warn-bg/60 text-status-warn';
 		return 'bg-surface-tertiary text-ink-secondary';
 	}
 </script>
@@ -114,7 +116,7 @@
 				style={sourceBadgeStyle(source?.color)}
 				class="inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none"
 			>
-				{source?.name ?? entry.source}
+				{resolveSourceLabel(source ?? entry.source, i18n.locale)}
 			</span>
 		</div>
 
@@ -145,7 +147,7 @@
 						aria-label={t('common.openInNewTab')}
 						class="flex size-6 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 					>
-						<ExternalLink class="size-3.5" />
+						<ArrowTopRight class="size-3.5" />
 					</a>
 				{/snippet}
 			</Tooltip>
@@ -156,7 +158,7 @@
 	<div class="px-3 pt-2.5 pb-2">
 		{#if error && !history}
 			<div class="flex h-[220px] flex-col items-center justify-center gap-2 text-center">
-				<p class="text-xs text-notion-red">{error}</p>
+				<p class="text-xs text-status-error">{error}</p>
 				<button
 					type="button"
 					onclick={() => (reloadNonce += 1)}

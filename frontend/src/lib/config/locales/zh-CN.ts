@@ -51,9 +51,6 @@ export const zhCN: Record<MessageKey, string> = {
 	'layout.share': '分享',
 	'layout.sharePage': '分享此页面',
 	'layout.shareSubtitle': '实时网络延迟与丢包监控',
-	'layout.bannerText': '此页面由 gengyue 创建和维护。',
-	'layout.bannerWebsite': '查看网站',
-	'layout.bannerGithub': 'GitHub',
 	'layout.shareEmail': '邮件',
 	'layout.font': '字体',
 	'layout.theme': '主题',
@@ -71,15 +68,12 @@ export const zhCN: Record<MessageKey, string> = {
 	'sidebar.openQuickSearch': '打开快速搜索',
 	'sidebar.navHome': '首页',
 	'sidebar.navChart': '榜单',
-	'sidebar.navServers': 'Servers',
-	'sidebar.navPublicDns': 'Public DNS',
-	'sidebar.navNameservers': 'Nameservers',
 	'sidebar.moreActions': '{label} 的更多操作',
 
 	// Home page
 	'home.kpiTargets': '监控目标',
 	'home.kpiActiveChecks': '在线检测',
-	'home.kpiMedianRtt': 'Median RTT',
+	'home.kpiMedianRtt': '中位延迟',
 	'home.kpiLossAlerts': '丢包告警',
 	'home.rankings': '排行榜',
 	'home.liveLatencyMatrix': '实时延迟矩阵',
@@ -101,9 +95,9 @@ export const zhCN: Record<MessageKey, string> = {
 	// Target & Chart views
 	'chart.resetZoom': '重置缩放',
 	'chart.noData': '当前时间范围暂无数据。',
-	'chart.medianRtt': 'Median RTT',
-	'chart.medianQuery': 'Median Query',
-	'chart.medianResponse': 'Median Response',
+	'chart.medianRtt': '中位延迟',
+	'chart.medianQuery': '中位查询',
+	'chart.medianResponse': '中位响应',
 	'chart.pingSpread': 'Ping 分布 ({count})',
 	'chart.querySpread': '查询分布 ({count})',
 	'chart.requestSpread': '请求分布 ({count})',
@@ -114,8 +108,24 @@ export const zhCN: Record<MessageKey, string> = {
 	'chart.probeFailure': '探测失败',
 	'chart.dragHint': '拖拽缩放 / 双击重置',
 	'chart.yScaleLabel': '纵轴模式',
+	'chart.yScaleZero': '0 基线',
+	'chart.yScaleAuto': '自动',
 	'chart.hoverRange': '范围',
 	'chart.loadFailed': '加载历史数据失败',
+
+	// Metric labels
+	'metric.last': '最新',
+	'metric.average': '平均',
+	'metric.avg': '平均',
+	'metric.p95': 'P95',
+	'metric.min': '最小',
+	'metric.max': '最大',
+	'metric.stddev': '标准差',
+	'metric.median': '中位数',
+	'metric.avgLoss': '平均丢包',
+	'metric.avgFail': '平均失败',
+	'metric.loss': '丢包',
+	'metric.fail': '失败',
 
 	// Target properties
 	'target.propProbe': '探测方式',
@@ -135,8 +145,8 @@ export const zhCN: Record<MessageKey, string> = {
 	'target.samplesProbes': '{available} / {total} 个探针 ({range})',
 
 	// Command Palette
-	'palette.title': '搜索 smokeping.uk',
-	'palette.placeholder': '搜索 smokeping.uk...',
+	'palette.title': '搜索 {site}',
+	'palette.placeholder': '搜索 {site}...',
 	'palette.showPreview': '显示预览',
 	'palette.hidePreview': '隐藏预览',
 	'palette.showFilters': '显示筛选',
@@ -146,6 +156,7 @@ export const zhCN: Record<MessageKey, string> = {
 	'palette.scopeGroups': '分组',
 	'palette.scopeRankings': '榜单',
 	'palette.scopeCommands': '命令',
+	'palette.lossOnly': '丢包 > 0%',
 	'palette.selectPreview': '选择一项以预览',
 	'palette.pressEnter': '按 Enter 执行',
 	'palette.footerNewTab': 'Ctrl+↵ 在新标签页打开',
@@ -175,6 +186,8 @@ export const zhCN: Record<MessageKey, string> = {
 	'cmd.langEnDesc': '将界面语言切换为 English。',
 	'cmd.langZh': '语言：简体中文',
 	'cmd.langZhDesc': '将界面语言切换为简体中文。',
+	'cmd.langZhTw': '语言：正體中文',
+	'cmd.langZhTwDesc': '将界面语言切换为正体中文。',
 
 	// Error page
 	'error.notFound': '页面未找到',

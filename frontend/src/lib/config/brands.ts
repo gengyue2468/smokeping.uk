@@ -1,13 +1,15 @@
-export type BrandIconId = 'cloudflare' | 'google' | 'alibaba' | 'tencent' | 'bunny' | 'custom';
-
-const KNOWN_ICONS = new Set<string>([
+export const BRAND_ICON_IDS = [
 	'cloudflare',
 	'google',
 	'alibaba',
 	'tencent',
 	'bunny',
 	'custom'
-]);
+] as const;
+
+export type BrandIconId = (typeof BRAND_ICON_IDS)[number];
+
+const KNOWN_ICONS = new Set<string>(BRAND_ICON_IDS);
 
 const PREFIX_RE = /^\[([a-z0-9_-]+)\]\s*(.*)$/i;
 
