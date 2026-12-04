@@ -13,7 +13,7 @@ import (
 func (e *reader) history(q url.Values) (any, error) {
 	target := q.Get("target")
 	selected := strings.Split(q.Get("sources"), ",")
-	if len(selected) < 1 || len(selected) > 8 {
+	if len(selected) < 1 || len(selected) > 32 {
 		return nil, requestError{400, "invalid_sources"}
 	}
 	seen := map[string]bool{}
