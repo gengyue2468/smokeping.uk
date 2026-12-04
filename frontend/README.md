@@ -1,11 +1,36 @@
-# smokeping.uk
+# 前端
 
-简洁、轻量高效的 smokeping 前端，后端是基于 smokeping 的神秘 middleware
+## 技术栈
 
-因为 smokeping 原版实在是太古老难用以及 chart 的渲染竟然也需要交给服务端，小鸡鸡 CPU 要爆炸了，与其折腾小鸡不如把压力转嫁给客户端，所以写个现代化一点的前端。
+- **框架**：SvelteKit + Svelte 5（`@sveltejs/adapter-static`）
+- **语言**：TypeScript
+- **样式与组件**：Tailwind CSS v4、bits-ui、motion、svelte-radix
+- **图表**：uPlot
+- **状态与请求**：Zustand、Axios
+- **工具链**：Vite、pnpm、Bun（测试）
+
+## 目录结构
+
+```text
+src/
+├── app.html                 # HTML 模板
+├── lib/
+│   ├── components/          # 图表、导航、侧边栏、SidePeek、弹窗、Tabs 等组件
+│   ├── locales/             # 国际化文案（en、zh-CN）
+│   ├── smokeping.ts         # API 类型与请求封装（/api/smokeping/*）
+│   ├── smokeping.svelte.ts  # 响应式数据状态与自动刷新
+│   ├── store.svelte.ts      # 持久化 UI 状态（Zustand）
+│   └── sync.ts              # 同步元信息解析与过期判断
+└── routes/
+    ├── +layout.svelte       # 全局布局、导航与同步状态栏
+    ├── +page.svelte         # 总览页
+    ├── charts/              # 排行图表页
+    ├── groups/              # 分组页
+    └── targets/             # 目标详情页
+```
 
 ## 环境变量
 
-- `SMOKEPING_API_PROXY_TARGET`：开发/预览时 `/api` 的代理地址，默认 `http://127.0.0.1:9108`。
-- `VITE_API_BASE_URL`：构建时指定 API 基地址；不设则直接请求同源 `/api`（生产部署把 `/api` 反代到 `smokeping-api` 即可）。
-- `VITE_SYNC_FRESHNESS_SECONDS`：可选，同步状态过期阈值（正整数秒），超过该时间页面顶部会提示同步已过期。
+- `SMOKEPING_API_PROXY_TARGET`：开发/预览时 `/api` 代理地址，默认 `http://127.0.0.1:9108`
+- `VITE_API_BASE_URL`：构建时指定 API 基地址，默认走同源 `/api`
+- `VITE_SYNC_FRESHNESS_SECONDS`：可选，同步过期提示阈值（秒）

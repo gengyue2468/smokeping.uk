@@ -1,43 +1,40 @@
 # smokeping-sync
 
-将 SmokePing 配置与 RRD 打包为不可变快照，校验通过后原子发布为新的一代（`current -> generations/<32 hex>`），并生成 `data/sync-manifest.json`。
-
-```sh
-make build-go   # 生成 bin/smokeping-sync
-```
+快照同步与原子分代发布工具（`current -> generations/<32 hex>`），发布时自动生成 `data/sync-manifest.json`。
 
 ## SSH 拉取（`pull`）
 
-需要把同一二进制放到源主机作为 helper，并自行配置好 SSH 认证。
+在数据源主机放置同一份 `smokeping-sync` 二进制作为 helper：
 
 ```sh
 ./bin/smokeping-sync pull \
-  --host example \
-  --remote-helper /abs/path/smokeping-sync \
+  --host <ssh-host> \
+  --remote-helper /path/to/smokeping-sync \
   --config-dir /path/to/config \
   --data-dir /path/to/rrds \
-  --destination /path/to/output \
-  --validator /abs/path/smokeping-reader \
+  --destination /path/to/mirror \
+  --validator /path/to/smokeping-reader \
   --attempts 3 --timeout 300 --validation-timeout 300 \
   --accept-writer-lock-conflicts
 ```
 
-- 源端只读五份公开配置与白名单 RRD，未变化的 RRD 通过哈希比对在代之间硬链接复用。
-- 读取活跃 RRD 时会对单文件加共享锁，可能与正在写入的 RRDtool 产生短暂冲突（因此需要显式传 `--accept-writer-lock-conflicts`）。
+- 仅传输五份公开配置和 `.rrd` 文件（自动跳过 `*.slave_cache` 与 `__sortercache/` 运行时缓存）。
+- 未变化的 RRD 通过哈希比对在代之间硬链接复用。
+- 读取源端 RRD 时会加单文件共享锁（需显式传 `--accept-writer-lock-conflicts`）。
 
-## 导入已有快照（`import`）
+## 本地导入（`import`）
 
-如果外部已经准备好了包含 `config/` 和 `data/` 的不可变快照目录，可以直接导入：
+导入已准备好的不可变快照目录（包含 `config/` 与 `data/`）：
 
 ```sh
 ./bin/smokeping-sync import \
   --source /path/to/snapshot \
-  --destination /path/to/output \
-  --validator /abs/path/smokeping-reader \
+  --destination /path/to/mirror \
+  --validator /path/to/smokeping-reader \
   --source-is-immutable
 ```
 
 ## 发布与清理
 
-- 发布前会调用 `smokeping-reader -validate-snapshot` 校验 staging 目录，通过后原子切换 `current`；失败时保持旧代不变。
-- 工具默认保留旧代，不自动 GC。如需手动清理旧代，按顺序获取 `<root>/.lock` 和 `<root>/.reader-readers.lock` 的排他锁后，只删除非 `current` 指向的目录即可。
+- 切换 `current` 前会调用 `smokeping-reader -validate-snapshot` 校验 staging 目录，校验失败时保持旧代不变。
+- 默认保留旧代；清理时需依次获取 `<root>/.lock` 与 `<root>/.reader-readers.lock` 排他锁后只删除非 `current` 目录（参考 `deploy/scripts/smokeping-gc.sh`）。

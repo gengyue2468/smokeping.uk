@@ -70,6 +70,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -93,10 +95,13 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: golang:1.24-trixie
+    env:
+      GOFLAGS: -buildvcs=false
     steps:
       - uses: actions/checkout@v4
       - name: Install librrd
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           apt-get update
           apt-get install -y --no-install-recommends make pkg-config librrd-dev
           rm -rf /var/lib/apt/lists/*
