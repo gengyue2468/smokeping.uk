@@ -1,0 +1,22 @@
+[Unit]
+Description=SmokePing public read-only API
+After=network-online.target smokeping-reader.service
+Wants=smokeping-reader.service
+
+[Service]
+Type=simple
+User=smokeping
+Group=smokeping
+ExecStart=/usr/local/libexec/smokeping/smokeping-api -listen 127.0.0.1:9108 -upstream http://127.0.0.1:9109
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,28 @@
+import { describe, it } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from './sync.js';
+
+void describe('sync metadata', () => {
+	void it('accepts only version 1 with a positive integer timestamp', () => {
+		assert.equal(isValidSync({ version: 1, completedAt: 123, extra: true }), true);
+		for (const value of [
+			null,
+			{},
+			{ version: 2, completedAt: 123 },
+			{ version: 1, completedAt: 0 },
+			{ version: 1, completedAt: 1.5 }
+		]) {
+			assert.equal(isValidSync(value), false);
+		}
+	});
+
+	void it('uses only an explicitly configured positive freshness threshold', () => {
+		for (const value of [undefined, '', '0', '-1', 'invalid', 'Infinity']) {
+			assert.equal(parseSyncFreshnessSeconds(value), null);
+		}
+		assert.equal(parseSyncFreshnessSeconds('300'), 300);
+		assert.equal(isSyncStale(100, 401, 300), true);
+		assert.equal(isSyncStale(100, 400, 300), false);
+		assert.equal(isSyncStale(100, 1000, null), false);
+	});
+});

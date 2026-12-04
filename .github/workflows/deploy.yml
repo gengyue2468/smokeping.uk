@@ -1,0 +1,209 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment target
+        type: choice
+        default: all
+        options:
+          - all
+          - web
+          - smokeping
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.resolve.outputs.frontend }}
+      backend: ${{ steps.resolve.outputs.backend }}
+      smokeping: ${{ steps.resolve.outputs.smokeping }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/deploy.yml'
+            backend:
+              - 'cmd/**'
+              - 'internal/**'
+              - 'go.mod'
+              - 'Makefile'
+              - '.github/workflows/deploy.yml'
+            smokeping:
+              - 'cmd/smokeping-sync/**'
+              - 'internal/syncer/**'
+              - 'go.mod'
+              - 'Makefile'
+              - '.github/workflows/deploy.yml'
+      - id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            t="${{ inputs.target }}"
+            echo "frontend=$([ "$t" = "all" ] || [ "$t" = "web" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "backend=$([ "$t" = "all" ] || [ "$t" = "web" ] || [ "$t" = "smokeping" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "smokeping=$([ "$t" = "all" ] || [ "$t" = "smokeping" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=${{ steps.filter.outputs.frontend }}" >> "$GITHUB_OUTPUT"
+            echo "backend=${{ steps.filter.outputs.backend }}" >> "$GITHUB_OUTPUT"
+            echo "smokeping=${{ steps.filter.outputs.smokeping }}" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: oven-sh/setup-bun@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          VITE_SYNC_FRESHNESS_SECONDS: ${{ vars.VITE_SYNC_FRESHNESS_SECONDS }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
+          retention-days: 1
+
+  build-backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: golang:1.24-trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install librrd
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends make pkg-config librrd-dev
+          rm -rf /var/lib/apt/lists/*
+      - run: make check-go
+      - run: make test-go
+      - run: make build-go
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-bins
+          path: bin/
+          retention-days: 1
+
+  deploy-web:
+    needs: [changes, build-frontend, build-backend]
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.frontend == 'true'
+        with:
+          name: frontend-build
+          path: dist/frontend
+      - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.backend == 'true'
+        with:
+          name: backend-bins
+          path: dist/bin
+      - name: Deploy changed artifacts to web host
+        env:
+          DEPLOY_FRONTEND: ${{ needs.changes.outputs.frontend }}
+          DEPLOY_BACKEND: ${{ needs.changes.outputs.backend }}
+          SSH_KEY: ${{ secrets.WEB_SSH_KEY }}
+          SSH_HOST: ${{ secrets.WEB_HOST }}
+          SSH_USER: ${{ secrets.WEB_USER }}
+          SSH_PORT: ${{ vars.WEB_SSH_PORT || '22' }}
+          FRONTEND_DIR: ${{ vars.WEB_FRONTEND_DIR }}
+          BIN_DIR: /usr/local/libexec/smokeping
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          SSH_OPTS="-i ~/.ssh/id_deploy -p $SSH_PORT -o StrictHostKeyChecking=accept-new"
+
+          if [ "$DEPLOY_FRONTEND" = "true" ]; then
+            : "${FRONTEND_DIR:?WEB_FRONTEND_DIR must be set}"
+            ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "mkdir -p '$FRONTEND_DIR'"
+            rsync -az --delete -e "ssh $SSH_OPTS" dist/frontend/ "$SSH_USER@$SSH_HOST:$FRONTEND_DIR/"
+          fi
+
+          if [ "$DEPLOY_BACKEND" = "true" ]; then
+            chmod +x dist/bin/smokeping-api dist/bin/smokeping-reader dist/bin/smokeping-sync
+            scp -i ~/.ssh/id_deploy -P "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
+              dist/bin/smokeping-api dist/bin/smokeping-reader dist/bin/smokeping-sync \
+              "$SSH_USER@$SSH_HOST:/tmp/"
+
+            ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "
+              set -euo pipefail
+              sudo install -d -m 755 '$BIN_DIR'
+              sudo install -m 755 /tmp/smokeping-api '$BIN_DIR/smokeping-api.new'
+              sudo install -m 755 /tmp/smokeping-reader '$BIN_DIR/smokeping-reader.new'
+              sudo install -m 755 /tmp/smokeping-sync '$BIN_DIR/smokeping-sync.new'
+              sudo mv -f '$BIN_DIR/smokeping-api.new' '$BIN_DIR/smokeping-api'
+              sudo mv -f '$BIN_DIR/smokeping-reader.new' '$BIN_DIR/smokeping-reader'
+              sudo mv -f '$BIN_DIR/smokeping-sync.new' '$BIN_DIR/smokeping-sync'
+              rm -f /tmp/smokeping-api /tmp/smokeping-reader /tmp/smokeping-sync
+              sudo systemctl restart smokeping-reader.service smokeping-api.service
+            "
+          fi
+
+  deploy-smokeping:
+    needs: [changes, build-backend]
+    if: >-
+      !failure() && !cancelled() &&
+      needs.changes.outputs.smokeping == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-bins
+          path: dist/bin
+      - name: Deploy sync helper to SmokePing host
+        env:
+          SSH_KEY: ${{ secrets.SMOKEPING_SSH_KEY }}
+          SSH_HOST: ${{ secrets.SMOKEPING_HOST }}
+          SSH_USER: ${{ secrets.SMOKEPING_USER }}
+          SSH_PORT: ${{ vars.SMOKEPING_SSH_PORT || '22' }}
+          BIN_DIR: /usr/local/libexec/smokeping
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          SSH_OPTS="-i ~/.ssh/id_deploy -p $SSH_PORT -o StrictHostKeyChecking=accept-new"
+
+          chmod +x dist/bin/smokeping-sync
+          scp -i ~/.ssh/id_deploy -P "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
+            dist/bin/smokeping-sync "$SSH_USER@$SSH_HOST:/tmp/"
+
+          ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "
+            set -euo pipefail
+            sudo install -d -m 755 '$BIN_DIR'
+            sudo install -m 755 /tmp/smokeping-sync '$BIN_DIR/smokeping-sync.new'
+            sudo mv -f '$BIN_DIR/smokeping-sync.new' '$BIN_DIR/smokeping-sync'
+            rm -f /tmp/smokeping-sync
+          "
