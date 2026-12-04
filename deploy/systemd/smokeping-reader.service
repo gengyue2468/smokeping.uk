@@ -1,0 +1,23 @@
+[Unit]
+Description=SmokePing RRD reader (local mirror)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=smokeping
+Group=smokeping
+ExecStart=/usr/local/libexec/smokeping/smokeping-reader -root /var/lib/smokeping-mirror -listen 127.0.0.1:9109
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/var/lib/smokeping-mirror
+MemoryMax=256M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

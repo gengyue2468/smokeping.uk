@@ -1,0 +1,22 @@
+[Unit]
+Description=Sync SmokePing snapshot from source host
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=smokeping
+Group=smokeping
+EnvironmentFile=/etc/smokeping-sync.env
+ExecStart=/usr/local/libexec/smokeping/smokeping-sync pull \
+  --host ${SMOKEPING_SSH_TARGET} \
+  --remote-helper ${SMOKEPING_REMOTE_HELPER} \
+  --config-dir ${SMOKEPING_CONFIG_DIR} \
+  --data-dir ${SMOKEPING_DATA_DIR} \
+  --destination ${SMOKEPING_MIRROR_ROOT} \
+  --validator /usr/local/libexec/smokeping/smokeping-reader \
+  --attempts 3 --timeout 300 --validation-timeout 300 \
+  --accept-writer-lock-conflicts
+ExecStartPost=/usr/local/libexec/smokeping/smokeping-gc.sh ${SMOKEPING_MIRROR_ROOT} ${SMOKEPING_KEEP_GENERATIONS}
+NoNewPrivileges=yes
+PrivateTmp=yes

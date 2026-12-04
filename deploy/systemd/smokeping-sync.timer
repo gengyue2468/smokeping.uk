@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically sync SmokePing snapshot
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+RandomizedDelaySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
