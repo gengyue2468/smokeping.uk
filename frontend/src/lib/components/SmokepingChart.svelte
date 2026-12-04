@@ -480,6 +480,15 @@
 							};
 						});
 
+						if (!singleMode) {
+							rows.sort((a, b) => {
+								if (a.medianMs === null && b.medianMs === null) return 0;
+								if (a.medianMs === null) return 1;
+								if (b.medianMs === null) return -1;
+								return b.medianMs - a.medianMs;
+							});
+						}
+
 						hover = {
 							x: left,
 							y: top,

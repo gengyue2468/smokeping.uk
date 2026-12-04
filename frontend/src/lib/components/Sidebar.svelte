@@ -5,6 +5,7 @@
 	import { Skeleton } from 'skullet/svelte';
 	import {
 		ChevronDown,
+		ChevronLeft,
 		ChevronRight,
 		DotsHorizontal,
 		ArrowTopRight,
@@ -28,6 +29,7 @@
 		resolveChartLabel,
 		resolveGroupLabel,
 		resolveNavDisplay,
+		resolveTargetLabel,
 		sidePeek,
 		t,
 		toast,
@@ -78,8 +80,29 @@
 
 	let spacerEl = $state<HTMLDivElement | null>(null);
 	let asideEl = $state<HTMLElement | null>(null);
+	let navScrollEl = $state<HTMLDivElement | null>(null);
+	let canScrollNavLeft = $state(false);
+	let canScrollNavRight = $state(false);
 	let openMenuId = $state<string | null>(null);
 	const collapsedGroups = $derived(appState.state.collapsedGroups);
+
+	function updateNavScrollButtons() {
+		const el = navScrollEl;
+		if (!el) {
+			canScrollNavLeft = false;
+			canScrollNavRight = false;
+			return;
+		}
+		canScrollNavLeft = el.scrollLeft > 2;
+		canScrollNavRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+	}
+
+	function scrollNav(direction: -1 | 1) {
+		const el = navScrollEl;
+		if (!el) return;
+		const step = Math.max(100, Math.round(el.clientWidth * 0.6));
+		el.scrollBy({ left: direction * step, behavior: 'smooth' });
+	}
 
 	function toggleGroup(groupId: string) {
 		appStore.getState().toggleGroupCollapsed(groupId);
@@ -130,10 +153,20 @@
 
 	const SIDEBAR_WIDTH = 268;
 	const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
-	const NAV_BTN_BASE_WIDTH = 32;
-	const NAV_BTN_GAP = 4;
-	const NAV_LABEL_GAP = 6;
+	const NAV_BTN_BASE_WIDTH = 28;
+	const NAV_BTN_GAP = 2;
+	const NAV_LABEL_GAP = 5;
 	const NAV_LABEL_EXTRA_PAD = 2;
+
+	$effect(() => {
+		void navScrollEl;
+		void navItemsKey;
+		void effectiveActiveNav;
+		void preferences.font;
+		void i18n.locale;
+		const id = requestAnimationFrame(() => updateNavScrollButtons());
+		return () => cancelAnimationFrame(id);
+	});
 
 	const isInitialLoading = $derived(loading && groups.length === 0);
 	const isFloating = $derived(!mobile && !open);
@@ -232,13 +265,34 @@
 
 	function navMotion(container: HTMLDivElement, params: NavMotionParams) {
 		let running: Array<{ stop: () => void }> = [];
+		let scrollCheckTimer: ReturnType<typeof setTimeout> | null = null;
 
 		function stopAll() {
 			for (const anim of running) anim.stop();
 			running = [];
+			if (scrollCheckTimer !== null) {
+				clearTimeout(scrollCheckTimer);
+				scrollCheckTimer = null;
+			}
 		}
 
-		function apply(currentNav: NavId, items: NavItem[], immediate: boolean) {
+		function ensureNavVisible(targetX: number, targetWidth: number) {
+			const el = navScrollEl;
+			if (!el) return;
+			const pad = 28;
+			const itemLeft = targetX;
+			const itemRight = targetX + targetWidth;
+			const viewLeft = el.scrollLeft;
+			const viewRight = viewLeft + el.clientWidth;
+
+			if (itemLeft < viewLeft + pad) {
+				el.scrollTo({ left: Math.max(0, itemLeft - pad), behavior: 'smooth' });
+			} else if (itemRight > viewRight - pad) {
+				el.scrollTo({ left: itemRight - el.clientWidth + pad, behavior: 'smooth' });
+			}
+		}
+
+		function apply(currentNav: NavId, items: NavItem[], immediate: boolean, ensureVisible = false) {
 			stopAll();
 
 			const activeIndex = items.findIndex((item) => item.id === currentNav);
@@ -269,6 +323,8 @@
 					wrap.style.marginLeft = isCurrent ? `${NAV_LABEL_GAP}px` : '0px';
 					wrap.style.opacity = isCurrent ? '1' : '0';
 				}
+				updateNavScrollButtons();
+				if (ensureVisible) ensureNavVisible(targetX, targetWidth);
 				return;
 			}
 
@@ -301,28 +357,45 @@
 					)
 				);
 			}
+
+			if (ensureVisible) ensureNavVisible(targetX, targetWidth);
+			updateNavScrollButtons();
+			scrollCheckTimer = setTimeout(() => {
+				scrollCheckTimer = null;
+				updateNavScrollButtons();
+			}, 240);
 		}
 
+		let prevNav = params.nav;
 		let prevFont = params.font;
 		let prevLocale = params.locale;
 		let prevItemsKey = params.itemsKey;
 		apply(params.nav, params.items, true);
 
+		const ro = new ResizeObserver(() => {
+			updateNavScrollButtons();
+		});
+		ro.observe(container);
+		if (navScrollEl) ro.observe(navScrollEl);
+
 		return {
 			update(next: NavMotionParams) {
 				const layoutChanged =
 					next.font !== prevFont || next.locale !== prevLocale || next.itemsKey !== prevItemsKey;
+				const navChanged = next.nav !== prevNav;
+				prevNav = next.nav;
 				prevFont = next.font;
 				prevLocale = next.locale;
 				prevItemsKey = next.itemsKey;
 				if (layoutChanged) {
-					requestAnimationFrame(() => apply(next.nav, next.items, true));
+					requestAnimationFrame(() => apply(next.nav, next.items, true, navChanged));
 				} else {
-					apply(next.nav, next.items, false);
+					apply(next.nav, next.items, false, navChanged);
 				}
 			},
 			destroy() {
 				stopAll();
+				ro.disconnect();
 			}
 		};
 	}
@@ -364,7 +437,11 @@
 					<span class="truncate">{resolveChartLabel(item.chartId, item.label, i18n.locale)}</span>
 				</span>
 			{:else}
-				<TargetLabel text={item.label} />
+				<TargetLabel
+					text={item.targetId
+						? resolveTargetLabel(item.targetId, item.label, i18n.locale)
+						: item.label}
+				/>
 			{/if}
 		</a>
 
@@ -519,52 +596,90 @@
 	<!-- Quick navigation row -->
 	<nav aria-label="Primary sections" class="px-2.5 pb-2">
 		<Skeleton id="sidebar-nav" loading={isInitialLoading}>
-			<div
-				use:navMotion={{
-					nav: effectiveActiveNav,
-					items: navItems,
-					itemsKey: navItemsKey,
-					font: preferences.font,
-					locale: i18n.locale
-				}}
-				class="no-scrollbar relative flex items-center gap-1 overflow-x-auto"
-			>
-				<div
-					data-nav-pill
-					aria-hidden="true"
-					class="skullet-ignore pointer-events-none absolute top-0 left-0 h-7 rounded bg-surface-active"
-				></div>
-
-				{#each navItems as nav (nav.id)}
-					{@const isActive = effectiveActiveNav === nav.id}
-					{@const display = resolveNavDisplay(nav, i18n.locale)}
-					<Tooltip
-						text={display.label}
-						side="bottom"
-						disabled={isActive && display.label === display.shortLabel}
+			<div class="relative isolate max-w-full min-w-0">
+				{#if canScrollNavLeft}
+					<div
+						class="skullet-ignore pointer-events-none absolute top-0 bottom-0 left-0 z-20 flex items-center bg-gradient-to-r from-surface-secondary via-surface-secondary/90 to-transparent pr-2.5"
 					>
-						{#snippet trigger({ props })}
-							<button
-								{...props}
-								type="button"
-								onclick={() => onSelectNav(nav.id)}
-								aria-current={isActive ? 'page' : undefined}
-								class="skullet-block relative z-10 flex h-7 shrink-0 items-center rounded px-2 text-[13px] transition-colors {isActive
-									? 'text-ink'
-									: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
+						<button
+							type="button"
+							onclick={() => scrollNav(-1)}
+							aria-label={t('common.scrollTabsLeft')}
+							class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle bg-surface-secondary text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
+						>
+							<ChevronLeft class="size-3.5" />
+						</button>
+					</div>
+				{/if}
+
+				<div
+					bind:this={navScrollEl}
+					onscroll={updateNavScrollButtons}
+					class="no-scrollbar max-w-full overflow-x-auto"
+				>
+					<div
+						use:navMotion={{
+							nav: effectiveActiveNav,
+							items: navItems,
+							itemsKey: navItemsKey,
+							font: preferences.font,
+							locale: i18n.locale
+						}}
+						class="relative inline-flex min-w-full items-center gap-0.5"
+					>
+						<div
+							data-nav-pill
+							aria-hidden="true"
+							class="skullet-ignore pointer-events-none absolute top-0 left-0 h-7 rounded bg-surface-active"
+						></div>
+
+						{#each navItems as nav (nav.id)}
+							{@const isActive = effectiveActiveNav === nav.id}
+							{@const display = resolveNavDisplay(nav, i18n.locale)}
+							<Tooltip
+								text={display.label}
+								side="bottom"
+								disabled={isActive && display.label === display.shortLabel}
 							>
-								<NavIcon icon={display.icon} class="size-4 shrink-0" />
-								<span
-									data-nav-wrap={nav.id}
-									class="inline-flex overflow-hidden whitespace-nowrap"
-									style="width: 0px; margin-left: 0px; opacity: 0;"
-								>
-									<span data-nav-text={nav.id} class="font-medium">{display.shortLabel}</span>
-								</span>
-							</button>
-						{/snippet}
-					</Tooltip>
-				{/each}
+								{#snippet trigger({ props })}
+									<button
+										{...props}
+										type="button"
+										onclick={() => onSelectNav(nav.id)}
+										aria-current={isActive ? 'page' : undefined}
+										class="skullet-block relative z-10 flex h-7 shrink-0 items-center rounded px-1.5 text-[13px] transition-colors {isActive
+											? 'text-ink'
+											: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
+									>
+										<NavIcon icon={display.icon} class="size-4 shrink-0" />
+										<span
+											data-nav-wrap={nav.id}
+											class="inline-flex overflow-hidden whitespace-nowrap"
+											style="width: 0px; margin-left: 0px; opacity: 0;"
+										>
+											<span data-nav-text={nav.id} class="font-medium">{display.shortLabel}</span>
+										</span>
+									</button>
+								{/snippet}
+							</Tooltip>
+						{/each}
+					</div>
+				</div>
+
+				{#if canScrollNavRight}
+					<div
+						class="skullet-ignore pointer-events-none absolute top-0 right-0 bottom-0 z-20 flex items-center bg-gradient-to-l from-surface-secondary via-surface-secondary/90 to-transparent pl-2.5"
+					>
+						<button
+							type="button"
+							onclick={() => scrollNav(1)}
+							aria-label={t('common.scrollTabsRight')}
+							class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle bg-surface-secondary text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
+						>
+							<ChevronRight class="size-3.5" />
+						</button>
+					</div>
+				{/if}
 			</div>
 		</Skeleton>
 	</nav>

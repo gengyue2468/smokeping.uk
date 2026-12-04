@@ -8,6 +8,7 @@
 		i18n,
 		preferences,
 		resolveGroupLabel,
+		resolveTargetLabel,
 		siteConfig,
 		smokepingStore,
 		stripLabelPrefix,
@@ -22,7 +23,7 @@
 		if (!target || target.sources.length === 0) {
 			return resolveGroupLabel(targetId, raw, i18n.locale);
 		}
-		return stripLabelPrefix(raw);
+		return stripLabelPrefix(resolveTargetLabel(targetId, raw, i18n.locale));
 	});
 
 	// Empty /targets path redirects home

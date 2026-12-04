@@ -1,6 +1,7 @@
 import { MESSAGES, type Locale, type LocalizedText } from './locales/index.js';
 
-export type NavIconKind = 'home' | 'chart' | 'server' | 'globe' | 'layers' | 'cloud' | 'folder';
+export type NavIconKind =
+	'home' | 'chart' | 'server' | 'network' | 'globe' | 'layers' | 'cloud' | 'folder';
 
 export interface SectionAdapter {
 	/** Icon rendered in the sidebar quick-nav bar. */
@@ -27,6 +28,15 @@ export const SECTION_ADAPTERS: Record<string, SectionAdapter> = {
 		icon: 'server',
 		labels: { en: 'Servers', 'zh-CN': '服务器', 'zh-TW': '伺服器' },
 		shortLabels: { en: 'Servers', 'zh-CN': '服务器', 'zh-TW': '伺服器' }
+	},
+	chinanetworks: {
+		icon: 'network',
+		labels: {
+			en: 'China Mainland Networks',
+			'zh-CN': '中国大陆网络',
+			'zh-TW': '中國大陸網路'
+		},
+		shortLabels: { en: 'CN Net', 'zh-CN': '大陆网络', 'zh-TW': '大陸網路' }
 	},
 	publicdns: {
 		icon: 'globe',
@@ -55,6 +65,20 @@ export const GROUP_LABELS: Record<string, LocalizedText> = {
 	},
 	'nameservers.bunny': { 'zh-CN': 'Bunny 名称服务器', 'zh-TW': 'Bunny 名稱伺服器' },
 	'nameservers.custom': { 'zh-CN': '自定义名称服务器', 'zh-TW': '自訂名稱伺服器' }
+};
+
+/**
+ * Optional frontend i18n overrides for leaf target display names.
+ * Keys are matched case-insensitively against full target IDs (e.g. `ChinaNetworks.ShanghaiTelecom`).
+ * Any `[brand]` prefix in the backend label is preserved automatically so brand icons still render.
+ */
+export const TARGET_LABELS: Record<string, LocalizedText> = {
+	'chinanetworks.shanghaitelecom': { 'zh-CN': '上海电信 (TCP)', 'zh-TW': '上海電信 (TCP)' },
+	'chinanetworks.shanghaiunicom': { 'zh-CN': '上海联通 (TCP)', 'zh-TW': '上海聯通 (TCP)' },
+	'chinanetworks.shanghaimobile': { 'zh-CN': '上海移动 (TCP)', 'zh-TW': '上海移動 (TCP)' },
+	'chinanetworks.hubeitelecom': { 'zh-CN': '湖北电信 (TCP)', 'zh-TW': '湖北電信 (TCP)' },
+	'chinanetworks.hubeiunicom': { 'zh-CN': '湖北联通 (TCP)', 'zh-TW': '湖北聯通 (TCP)' },
+	'chinanetworks.hubeimobile': { 'zh-CN': '湖北移动 (TCP)', 'zh-TW': '湖北移動 (TCP)' }
 };
 
 /**
@@ -102,7 +126,11 @@ export const NAV_ICON_MATCHERS: Array<{ pattern: RegExp; icon: NavIconKind }> = 
 		icon: 'layers'
 	},
 	{
-		pattern: /\b(dns|resolver|global|world|internet|network|cdn|edge|isp|transit|peering|wan)\b/i,
+		pattern: /\b(network|networks|isp|transit|peering|wan|routing|backbone|telecom|carrier)s?\b/i,
+		icon: 'network'
+	},
+	{
+		pattern: /\b(dns|resolver|global|world|internet|cdn|edge)\b/i,
 		icon: 'globe'
 	},
 	{
@@ -175,6 +203,17 @@ export function resolveGroupLabel(groupId: string, fallbackLabel: string, locale
 	}
 
 	return fallbackLabel;
+}
+
+export function resolveTargetLabel(
+	targetId: string,
+	fallbackLabel: string,
+	locale: Locale
+): string {
+	const localized = TARGET_LABELS[targetId.toLowerCase()]?.[locale];
+	if (!localized) return fallbackLabel;
+	const prefixMatch = /^(\[[a-z0-9_-]+\]\s*)/i.exec(fallbackLabel);
+	return prefixMatch ? `${prefixMatch[1]}${localized}` : localized;
 }
 
 export function resolveChartLabel(chartId: string, fallbackLabel: string, locale: Locale): string {

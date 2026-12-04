@@ -11,6 +11,7 @@
 		preferences,
 		resolveGroupLabel,
 		resolveSourceLabel,
+		resolveTargetLabel,
 		smokepingStore,
 		t,
 		targetHref,
@@ -158,7 +159,7 @@
 													href={targetHref(tid, { source: selectedSourceId })}
 													class="flex min-w-0 flex-1 items-center font-medium text-ink hover:underline md:group-hover/row:pr-14"
 												>
-													<TargetLabel text={item.label} />
+													<TargetLabel text={resolveTargetLabel(tid, item.label, i18n.locale)} />
 												</a>
 												<SidePeekButton targetId={tid} source={selectedSourceId} />
 											</div>

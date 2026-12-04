@@ -9,6 +9,7 @@
 		i18n,
 		isCancelError,
 		resolveSourceLabel,
+		resolveTargetLabel,
 		smokepingApi,
 		smokepingStore,
 		t,
@@ -110,7 +111,13 @@
 				{href}
 				class="inline-flex min-w-0 items-center text-[13px] font-medium text-ink transition-colors hover:underline"
 			>
-				<TargetLabel text={target?.title ?? target?.menu ?? entry.target} />
+				<TargetLabel
+					text={resolveTargetLabel(
+						entry.target,
+						target?.title ?? target?.menu ?? entry.target,
+						i18n.locale
+					)}
+				/>
 			</a>
 			<span
 				style={sourceBadgeStyle(source?.color)}

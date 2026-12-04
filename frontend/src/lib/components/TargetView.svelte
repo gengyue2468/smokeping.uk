@@ -17,6 +17,7 @@
 		isCancelError,
 		preferences,
 		resolveSourceLabel,
+		resolveTargetLabel,
 		smokepingApi,
 		smokepingStore,
 		t,
@@ -319,7 +320,11 @@
 	<!-- Single-line target header -->
 	<section class="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
 		<h1 class="max-w-full min-w-0 text-lg font-semibold tracking-tight text-ink">
-			<TargetLabel text={target?.title ?? targetId} iconClass="size-4" class="max-w-full" />
+			<TargetLabel
+				text={resolveTargetLabel(targetId, target?.title ?? targetId, i18n.locale)}
+				iconClass="size-4"
+				class="max-w-full"
+			/>
 		</h1>
 		<div class="flex max-w-full min-w-0 items-center gap-2 text-xs text-ink-muted">
 			{#if target?.probe}
