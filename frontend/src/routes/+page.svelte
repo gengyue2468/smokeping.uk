@@ -571,7 +571,7 @@
 												>
 													<span
 														style={sourceBadgeStyle(src.color)}
-														class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none"
+														class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none whitespace-nowrap"
 													>
 														{src.name}
 													</span>
@@ -669,7 +669,7 @@
 															<div class="relative flex items-center">
 																<a
 																	href={targetHref(tid, { source: selectedSourceId })}
-																	class="flex min-w-0 flex-1 items-center text-left text-ink hover:underline md:group-hover/row:pr-14"
+																	class="flex min-w-0 flex-1 items-center text-left text-ink hover:underline"
 																>
 																	<TargetLabel
 																		text={resolveTargetLabel(tid, item.label, i18n.locale)}

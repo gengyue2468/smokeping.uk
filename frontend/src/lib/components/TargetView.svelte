@@ -622,7 +622,7 @@
 				<table class="w-full border-collapse text-xs">
 					<thead>
 						<tr
-							class="border-b border-line-subtle bg-surface-secondary/60 text-[11px] text-ink-muted"
+							class="border-b border-line-subtle bg-surface-secondary/60 text-[11px] whitespace-nowrap text-ink-muted"
 						>
 							<th class="px-3.5 py-2 text-left font-medium">{t('common.probe')}</th>
 							<th class="px-2.5 py-2 text-right font-medium">{t('metric.last')}</th>
@@ -636,7 +636,7 @@
 							</th>
 						</tr>
 					</thead>
-					<tbody class="divide-y divide-line-subtle tabular-nums">
+					<tbody class="divide-y divide-line-subtle whitespace-nowrap tabular-nums">
 						{#each history.series as s (s.source)}
 							{@const med = s.statistics.medianMs}
 							{@const loss = s.statistics.lossPercent}
@@ -647,7 +647,7 @@
 										type="button"
 										onclick={() => updateQuery({ source: s.source })}
 										style={sourceBadgeStyle(s.source)}
-										class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none transition-opacity hover:opacity-85"
+										class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none whitespace-nowrap transition-opacity hover:opacity-85"
 									>
 										{sourceName(s.source)}
 									</button>
