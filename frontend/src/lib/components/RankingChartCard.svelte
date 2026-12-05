@@ -121,7 +121,7 @@
 			</a>
 			<span
 				style={sourceBadgeStyle(source?.color)}
-				class="inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none"
+				class="inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-[11px] leading-none whitespace-nowrap"
 			>
 				{resolveSourceLabel(source ?? entry.source, i18n.locale)}
 			</span>

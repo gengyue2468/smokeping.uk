@@ -100,6 +100,7 @@ export const CHART_LABELS: Record<string, LocalizedText> = {
 export const SOURCE_LABELS: Record<string, LocalizedText> = {
 	shanghai: { 'zh-CN': '上海', 'zh-TW': '上海' },
 	wuhan: { 'zh-CN': '武汉', 'zh-TW': '武漢' },
+	'hong kong': { 'zh-CN': '香港', 'zh-TW': '香港' },
 	singapore: { 'zh-CN': '新加坡', 'zh-TW': '新加坡' },
 	'singapore premium': { 'zh-CN': '新加坡优化', 'zh-TW': '新加坡優化' },
 	tokyo: { 'zh-CN': '东京', 'zh-TW': '東京' },

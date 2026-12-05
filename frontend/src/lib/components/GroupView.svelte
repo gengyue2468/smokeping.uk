@@ -157,7 +157,7 @@
 											<div class="relative flex items-center">
 												<a
 													href={targetHref(tid, { source: selectedSourceId })}
-													class="flex min-w-0 flex-1 items-center font-medium text-ink hover:underline md:group-hover/row:pr-14"
+													class="flex min-w-0 flex-1 items-center font-medium text-ink hover:underline"
 												>
 													<TargetLabel text={resolveTargetLabel(tid, item.label, i18n.locale)} />
 												</a>

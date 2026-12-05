@@ -53,13 +53,13 @@ export const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	},
 	tcp: {
 		category: 'tcp',
-		avgLossHeaderKey: 'metric.avgFail',
-		shortLossHeaderKey: 'metric.fail',
+		avgLossHeaderKey: 'metric.avgLoss',
+		shortLossHeaderKey: 'metric.loss',
 		medianLegendKey: 'chart.medianRtt',
 		spreadLegendKey: 'chart.probeSpread',
-		lossLegendKey: 'chart.probeFailure',
+		lossLegendKey: 'chart.packetLoss',
 		countKey: 'target.probesCount',
-		fullLossKey: 'common.failPercent'
+		fullLossKey: 'common.lossPercent'
 	}
 };
 
