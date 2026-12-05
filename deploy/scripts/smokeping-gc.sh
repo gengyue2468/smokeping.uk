@@ -37,7 +37,7 @@ current_name="${current_target#generations/}"
 mapfile -t gens < <(
   find "$GEN_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' \
     | sort -rn \
-    | awk '{print $2}'
+    | awk '$2 ~ /^[0-9a-f]{32}$/ {print $2}'
 )
 
 kept=0

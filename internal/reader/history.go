@@ -10,6 +10,15 @@ import (
 	"strings"
 )
 
+const (
+	// maxHistoryCells bounds total rows*columns fetched across all series.
+	maxHistoryCells = 8 << 20
+	// maxHistoryOutputCells bounds the JSON cells actually returned. The reader
+	// rejects bodies over 4 MiB, so reject large requests up front instead of
+	// allocating the full result and failing afterwards.
+	maxHistoryOutputCells = 400000
+)
+
 func (e *reader) history(q url.Values) (any, error) {
 	target := q.Get("target")
 	selected := strings.Split(q.Get("sources"), ",")
@@ -23,7 +32,14 @@ func (e *reader) history(q url.Values) (any, error) {
 		}
 		seen[s] = true
 	}
-	step := e.manifest.Step
+	node, _, err := e.path(target, selected[0])
+	if err != nil {
+		return nil, err
+	}
+	step := node.Step
+	if step <= 0 {
+		step = e.manifest.Step
+	}
 	now := e.now().Unix() / step * step
 	end, err := integer(param(q, "end", strconv.FormatInt(now, 10)), 1, now)
 	if err != nil {
@@ -60,8 +76,12 @@ func (e *reader) history(q url.Values) (any, error) {
 	}
 	candidates := []int64{}
 	for _, a := range e.manifest.Archives {
-		if a.CF == cf && a.Resolution > 0 && a.Rows >= ((now-start+a.Resolution-1)/a.Resolution) {
-			candidates = append(candidates, a.Resolution)
+		res := a.Steps * step
+		if res <= 0 || a.CF != cf {
+			continue
+		}
+		if a.Rows >= ((now - start + res - 1) / res) {
+			candidates = append(candidates, res)
 		}
 	}
 	if len(candidates) == 0 {
@@ -77,14 +97,28 @@ func (e *reader) history(q url.Values) (any, error) {
 	}
 	// librrd allocates its result before returning; cap the worst-case native
 	// allocation before calling it, including boundary rows.
-	if (end-start+res-1)/res+2 > maxFetchRows {
+	rows := (end-start+res-1)/res + 2
+	cols := int64(3 + node.Pings)
+	if rows > maxFetchRows {
+		return nil, requestError{400, "resource_limit"}
+	}
+	if rows*cols > maxFetchCells {
+		return nil, requestError{400, "resource_limit"}
+	}
+	// A series is downsampled to at most points+2 rows, so this upper bound
+	// predicts the final JSON size before any librrd fetch happens.
+	outRows := rows
+	if outRows > points+2 {
+		outRows = points + 2
+	}
+	if int64(len(selected))*outRows*cols > maxHistoryOutputCells {
 		return nil, requestError{400, "resource_limit"}
 	}
 	series := []M{}
-	var node *Node
+	cells := 0
 	for _, source := range selected {
 		var file string
-		node, file, err = e.path(target, source)
+		_, file, err = e.path(target, source)
 		if err != nil {
 			return nil, err
 		}
@@ -98,6 +132,10 @@ func (e *reader) history(q url.Values) (any, error) {
 		}
 		if actual < res || len(values) > maxFetchRows {
 			return nil, fmt.Errorf("invalid RRD resolution")
+		}
+		cells += (len(values) + 2) * (3 + node.Pings)
+		if cells > maxHistoryCells {
+			return nil, requestError{400, "resource_limit"}
 		}
 		index := map[string]int{}
 		for i, name := range names {

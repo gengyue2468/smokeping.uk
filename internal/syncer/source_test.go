@@ -108,9 +108,6 @@ func TestUnsafeInput(t *testing.T) {
 	if _, err := openDir(link); err == nil {
 		t.Fatal("accepted symlinked root")
 	}
-	if _, err := publicConfig("Targets", []byte("@include /secret\n")); err == nil {
-		t.Fatal("accepted expansion")
-	}
 }
 
 func TestRunValidation(t *testing.T) {

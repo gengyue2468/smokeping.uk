@@ -29,17 +29,18 @@ func New(upstream string) (http.Handler, error) {
 		}
 		return nil, &url.Error{Op: "parse", URL: upstream, Err: err}
 	}
-	basePath := strings.TrimSuffix(u.EscapedPath(), "/")
+	basePath := strings.TrimSuffix(u.Path, "/")
+	baseRawPath := strings.TrimSuffix(u.EscapedPath(), "/")
 	client := &http.Client{Transport: &http.Transport{
 		Proxy: nil, ForceAttemptHTTP2: false, MaxIdleConns: 8, MaxIdleConnsPerHost: 8,
 		IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
 	}, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		serve(w, r, u, basePath, client)
+		serve(w, r, u, basePath, baseRawPath, client)
 	}), nil
 }
 
-func serve(w http.ResponseWriter, r *http.Request, upstream *url.URL, basePath string, client *http.Client) {
+func serve(w http.ResponseWriter, r *http.Request, upstream *url.URL, basePath, baseRawPath string, client *http.Client) {
 	path, ok := validRequest(r)
 	if !ok {
 		fail(w, http.StatusBadRequest)
@@ -67,7 +68,11 @@ func serve(w http.ResponseWriter, r *http.Request, upstream *url.URL, basePath s
 
 	target := *upstream
 	target.Path = basePath + "/v1/" + path
-	target.RawPath = ""
+	if baseRawPath != basePath {
+		target.RawPath = baseRawPath + "/v1/" + path
+	} else {
+		target.RawPath = ""
+	}
 	target.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target.String(), nil)
 	if err != nil { // unreachable after validation, but never proxy a malformed request.
@@ -90,7 +95,10 @@ func serve(w http.ResponseWriter, r *http.Request, upstream *url.URL, basePath s
 	copyResponse(w, resp)
 }
 
-const noStore = "no-store"
+const (
+	noStore        = "no-store"
+	maxResponseLen = 4 << 20
+)
 
 func validRequest(r *http.Request) (string, bool) {
 	if len(r.RequestURI) > maxURI || r.URL.RawPath != "" {
@@ -140,11 +148,18 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 		fail(w, http.StatusBadGateway)
 		return
 	}
+	// Buffer with a strict bound so an oversized upstream body can never be
+	// silently truncated into a valid-looking response.
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseLen+1))
+	if err != nil || len(body) > maxResponseLen {
+		fail(w, http.StatusBadGateway)
+		return
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 { // reader's client errors are safe, but not cacheable.
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Cache-Control", noStore)
 		w.WriteHeader(resp.StatusCode)
-		_, _ = io.Copy(w, io.LimitReader(resp.Body, 4<<20))
+		_, _ = w.Write(body)
 		return
 	}
 	copyValidators(w, resp)
@@ -152,7 +167,7 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", noStore)
 	w.WriteHeader(resp.StatusCode)
-	_, _ = io.Copy(w, io.LimitReader(resp.Body, 4<<20))
+	_, _ = w.Write(body)
 }
 
 func copyValidators(w http.ResponseWriter, resp *http.Response) {
@@ -164,9 +179,18 @@ func copyValidators(w http.ResponseWriter, resp *http.Response) {
 }
 
 func fail(w http.ResponseWriter, status int) {
+	code := "upstream_unavailable"
+	switch status {
+	case http.StatusBadRequest:
+		code = "invalid_request"
+	case http.StatusNotFound:
+		code = "not_found"
+	case http.StatusMethodNotAllowed:
+		code = "method_not_allowed"
+	}
 	w.Header().Set("Cache-Control", noStore)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
-	_, _ = w.Write([]byte(`{"error":"upstream_unavailable"}`))
+	_, _ = io.WriteString(w, `{"error":"`+code+`"}`)
 }

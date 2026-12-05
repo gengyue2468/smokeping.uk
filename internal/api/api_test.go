@@ -187,3 +187,52 @@ func TestUpstreamBasePath(t *testing.T) {
 		t.Fatalf("path = %q", got)
 	}
 }
+
+func TestUpstreamEscapedBasePathIsNotDoubleEscaped(t *testing.T) {
+	var got string
+	u := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.EscapedPath()
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer u.Close()
+	parsed, _ := url.Parse(u.URL)
+	h, err := New(parsed.String() + "/reader%20dir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request(h, "GET", "/api/smokeping/sync")
+	if got != "/reader%20dir/v1/sync" {
+		t.Fatalf("escaped path = %q", got)
+	}
+}
+
+func TestOversizedUpstreamBodyIsRejected(t *testing.T) {
+	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, strings.Repeat("x", maxResponseLen+1))
+	})
+	w := request(h, "GET", "/api/smokeping/summary")
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadGateway)
+	}
+	if w.Body.String() != `{"error":"upstream_unavailable"}` {
+		t.Fatalf("body = %q", w.Body.String())
+	}
+}
+
+func TestValidationErrorCodes(t *testing.T) {
+	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{}`)
+	})
+	for _, tc := range []struct {
+		method, uri, body string
+		status            int
+	}{
+		{"POST", "/api/smokeping/targets", `{"error":"method_not_allowed"}`, 405},
+		{"GET", "/api/smokeping/nope", `{"error":"invalid_request"}`, 400},
+	} {
+		w := request(h, tc.method, tc.uri)
+		if w.Code != tc.status || w.Body.String() != tc.body {
+			t.Errorf("%s %s: status=%d body=%q", tc.method, tc.uri, w.Code, w.Body.String())
+		}
+	}
+}

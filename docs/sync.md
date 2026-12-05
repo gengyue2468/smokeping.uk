@@ -19,7 +19,9 @@
 ```
 
 - 仅传输五份公开配置和 `.rrd` 文件（自动跳过 `*.slave_cache` 与 `__sortercache/` 运行时缓存）。
-- 未变化的 RRD 通过哈希比对在代之间硬链接复用。
+- 源端按官方 `Config::Grammar` 语义展开配置（注释、续行、`@include`、`@define`），再只保留 reader 需要的公开变量；密码、secrets、`++ override` 变量与 `InfluxDB` 凭据不会离开源主机。
+- 未变化的 RRD 通过哈希比对在代之间硬链接复用；每代根目录写入 `checksums.json`（SHA-256/大小/mtime）与 `reused.json`，下一代优先复用这些元数据，避免重复扫描和重复哈希旧文件。
+- 采集时不再生成临时 spool 文件：先计算哈希，内容变化才第二次读取源文件直接写入 tar；1 MiB 复用缓冲区减少系统调用。
 - 读取源端 RRD 时会加单文件共享锁（需显式传 `--accept-writer-lock-conflicts`）。
 
 ## 本地导入（`import`）

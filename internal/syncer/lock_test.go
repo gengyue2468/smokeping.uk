@@ -1,7 +1,9 @@
 package syncer
 
 import (
+	"archive/tar"
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -60,7 +62,15 @@ func TestRecordLockConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	if _, _, err = lockedCopy(f, io.Discard); err == nil {
+	emit := func() error {
+		var buf bytes.Buffer
+		tw := tar.NewWriter(&buf)
+		if err := emitRRD(tw, f, "group/target~node.rrd", "\x00"); err != nil {
+			return err
+		}
+		return tw.Close()
+	}
+	if err = emit(); err == nil {
 		t.Fatal("writer lock ignored")
 	}
 	if err = in.Close(); err != nil {
@@ -69,7 +79,7 @@ func TestRecordLockConflict(t *testing.T) {
 	if err = cmd.Wait(); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = lockedCopy(f, io.Discard); err != nil {
+	if err = emit(); err != nil {
 		t.Fatal(err)
 	}
 }
