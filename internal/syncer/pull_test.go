@@ -96,7 +96,7 @@ func TestReceiveRejectsUnsafeArchives(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.Close()
-		if err := receive(&b, t.TempDir(), "", nil); err == nil {
+		if err := receive(&b, t.TempDir(), "", nil, nil); err == nil {
 			t.Fatalf("accepted %s", name)
 		}
 	}
@@ -129,7 +129,7 @@ func TestReuseRejectsChangedPrevious(t *testing.T) {
 	if err = os.WriteFile(old, []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err = receive(&stream, t.TempDir(), previous, baseline); err == nil {
+	if err = receive(&stream, t.TempDir(), previous, baseline, nil); err == nil {
 		t.Fatal("accepted changed previous file")
 	}
 }
@@ -162,7 +162,7 @@ func TestPullRequiresAcceptanceAndLocks(t *testing.T) {
 
 func TestCaptureTimeout(t *testing.T) {
 	start := time.Now()
-	err := capture([]string{"/bin/sh", "-c", "sleep 10"}, t.TempDir(), "", nil, 100*time.Millisecond)
+	err := capture([]string{"/bin/sh", "-c", "sleep 10"}, t.TempDir(), "", nil, nil, 100*time.Millisecond)
 	if err == nil || !strings.Contains(err.Error(), "timeout") {
 		t.Fatalf("got %v", err)
 	}

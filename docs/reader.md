@@ -2,7 +2,17 @@
 
 基于 `librrd`（CGO）的只读 SmokePing RRD 服务，提供 `GET /v1/{targets,summary,history,sync}`。
 
-直接解析 `Database`、`General`、`Slaves`、`Targets`、`Presentation` 五份配置（不执行 Perl、不展开 `include`、不支持 `multihost`）。
+直接解析 `Database`、`General`、`Slaves`、`Targets`、`Presentation` 五份配置（不执行 Perl）。配置词法与官方 `Config::Grammar` 保持一致：`#` 注释、行尾 `\` 续行、`@include`、`@define`、`*** Section ***`、`+`/`++` 分层、引号/转义表格字段。
+
+## 配置兼容性
+
+- `@include` 相对当前配置文件目录解析，也接受容器内的 `/config/...`；包含路径被限制在配置根目录内，并限制嵌套深度、文件数与总大小。
+- `@define` 对后续行做字面替换；不会把定义内容当作正则。
+- `Database` 支持 `AVERAGE`/`MIN`/`MAX` 归档表与可选的 `+ InfluxDB` 子节（凭据不会被公开）。
+- `Slaves` 名称允许 `.`，并接受 `++ override` 子节（仅用于兼容，不进入公开模型）。
+- `Targets` 支持继承（`probe`/`slaves`/`nomasterpoll`/`pings`/`step` 等）以及每个目标自己的 `step`/`pings`。
+- `Presentation` 支持 `\d+[smhdwy]` 范围（`y` = 365 天）、`detail` 表格、`loss_colors`/`uptime_colors` 与 `charts` 排序器；`multihost`、`hierarchies` 会被接受但忽略。
+- 同一 section 内重复变量会报错；覆盖从父 section 继承的值则允许。
 
 ## 用法
 
@@ -23,5 +33,7 @@
 ## 说明
 
 - `-root` 模式下，每次请求先获取 `<root>/.reader-readers.lock` 共享锁再解析 `current`，保证单次请求全程读同一代。
-- 配置与响应默认缓存 30 秒，`librrd` 调用在进程内串行执行。
+- 配置与响应默认缓存 30 秒，`librrd` 调用在进程内串行执行；HTTP 处理并发数受限。
+- history 会按目标自身的 `step` 选择归档分辨率，并对多 source 的返回单元数设置全局预算，避免内存放大。
+- 发布代中的 `checksums.json` 记录每个 RRD 的 SHA-256、大小与 mtime；`reused.json` 列出从上一代硬链接复用、已校验过的 RRD。`-validate-snapshot` 只对真正新增的 RRD 调用 `librrd`，复用文件仅核对代内元数据。
 - 服务不带鉴权，默认仅监听回环地址，请勿直接暴露到公网。

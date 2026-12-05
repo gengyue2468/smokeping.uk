@@ -16,9 +16,11 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
-	"unicode/utf8"
+
+	"github.com/gengyue2468/smokeping.uk/internal/configparse"
 )
 
 const maxConfig = 4 << 20
@@ -29,14 +31,14 @@ const maxTotal int64 = 100 * 1024 * 1024 * 1024
 
 var configs = []string{"Database", "General", "Slaves", "Targets", "Presentation"}
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-var rrdRE = regexp.MustCompile(`^[A-Za-z0-9_-]+(~[A-Za-z0-9_-]+)?\.rrd$`)
-var sectionRE = regexp.MustCompile(`^\++\s*[A-Za-z0-9_-]+$`)
+var slaveRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+var rrdRE = regexp.MustCompile(`^[A-Za-z0-9_-]+(~[A-Za-z0-9_.-]+)?\.rrd$`)
 var archiveRE = regexp.MustCompile(`^(AVERAGE|MIN|MAX)\s+[\d.]+\s+\d+\s+\d+$`)
-var presetRE = regexp.MustCompile(`^"[^"\n]+"\s+\d+[hd]$`)
+var rangeRE = regexp.MustCompile(`^\d+[smhdwy]$`)
 var allowed = map[string]string{
 	"Database": " step pings ", "General": " display_name ",
 	"Slaves":       " display_name color ",
-	"Targets":      " probe slaves nomasterpoll pings step menu title remark host lookup authoritative require_noerror multihost ",
+	"Targets":      " probe slaves nomasterpoll pings step menu title remark host lookup authoritative require_noerror ",
 	"Presentation": " range menu title format sorter ",
 }
 
@@ -154,38 +156,152 @@ func readConfigs(root *os.File) (map[string][]byte, error) {
 	return result, nil
 }
 
-func publicConfig(name string, raw []byte) ([]byte, error) {
-	if !utf8.Valid(raw) {
-		return nil, errors.New("invalid config encoding")
+// expandConfig applies the same include/define/comment/continuation rules as
+// Config::Grammar, but confines includes to the configuration root and refuses
+// symlinked components.
+func expandConfig(root *os.File, rootPath, name string, raw []byte) ([]configparse.Line, error) {
+	loader := func(spec, from string) (string, []byte, string, error) {
+		rel, err := configparse.IncludePath(spec, from, rootPath)
+		if err != nil {
+			return "", nil, "", err
+		}
+		f, err := openAt(root, strings.Split(rel, "/"))
+		if err != nil {
+			if errors.Is(err, syscall.ENOENT) && rel == "pathnames" {
+				return "", nil, "", configparse.SkipInclude
+			}
+			return "", nil, "", err
+		}
+		defer f.Close()
+		b, err := io.ReadAll(io.LimitReader(f, maxConfig+1))
+		if err != nil {
+			return "", nil, "", err
+		}
+		if len(b) > maxConfig {
+			return "", nil, "", errors.New("config too large")
+		}
+		return rel, b, rel, nil
 	}
+	return configparse.Expand(configparse.Source{Name: name, Data: raw}, loader, configparse.DefaultLimits)
+}
+
+func quoteField(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+// filterPublic re-emits only the directives the reader understands. It never
+// forwards credentials or unknown syntax.
+func filterPublic(name string, lines []configparse.Line) ([]byte, error) {
 	var out []string
-	for _, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "***") {
+	section := ""
+	subsection := ""
+	skip := false
+	for _, l := range lines {
+		line := l.Text
+		if configparse.IsHeader(line) {
+			header, ok := configparse.Header(line)
+			if !ok {
+				return nil, fmt.Errorf("%s, line %d: malformed section header", l.File, l.Number)
+			}
+			if header != name {
+				return nil, fmt.Errorf("%s, line %d: unexpected section %q", l.File, l.Number, header)
+			}
+			section, subsection, skip = "", "", false
 			continue
 		}
-		if strings.HasPrefix(line, "@") || strings.HasSuffix(line, `\`) {
-			if name == "General" && line == "@include /config/pathnames" {
-				continue
+		if depth, sname, ok := configparse.Section(line); ok {
+			validName := nameRE.MatchString(sname)
+			if name == "Slaves" {
+				validName = slaveRE.MatchString(sname)
 			}
-			return nil, errors.New("unsupported config expansion")
-		}
-		if sectionRE.MatchString(line) {
+			if sname == "" || !validName {
+				return nil, fmt.Errorf("%s, line %d: invalid section name", l.File, l.Number)
+			}
+			if name == "Database" || name == "General" {
+				if name == "Database" && depth == 1 && sname == "InfluxDB" {
+					// Valid but contains credentials; never publish it.
+					skip = true
+					continue
+				}
+				if name == "Database" && skip {
+					continue
+				}
+				return nil, fmt.Errorf("%s, line %d: unexpected subsection", l.File, l.Number)
+			}
+			switch name {
+			case "Presentation":
+				if depth == 1 {
+					switch sname {
+					case "overview", "detail", "charts":
+						section, subsection, skip = sname, "", false
+					case "multihost", "hierarchies":
+						// Valid SmokePing sections with no public data.
+						section, subsection, skip = sname, "", true
+					default:
+						return nil, fmt.Errorf("%s, line %d: unsupported Presentation section", l.File, l.Number)
+					}
+					if skip {
+						continue
+					}
+				} else if depth == 2 {
+					if skip {
+						continue
+					}
+					if section == "charts" {
+						subsection = "chart"
+					} else if section == "detail" && (sname == "loss_colors" || sname == "uptime_colors") {
+						subsection = sname
+					} else {
+						return nil, fmt.Errorf("%s, line %d: unsupported Presentation subsection", l.File, l.Number)
+					}
+				} else {
+					return nil, fmt.Errorf("%s, line %d: section nesting error", l.File, l.Number)
+				}
+			}
 			out = append(out, line)
 			continue
 		}
-		if i := strings.IndexByte(line, '='); i >= 0 {
-			key := strings.TrimSpace(line[:i])
+		if key, _, ok := configparse.KeyValue(line); ok {
+			if !configparse.ValidKey(key) {
+				return nil, fmt.Errorf("%s, line %d: invalid variable name", l.File, l.Number)
+			}
+			if skip {
+				continue
+			}
 			if strings.Contains(allowed[name], " "+key+" ") {
 				out = append(out, line)
 			}
 			continue
 		}
-		if name == "Database" && archiveRE.MatchString(line) || name == "Presentation" && presetRE.MatchString(line) {
-			out = append(out, line)
+		if skip {
 			continue
 		}
-		return nil, errors.New("unsupported config syntax")
+		fields, err := configparse.SplitFields(line)
+		if err != nil {
+			return nil, fmt.Errorf("%s, line %d: invalid table row", l.File, l.Number)
+		}
+		switch name {
+		case "Database":
+			if len(fields) != 4 || !archiveRE.MatchString(strings.Join(fields, " ")) {
+				return nil, fmt.Errorf("%s, line %d: invalid archive row", l.File, l.Number)
+			}
+			out = append(out, strings.Join(fields, " "))
+		case "Presentation":
+			if section == "detail" && subsection == "" {
+				if len(fields) != 2 || fields[0] == "" || !rangeRE.MatchString(fields[1]) {
+					return nil, fmt.Errorf("%s, line %d: invalid detail row", l.File, l.Number)
+				}
+				out = append(out, quoteField(fields[0])+" "+fields[1])
+			} else if section == "detail" && (subsection == "loss_colors" || subsection == "uptime_colors") {
+				if len(fields) != 3 {
+					return nil, fmt.Errorf("%s, line %d: invalid colour row", l.File, l.Number)
+				}
+			} else {
+				return nil, fmt.Errorf("%s, line %d: unexpected table row", l.File, l.Number)
+			}
+		default:
+			return nil, fmt.Errorf("%s, line %d: unexpected table row", l.File, l.Number)
+		}
 	}
 	return []byte(strings.Join(out, "\n") + "\n"), nil
 }
@@ -235,11 +351,8 @@ func scanLimit(root *os.File, limit int) ([]string, error) {
 					if limit > 0 && len(result) >= limit {
 						return errors.New("file count limit exceeded")
 					}
-					f, err := openAt(dir, []string{name})
-					if err != nil {
-						return err
-					}
-					f.Close()
+					// produce() reopens every listed file with O_NOFOLLOW and
+					// verifies it is regular, so no extra open is needed here.
 					result = append(result, path)
 				} else {
 					return fmt.Errorf("unsupported data entry: %s", path)
@@ -258,7 +371,25 @@ func scanLimit(root *os.File, limit int) ([]string, error) {
 	return result, nil
 }
 
-func lockedCopy(f *os.File, out io.Writer) (string, int64, error) {
+var copyPool = sync.Pool{New: func() any {
+	b := make([]byte, 1<<20)
+	return &b
+}}
+
+func copySized(dst io.Writer, src io.Reader, size int64) (int64, error) {
+	bp := copyPool.Get().(*[]byte)
+	defer copyPool.Put(bp)
+	n, err := io.CopyBuffer(dst, io.LimitReader(src, size), *bp)
+	if err != nil {
+		return n, err
+	}
+	if n != size {
+		return n, errors.New("short read")
+	}
+	return n, nil
+}
+
+func lockRead(f *os.File) (func(), error) {
 	lock := syscall.Flock_t{Type: syscall.F_RDLCK, Whence: 0, Start: 0, Len: 0}
 	var err error
 	for attempt := 0; attempt < 8; attempt++ {
@@ -267,35 +398,64 @@ func lockedCopy(f *os.File, out io.Writer) (string, int64, error) {
 			break
 		}
 		if err != syscall.EAGAIN && err != syscall.EACCES {
-			return "", 0, err
+			return nil, err
 		}
 		if attempt < 7 {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
 	if err != nil {
-		return "", 0, err
+		return nil, err
 	}
-	defer func() { lock.Type = syscall.F_UNLCK; _ = syscall.FcntlFlock(f.Fd(), syscall.F_SETLK, &lock) }()
-	var before, after syscall.Stat_t
+	return func() { lock.Type = syscall.F_UNLCK; _ = syscall.FcntlFlock(f.Fd(), syscall.F_SETLK, &lock) }, nil
+}
+
+// emitRRD hashes the RRD under a reader lock. Unchanged files become a reuse
+// token; changed files are read a second time (from the page cache) straight
+// into the tar stream. This removes the temporary spool file entirely.
+func emitRRD(t *tar.Writer, f *os.File, name, baseline string) error {
+	unlock, err := lockRead(f)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	var before, mid, after syscall.Stat_t
 	if err = syscall.Fstat(int(f.Fd()), &before); err != nil {
-		return "", 0, err
+		return err
 	}
 	if before.Size <= 0 || before.Size > maxRRD {
-		return "", 0, errors.New("invalid RRD size")
+		return errors.New("invalid RRD size")
 	}
 	h := sha256.New()
-	n, err := io.CopyN(io.MultiWriter(out, h), f, before.Size)
-	if err != nil {
-		return "", 0, err
+	if _, err = copySized(h, f, before.Size); err != nil {
+		return err
+	}
+	if err = syscall.Fstat(int(f.Fd()), &mid); err != nil {
+		return err
+	}
+	if before.Size != mid.Size || before.Mtim != mid.Mtim || before.Ctim != mid.Ctim {
+		return errors.New("RRD changed during read")
+	}
+	digest := hex.EncodeToString(h.Sum(nil))
+	if baseline == digest {
+		return add(t, "reuse/"+name, strings.NewReader(digest), int64(len(digest)))
+	}
+	if _, err = f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if err = t.WriteHeader(&tar.Header{Name: "data/" + name, Mode: 0600, Size: before.Size}); err != nil {
+		return err
+	}
+	if _, err = copySized(t, f, before.Size); err != nil {
+		return err
 	}
 	if err = syscall.Fstat(int(f.Fd()), &after); err != nil {
-		return "", 0, err
+		return err
 	}
 	if before.Size != after.Size || before.Mtim != after.Mtim || before.Ctim != after.Ctim {
-		return "", 0, errors.New("RRD changed during read")
+		return errors.New("RRD changed during read")
 	}
-	return hex.EncodeToString(h.Sum(nil)), n, nil
+	return nil
 }
 
 func add(t *tar.Writer, name string, r io.Reader, size int64) error {
@@ -307,6 +467,10 @@ func add(t *tar.Writer, name string, r io.Reader, size int64) error {
 }
 
 func produce(configDir, dataDir string, out io.Writer, baseline map[string]string) error {
+	rootPath, err := filepath.Abs(configDir)
+	if err != nil {
+		return err
+	}
 	c, err := openDir(configDir)
 	if err != nil {
 		return err
@@ -323,7 +487,11 @@ func produce(configDir, dataDir string, out io.Writer, baseline map[string]strin
 	}
 	public := map[string][]byte{}
 	for _, name := range configs {
-		public[name], err = publicConfig(name, raw[name])
+		lines, err := expandConfig(c, rootPath, name, raw[name])
+		if err != nil {
+			return err
+		}
+		public[name], err = filterPublic(name, lines)
 		if err != nil {
 			return err
 		}
@@ -347,27 +515,8 @@ func produce(configDir, dataDir string, out io.Writer, baseline map[string]strin
 		if err != nil {
 			return err
 		}
-		spool, err := os.CreateTemp("", "smokeping-sync-*")
-		if err != nil {
-			f.Close()
-			return err
-		}
-		// Unlink immediately so the spool cannot outlive this process.
-		if err = os.Remove(spool.Name()); err != nil {
-			spool.Close()
-			f.Close()
-			return err
-		}
-		digest, size, err := lockedCopy(f, spool)
+		err = emitRRD(t, f, name, baseline[name])
 		f.Close()
-		if err == nil {
-			if baseline[name] == digest {
-				err = add(t, "reuse/"+name, strings.NewReader(digest), int64(len(digest)))
-			} else if _, err = spool.Seek(0, io.SeekStart); err == nil {
-				err = add(t, "data/"+name, spool, size)
-			}
-		}
-		spool.Close()
 		if err != nil {
 			return err
 		}

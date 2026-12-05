@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -118,32 +119,64 @@ func hashFile(f *os.File, out io.Writer) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func previousFiles(dest string) (string, map[string]string, error) {
+func validDataRel(rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if len(parts) == 0 || !rrdRE.MatchString(parts[len(parts)-1]) {
+		return false
+	}
+	for _, p := range parts[:len(parts)-1] {
+		if !nameRE.MatchString(p) {
+			return false
+		}
+	}
+	return true
+}
+
+// previousFiles returns the previous data root, the digest baseline for the
+// source, and the generation's checksum metadata. When checksums.json is
+// present it is trusted instead of re-hashing every file; otherwise the old
+// full scan is used as a safe fallback.
+func previousFiles(dest string) (string, map[string]string, map[string]fileMeta, error) {
 	result := map[string]string{}
 	current := filepath.Join(dest, "current")
 	st, err := os.Lstat(current)
 	if os.IsNotExist(err) {
-		return "", result, nil
+		return "", result, map[string]fileMeta{}, nil
 	}
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	if st.Mode()&os.ModeSymlink == 0 {
-		return "", nil, errors.New("invalid current")
+		return "", nil, nil, errors.New("invalid current")
 	}
 	link, err := os.Readlink(current)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	if !currentRE.MatchString(link) {
-		return "", nil, errors.New("invalid current link")
+		return "", nil, nil, errors.New("invalid current link")
 	}
-	root := filepath.Join(dest, link, "data")
+	gen := filepath.Join(dest, filepath.FromSlash(link))
+	root := filepath.Join(gen, "data")
+	if meta := readChecksums(gen); meta != nil {
+		for name, m := range meta {
+			if !strings.HasPrefix(name, "data/") {
+				continue
+			}
+			rel := strings.TrimPrefix(name, "data/")
+			if !validDataRel(rel) {
+				return "", nil, nil, errors.New("invalid checksum entry")
+			}
+			result[rel] = m.SHA256
+		}
+		return root, result, meta, nil
+	}
 	d, err := openDir(root)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	defer d.Close()
+	meta := map[string]fileMeta{}
 	// Published data includes one metadata file; walk using a temporary FD-safe variant.
 	var walk func(*os.File, string) error
 	walk = func(dir *os.File, prefix string) error {
@@ -180,11 +213,16 @@ func previousFiles(dest string) (string, map[string]string, error) {
 					return e
 				}
 				hash, e := hashFile(f, nil)
+				m, me := statMeta(f, hash)
 				f.Close()
 				if e != nil {
 					return e
 				}
+				if me != nil {
+					return me
+				}
 				result[p] = hash
+				meta["data/"+p] = m
 			} else {
 				return errors.New("invalid previous data entry")
 			}
@@ -192,15 +230,29 @@ func previousFiles(dest string) (string, map[string]string, error) {
 		return nil
 	}
 	if err = walk(d, ""); err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
-	return root, result, nil
+	return root, result, meta, nil
 }
 
-func receive(stream io.Reader, stage, previous string, baseline map[string]string) error {
+func receive(stream io.Reader, stage, previous string, baseline map[string]string, prevMeta map[string]fileMeta) error {
 	r := tar.NewReader(stream)
 	seen := map[string]bool{}
 	series := map[string]bool{}
+	meta := map[string]fileMeta{}
+	var reused []string
+	var prevRoot *os.File
+	if previous != "" {
+		var err error
+		prevRoot, err = openDir(previous)
+		if err != nil {
+			return err
+		}
+		defer prevRoot.Close()
+		if prevMeta == nil {
+			prevMeta = readChecksums(filepath.Dir(previous))
+		}
+	}
 	var total int64
 	for {
 		h, err := r.Next()
@@ -210,15 +262,17 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 		if err != nil {
 			return err
 		}
-		if h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeRegA || seen[h.Name] {
+		if (h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeRegA) || seen[h.Name] {
 			return errors.New("invalid archive member")
 		}
 		seen[h.Name] = true
 		parts := strings.Split(h.Name, "/")
 		var limit int64
 		reuse := false
+		kind := ""
 		if len(parts) == 2 && parts[0] == "config" && containsConfig(parts[1]) {
 			limit = maxConfig
+			kind = "config"
 		} else if len(parts) >= 2 && (parts[0] == "data" || parts[0] == "reuse") && rrdRE.MatchString(parts[len(parts)-1]) {
 			for _, p := range parts[1 : len(parts)-1] {
 				if !nameRE.MatchString(p) {
@@ -231,6 +285,7 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 			}
 			series[name] = true
 			reuse = parts[0] == "reuse"
+			kind = "data"
 			limit = maxRRD
 			if reuse {
 				limit = 64
@@ -245,44 +300,66 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 		if total > maxTotal || len(seen) > maxEntries {
 			return errors.New("archive limit exceeded")
 		}
-		path := filepath.Join(append([]string{stage, map[bool]string{true: "data", false: parts[0]}[reuse]}, parts[1:]...)...)
+		name := strings.Join(parts[1:], "/")
+		path := filepath.Join(stage, kind, filepath.FromSlash(name))
 		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			return err
+		}
+		if reuse {
+			token, e := io.ReadAll(r)
+			if e != nil {
+				return e
+			}
+			if previous == "" || prevRoot == nil || !digestRE.Match(token) || baseline[name] != string(token) {
+				return errors.New("invalid reuse reference")
+			}
+			old, e := openAt(prevRoot, parts[1:])
+			if e != nil {
+				return e
+			}
+			oldInfo, e := old.Stat()
+			if e != nil {
+				old.Close()
+				return e
+			}
+			if !oldInfo.Mode().IsRegular() {
+				old.Close()
+				return errors.New("invalid reuse source")
+			}
+			m, trusted := prevMeta["data/"+name]
+			if trusted && (m.SHA256 != string(token) || m.Size != oldInfo.Size() || m.Mtime != oldInfo.ModTime().UnixNano()) {
+				trusted = false
+			}
+			if !trusted {
+				hash, e := hashFile(old, nil)
+				if e != nil {
+					old.Close()
+					return e
+				}
+				if hash != string(token) {
+					old.Close()
+					return errors.New("previous file changed")
+				}
+				m = fileMeta{SHA256: hash, Size: oldInfo.Size(), Mtime: oldInfo.ModTime().UnixNano()}
+			}
+			old.Close()
+			if e = os.Link(filepath.Join(previous, filepath.FromSlash(name)), path); e != nil {
+				return e
+			}
+			linked, e := os.Lstat(path)
+			if e != nil || !os.SameFile(oldInfo, linked) {
+				return errors.New("previous inode changed")
+			}
+			meta["data/"+name] = m
+			reused = append(reused, name)
+			continue
 		}
 		dest, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
 		}
-		if reuse {
-			token, e := io.ReadAll(r)
-			if e == nil {
-				name := strings.Join(parts[1:], "/")
-				if previous == "" || !digestRE.Match(token) || baseline[name] != string(token) {
-					e = errors.New("invalid reuse reference")
-				} else {
-					root, openErr := openDir(previous)
-					if openErr != nil {
-						e = openErr
-					} else {
-						old, openErr := openAt(root, parts[1:])
-						root.Close()
-						if openErr != nil {
-							e = openErr
-						} else {
-							var hash string
-							hash, e = hashFile(old, dest)
-							old.Close()
-							if e == nil && hash != string(token) {
-								e = errors.New("previous file changed")
-							}
-						}
-					}
-				}
-			}
-			err = e
-		} else {
-			_, err = io.CopyN(dest, r, h.Size)
-		}
+		hsh := sha256.New()
+		_, err = copySized(io.MultiWriter(dest, hsh), r, h.Size)
 		if err == nil {
 			err = dest.Sync()
 		}
@@ -293,6 +370,11 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 		if closeErr != nil {
 			return closeErr
 		}
+		m, err := pathMeta(path, hex.EncodeToString(hsh.Sum(nil)))
+		if err != nil {
+			return err
+		}
+		meta[kind+"/"+name] = m
 	}
 	for _, name := range configs {
 		if !seen["config/"+name] {
@@ -302,7 +384,11 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 	if len(series) == 0 {
 		return errors.New("incomplete archive")
 	}
-	return nil
+	if err := writeChecksums(stage, meta); err != nil {
+		return err
+	}
+	sort.Strings(reused)
+	return writeReused(stage, reused)
 }
 
 func containsConfig(s string) bool {
@@ -331,7 +417,7 @@ func process(ctx context.Context, args []string) *exec.Cmd {
 	return cmd
 }
 
-func capture(args []string, stage, previous string, baseline map[string]string, timeout time.Duration) error {
+func capture(args []string, stage, previous string, baseline map[string]string, prevMeta map[string]fileMeta, timeout time.Duration) error {
 	payload, err := json.Marshal(baseline)
 	if err != nil {
 		return err
@@ -350,7 +436,7 @@ func capture(args []string, stage, previous string, baseline map[string]string, 
 	if err = cmd.Start(); err != nil {
 		return err
 	}
-	err = receive(stdout, stage, previous, baseline)
+	err = receive(stdout, stage, previous, baseline, prevMeta)
 	if err == nil {
 		_, err = io.Copy(io.Discard, stdout)
 	}
@@ -564,7 +650,7 @@ func pull(o pullOptions, commandOverride []string) (string, error) {
 		return "", err
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-	previous, baseline, err := previousFiles(dest)
+	previous, baseline, prevMeta, err := previousFiles(dest)
 	if err != nil {
 		return "", err
 	}
@@ -594,10 +680,7 @@ func pull(o pullOptions, commandOverride []string) (string, error) {
 		if e != nil {
 			return "", e
 		}
-		e = capture(cmd, stage, previous, baseline, o.timeout)
-		if e == nil {
-			e = reuseGeneration(stage, previous)
-		}
+		e = capture(cmd, stage, previous, baseline, prevMeta, o.timeout)
 		if e == nil {
 			var result string
 			result, e = publish(stage, dest, o.validator, o.validationTimeout)

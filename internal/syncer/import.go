@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -83,7 +84,7 @@ func hashSized(f *os.File, out io.Writer, size int64) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func copyStable(root *os.File, name, target string, limit int64, quota *importQuota) error {
+func copyStable(root *os.File, name, target string, limit int64, quota *importQuota, meta map[string]fileMeta, key string) error {
 	f, err := openAt(root, strings.Split(name, "/"))
 	if err != nil {
 		return err
@@ -114,127 +115,60 @@ func copyStable(root *os.File, name, target string, limit int64, quota *importQu
 	if closeErr != nil {
 		return closeErr
 	}
-	if _, err = f.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	second, err := hashSized(f, nil, before.Size)
-	if err != nil {
-		return err
-	}
 	if err = syscall.Fstat(int(f.Fd()), &after); err != nil {
 		return err
 	}
-	if hash != second || before.Size != after.Size || before.Mtim != after.Mtim || before.Ctim != after.Ctim {
+	if before.Size != after.Size || before.Mtim != after.Mtim || before.Ctim != after.Ctim {
 		return errors.New("source changed during copy")
 	}
+	m, err := pathMeta(target, hash)
+	if err != nil {
+		return err
+	}
+	meta[key] = m
 	return nil
 }
 
-// Reuse only independently hashed regular files in the private, immutable
-// preceding generation. Both the temporary copy and linked inode are checked.
-func reuseGeneration(stage, previous string) error {
-	if previous == "" {
-		return nil
+// linkPrevious replaces freshly copied files with hard links to the immutable
+// preceding generation when their already-computed digests match. No file is
+// re-read or re-hashed to make this decision.
+func linkPrevious(stage, previous string, prevMeta, meta map[string]fileMeta, keys []string) ([]string, error) {
+	if previous == "" || len(prevMeta) == 0 {
+		return nil, nil
 	}
-	base := filepath.Dir(previous)
-	for _, kind := range []string{"config", "data"} {
-		root, err := openDir(filepath.Join(stage, kind))
-		if err != nil {
-			return err
+	gen := filepath.Dir(previous)
+	var reused []string
+	for _, key := range keys {
+		old, ok := prevMeta[key]
+		if !ok {
+			continue
 		}
-		var names []string
-		if kind == "config" {
-			names = configs
-		} else {
-			names, err = scan(root)
+		cur := meta[key]
+		if old.SHA256 == "" || old.SHA256 != cur.SHA256 || old.Size != cur.Size {
+			continue
 		}
-		if err != nil {
-			root.Close()
-			return err
+		src := filepath.Join(gen, filepath.FromSlash(key))
+		info, err := os.Lstat(src)
+		if err != nil || !info.Mode().IsRegular() || info.Size() != old.Size || info.ModTime().UnixNano() != old.Mtime {
+			continue
 		}
-		oldRoot, err := openDir(filepath.Join(base, kind))
-		if err != nil {
-			root.Close()
-			return err
+		dst := filepath.Join(stage, filepath.FromSlash(key))
+		if err = os.Remove(dst); err != nil {
+			return nil, err
 		}
-		for _, name := range names {
-			parts := strings.Split(name, "/")
-			fresh, e := openAt(root, parts)
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
-			newHash, e := hashFile(fresh, nil)
-			fresh.Close()
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
-			old, e := openAt(oldRoot, parts)
-			if os.IsNotExist(e) {
-				continue
-			}
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
-			oldHash, e := hashFile(old, nil)
-			oldStat, statErr := old.Stat()
-			old.Close()
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
-			if statErr != nil {
-				oldRoot.Close()
-				root.Close()
-				return statErr
-			}
-			if oldHash != newHash {
-				continue
-			}
-			dst := filepath.Join(stage, kind, name)
-			src := filepath.Join(base, kind, name)
-			if e = os.Remove(dst); e == nil {
-				e = os.Link(src, dst)
-			}
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
-			linked, e := openAt(root, parts)
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
-			linkedStat, e := linked.Stat()
-			if e == nil && !os.SameFile(oldStat, linkedStat) {
-				e = errors.New("previous inode changed")
-			}
-			var check string
-			if e == nil {
-				check, e = hashFile(linked, nil)
-			}
-			linked.Close()
-			if e == nil && check != newHash {
-				e = errors.New("previous file changed")
-			}
-			if e != nil {
-				oldRoot.Close()
-				root.Close()
-				return e
-			}
+		if err = os.Link(src, dst); err != nil {
+			return nil, err
 		}
-		oldRoot.Close()
-		root.Close()
+		linked, err := os.Lstat(dst)
+		if err != nil || !os.SameFile(info, linked) {
+			return nil, errors.New("previous inode changed")
+		}
+		meta[key] = old
+		if strings.HasPrefix(key, "data/") {
+			reused = append(reused, strings.TrimPrefix(key, "data/"))
+		}
 	}
-	return nil
+	return reused, nil
 }
 
 func importSnapshot(source, dest, validator string, timeout time.Duration) (string, error) {
@@ -285,7 +219,7 @@ func importSnapshot(source, dest, validator string, timeout time.Duration) (stri
 		return "", err
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-	previous, _, err := previousFiles(dest)
+	previous, _, prevMeta, err := previousFiles(dest)
 	if err != nil {
 		return "", err
 	}
@@ -323,13 +257,14 @@ func importSnapshot(source, dest, validator string, timeout time.Duration) (stri
 		return "", errors.New("no RRD files")
 	}
 	quota := &importQuota{maxBytes: maxTotal, maxFiles: maxEntries}
+	meta := map[string]fileMeta{}
 	for _, name := range configs {
-		if err = copyStable(config, name, filepath.Join(stage, "config", name), maxConfig, quota); err != nil {
+		if err = copyStable(config, name, filepath.Join(stage, "config", name), maxConfig, quota, meta, "config/"+name); err != nil {
 			return "", err
 		}
 	}
 	for _, name := range files {
-		if err = copyStable(data, name, filepath.Join(stage, "data", name), maxRRD, quota); err != nil {
+		if err = copyStable(data, name, filepath.Join(stage, "data", name), maxRRD, quota, meta, "data/"+name); err != nil {
 			return "", err
 		}
 	}
@@ -340,7 +275,22 @@ func importSnapshot(source, dest, validator string, timeout time.Duration) (stri
 	if strings.Join(files, "\x00") != strings.Join(again, "\x00") {
 		return "", errors.New("source inventory changed")
 	}
-	if err = reuseGeneration(stage, previous); err != nil {
+	keys := make([]string, 0, len(meta))
+	for _, name := range configs {
+		keys = append(keys, "config/"+name)
+	}
+	for _, name := range files {
+		keys = append(keys, "data/"+name)
+	}
+	reused, err := linkPrevious(stage, previous, prevMeta, meta, keys)
+	if err != nil {
+		return "", err
+	}
+	if err = writeChecksums(stage, meta); err != nil {
+		return "", err
+	}
+	sort.Strings(reused)
+	if err = writeReused(stage, reused); err != nil {
 		return "", err
 	}
 	return publish(stage, dest, validator, timeout)

@@ -160,6 +160,13 @@ func TestGenerationPinAndCache(t *testing.T) {
 	}
 	reader := &blockingRRD{started: make(chan struct{}), resume: make(chan struct{})}
 	e.rrd = reader
+	// latest() skips librrd for non-regular paths, so create the series files
+	// the fixture configuration advertises before starting the request.
+	for _, name := range []string{"Site.rrd", "Site~agent.rrd"} {
+		if err = os.WriteFile(filepath.Join(g1, "data", "Group", name), nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	done := make(chan error, 1)
 	go func() { _, _, err := e.respond("/v1/summary"); done <- err }()
 	<-reader.started
