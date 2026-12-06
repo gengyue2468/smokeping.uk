@@ -43,6 +43,8 @@ export const zhCN: Record<MessageKey, string> = {
 	'toast.fontSans': '字体：Sans',
 	'toast.fontSerif': '字体：Serif',
 	'toast.languageChanged': '语言：{label}',
+	'toast.uiModern': '界面：现代',
+	'toast.uiLegacy': '界面：经典',
 
 	// Layout & Page options menu
 	'layout.navigation': '导航',
@@ -54,6 +56,9 @@ export const zhCN: Record<MessageKey, string> = {
 	'layout.shareSubtitle': '实时网络延迟与丢包监控',
 	'layout.shareEmail': '邮件',
 	'layout.font': '字体',
+	'layout.uiTheme': '界面风格',
+	'layout.uiModern': '现代',
+	'layout.uiLegacy': '经典',
 	'layout.theme': '主题',
 	'layout.themeAuto': '自动',
 	'layout.themeLight': '浅色',
@@ -189,6 +194,23 @@ export const zhCN: Record<MessageKey, string> = {
 	'cmd.langZhDesc': '将界面语言切换为简体中文。',
 	'cmd.langZhTw': '语言：正體中文',
 	'cmd.langZhTwDesc': '将界面语言切换为正体中文。',
+	'cmd.uiModern': '界面：现代',
+	'cmd.uiModernDesc': '切换为现代工作台风格界面。',
+	'cmd.uiLegacy': '界面：经典 (SmokePing)',
+	'cmd.uiLegacyDesc': '切换为原生 SmokePing 经典界面。',
+
+	// Legacy UI
+	'legacy.stacked': '多周期平铺',
+	'legacy.switchModern': '现代界面',
+	'legacy.menu': '菜单',
+	'legacy.overview': '概览',
+	'legacy.details': '详情',
+	'legacy.topCharts': '排行榜',
+
+	// First-visit theme picker
+	'themePicker.title': '选择界面风格',
+	'themePicker.subtitle': '随时可在菜单中切换。',
+	'themePicker.confirm': '确定',
 
 	// Error page
 	'error.notFound': '页面未找到',

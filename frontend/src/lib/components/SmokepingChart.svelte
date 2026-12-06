@@ -168,13 +168,15 @@
 	$effect(() => {
 		const el = containerEl;
 		const seriesList = activeSeries;
-		const isDark = theme.isDark;
+		const isLegacy = preferences.isLegacy;
+		const isDark = !isLegacy && theme.isDark;
 		const fontStack = preferences.font;
 		const chartHeight = height;
 		const scaleMode = yScale;
 
-		const axisFont =
-			fontStack === 'sans'
+		const axisFont = isLegacy
+			? "10px 'Courier New', Courier, monospace"
+			: fontStack === 'sans'
 				? "11px 'IBM Plex Sans', sans-serif"
 				: fontStack === 'serif'
 					? "11px 'IBM Plex Serif', serif"
@@ -191,24 +193,40 @@
 		const { timestamps, alignedRows, data, yMax } = buildAlignedDataset(seriesList);
 		if (timestamps.length === 0) return;
 
-		const textColor = isDark ? 'rgba(255, 255, 255, 0.54)' : 'rgba(55, 53, 47, 0.58)';
-		const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(55, 53, 47, 0.07)';
-		const cursorColor = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(55, 53, 47, 0.22)';
-		const smokeRgb = isDark ? '210, 214, 224' : '55, 53, 47';
+		const textColor = isLegacy
+			? '#222222'
+			: isDark
+				? 'rgba(255, 255, 255, 0.54)'
+				: 'rgba(55, 53, 47, 0.58)';
+		const gridColor = isLegacy
+			? 'rgba(195, 45, 45, 0.34)'
+			: isDark
+				? 'rgba(255, 255, 255, 0.06)'
+				: 'rgba(55, 53, 47, 0.07)';
+		const tickColor = isLegacy ? '#555555' : gridColor;
+		const cursorColor = isLegacy
+			? 'rgba(136, 24, 24, 0.45)'
+			: isDark
+				? 'rgba(255, 255, 255, 0.22)'
+				: 'rgba(55, 53, 47, 0.22)';
+		const smokeRgb = isLegacy ? '80, 80, 80' : isDark ? '210, 214, 224' : '55, 53, 47';
 
 		const singleMode = seriesList.length === 1;
 		const fullMinX = timestamps[0];
 		const fullMaxX = timestamps[timestamps.length - 1];
+		const steppedPaths =
+			isLegacy && uPlot.paths.stepped ? uPlot.paths.stepped({ align: 1 }) : undefined;
 
 		const uSeries: uPlot.Series[] = [
 			{},
 			...seriesList.map((s) => {
 				const meta = sourceMap.get(s.source);
-				const stroke = meta?.color ?? (isDark ? '#d4d4d4' : '#37352f');
+				const stroke = meta?.color ?? (isDark ? '#d4d4d4' : '#008800');
 				return {
 					label: resolveSourceLabel(meta ?? s.source, i18n.locale),
 					stroke,
-					width: singleMode ? 1.75 : 1.5,
+					width: isLegacy ? 1.4 : singleMode ? 1.75 : 1.5,
+					paths: steppedPaths,
 					spanGaps: false,
 					points: {
 						show: false
@@ -290,8 +308,8 @@
 				{
 					stroke: textColor,
 					font: axisFont,
-					ticks: { stroke: gridColor, width: 1, size: 4 },
-					grid: { stroke: gridColor, width: 1 },
+					ticks: { stroke: tickColor, width: 1, size: 4 },
+					grid: { stroke: gridColor, width: 1, dash: isLegacy ? [1, 2] : undefined },
 					values: (u, vals) => {
 						const span = (u.scales.x.max ?? 0) - (u.scales.x.min ?? 0);
 						return formatHktAxisTicks(vals, span);
@@ -301,8 +319,8 @@
 					stroke: textColor,
 					font: axisFont,
 					size: 58,
-					ticks: { stroke: gridColor, width: 1, size: 4 },
-					grid: { stroke: gridColor, width: 1 },
+					ticks: { stroke: tickColor, width: 1, size: 4 },
+					grid: { stroke: gridColor, width: 1, dash: isLegacy ? [1, 2] : undefined },
 					values: (_u, vals) => {
 						const step = vals.length >= 2 ? Math.abs(vals[1] - vals[0]) : undefined;
 						return vals.map((v) => formatAxisMs(v, step));
@@ -437,6 +455,43 @@
 						}
 
 						ctx.restore();
+					},
+					(u) => {
+						if (!isLegacy) return;
+						const ctx = u.ctx;
+						const dpr = devicePixelRatio || 1;
+						const { left, top, width, height: plotH } = u.bbox;
+						const right = left + width;
+						const bottom = top + plotH;
+
+						ctx.save();
+						// Crisp RRDtool inner plot border (axes)
+						ctx.strokeStyle = '#666666';
+						ctx.lineWidth = 1 * dpr;
+						ctx.beginPath();
+						ctx.moveTo(left, top - 4 * dpr);
+						ctx.lineTo(left, bottom);
+						ctx.lineTo(right + 4 * dpr, bottom);
+						ctx.stroke();
+
+						// Classic RRDtool dark-red arrowheads on Y-top and X-right
+						ctx.fillStyle = '#8b1e1e';
+						const a = 3.5 * dpr;
+						// Y-axis top arrow
+						ctx.beginPath();
+						ctx.moveTo(left, top - 8 * dpr);
+						ctx.lineTo(left - a, top - 2 * dpr);
+						ctx.lineTo(left + a, top - 2 * dpr);
+						ctx.closePath();
+						ctx.fill();
+						// X-axis right arrow
+						ctx.beginPath();
+						ctx.moveTo(right + 8 * dpr, bottom);
+						ctx.lineTo(right + 2 * dpr, bottom - a);
+						ctx.lineTo(right + 2 * dpr, bottom + a);
+						ctx.closePath();
+						ctx.fill();
+						ctx.restore();
 					}
 				],
 				setCursor: [
@@ -558,15 +613,23 @@
 		</span>
 	{/if}
 
-	{#if hover}
+	{#if hover && !preferences.isLegacy}
 		{@const flipLeft = hover.x > hover.width * 0.62}
 		<div
-			class="pointer-events-none absolute top-3 z-30 min-w-44 rounded border border-line bg-surface-elevated/95 px-2.5 py-2 text-[11px] backdrop-blur-xs"
+			class="pointer-events-none absolute top-3 z-30 min-w-44 px-2.5 py-2 text-[11px] {preferences.isLegacy
+				? 'legacy-rrd-mono border border-[#888888] bg-[#f3f3f3] text-[#111111]'
+				: 'rounded border border-line bg-surface-elevated/95 backdrop-blur-xs'}"
 			style="left: {flipLeft ? 'auto' : `${Math.max(64, hover.x + 68)}px`}; right: {flipLeft
 				? `${Math.max(16, hover.width - hover.x + 16)}px`
-				: 'auto'}; box-shadow: var(--shadow-popover);"
+				: 'auto'}; box-shadow: {preferences.isLegacy
+				? '2px 2px 0 rgba(0,0,0,0.18)'
+				: 'var(--shadow-popover)'};"
 		>
-			<div class="mb-1.5 border-b border-line-subtle pb-1 text-ink-muted tabular-nums">
+			<div
+				class="mb-1.5 border-b pb-1 tabular-nums {preferences.isLegacy
+					? 'border-[#cccccc] text-[#444444]'
+					: 'border-line-subtle text-ink-muted'}"
+			>
 				{formatHoverTime(hover.timestamp)}
 			</div>
 
@@ -598,17 +661,35 @@
 				<div class="space-y-1 tabular-nums">
 					{#each hover.rows as r (r.sourceId)}
 						<div class="flex items-center justify-between gap-3">
-							<span
-								style={sourceBadgeStyle(r.color)}
-								class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] leading-none"
-							>
-								{r.name}
-							</span>
+							{#if preferences.isLegacy}
+								<span class="inline-flex items-center gap-1.5 text-[11px] text-[#111111]">
+									<span
+										class="inline-block size-2.5 shrink-0 border border-[#111111]"
+										style="background-color: {r.color};"
+									></span>
+									<span>{r.name}</span>
+								</span>
+							{:else}
+								<span
+									style={sourceBadgeStyle(r.color)}
+									class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] leading-none"
+								>
+									{r.name}
+								</span>
+							{/if}
 							<span class="flex items-center gap-1.5">
-								<span class="font-medium text-ink">{formatMs(r.medianMs)}</span>
+								<span class="font-medium {preferences.isLegacy ? 'text-[#111111]' : 'text-ink'}">
+									{formatMs(r.medianMs)}
+								</span>
 								{#if (r.lossPercent ?? 0) > 0}
 									<span
-										class={(r.lossPercent ?? 0) >= 50 ? 'text-status-error' : 'text-status-warn'}
+										class={preferences.isLegacy
+											? (r.lossPercent ?? 0) >= 50
+												? 'font-bold text-[#991b1b]'
+												: 'text-[#8a6d3b]'
+											: (r.lossPercent ?? 0) >= 50
+												? 'text-status-error'
+												: 'text-status-warn'}
 									>
 										({formatPercent(r.lossPercent)})
 									</span>

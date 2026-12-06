@@ -148,10 +148,7 @@
 		};
 	}
 
-	function flyoutTransition(
-		_node: Element,
-		params: { duration?: number } = {}
-	): TransitionConfig {
+	function flyoutTransition(_node: Element, params: { duration?: number } = {}): TransitionConfig {
 		return {
 			duration: params.duration ?? 120,
 			easing: easeOutExpo,
@@ -193,12 +190,7 @@
 						}}
 						class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded px-1.5 font-semibold tracking-tight text-ink transition-colors hover:bg-surface-hover data-[state=open]:bg-surface-hover"
 					>
-						<img
-							src={root.faviconSrc}
-							alt=""
-							aria-hidden="true"
-							class="size-4 shrink-0"
-						/>
+						<img src={root.faviconSrc} alt="" aria-hidden="true" class="size-4 shrink-0" />
 						<span>{root.label}</span>
 					</NavigationMenu.Trigger>
 
@@ -296,12 +288,7 @@
 						onclick={() => root.onNavigateHome?.()}
 						class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded px-1.5 font-semibold tracking-tight text-ink transition-colors hover:bg-surface-hover"
 					>
-						<img
-							src={root.faviconSrc}
-							alt=""
-							aria-hidden="true"
-							class="size-4 shrink-0"
-						/>
+						<img src={root.faviconSrc} alt="" aria-hidden="true" class="size-4 shrink-0" />
 						<span>{root.label}</span>
 					</a>
 				{/if}
