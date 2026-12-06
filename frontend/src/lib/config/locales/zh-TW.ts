@@ -43,6 +43,8 @@ export const zhTW: Record<MessageKey, string> = {
 	'toast.fontSans': '字體：Sans',
 	'toast.fontSerif': '字體：Serif',
 	'toast.languageChanged': '語言：{label}',
+	'toast.uiModern': '介面：現代',
+	'toast.uiLegacy': '介面：經典',
 
 	// Layout & Page options menu
 	'layout.navigation': '導覽',
@@ -54,6 +56,9 @@ export const zhTW: Record<MessageKey, string> = {
 	'layout.shareSubtitle': '即時網路延遲與封包遺失監控',
 	'layout.shareEmail': '電子郵件',
 	'layout.font': '字體',
+	'layout.uiTheme': '介面風格',
+	'layout.uiModern': '現代',
+	'layout.uiLegacy': '經典',
 	'layout.theme': '主題',
 	'layout.themeAuto': '自動',
 	'layout.themeLight': '淺色',
@@ -189,6 +194,23 @@ export const zhTW: Record<MessageKey, string> = {
 	'cmd.langZhDesc': '將介面語言切換為簡體中文。',
 	'cmd.langZhTw': '語言：正體中文',
 	'cmd.langZhTwDesc': '將介面語言切換為正體中文。',
+	'cmd.uiModern': '介面：現代',
+	'cmd.uiModernDesc': '切換為現代工作台風格介面。',
+	'cmd.uiLegacy': '介面：經典 (SmokePing)',
+	'cmd.uiLegacyDesc': '切換為原生 SmokePing 經典介面。',
+
+	// Legacy UI
+	'legacy.stacked': '多週期平鋪',
+	'legacy.switchModern': '現代介面',
+	'legacy.menu': '選單',
+	'legacy.overview': '概覽',
+	'legacy.details': '詳情',
+	'legacy.topCharts': '排行榜',
+
+	// First-visit theme picker
+	'themePicker.title': '選擇介面風格',
+	'themePicker.subtitle': '隨時可在選單中切換。',
+	'themePicker.confirm': '確定',
 
 	// Error page
 	'error.notFound': '找不到頁面',

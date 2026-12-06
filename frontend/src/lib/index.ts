@@ -15,6 +15,7 @@ export {
 	SECTION_ADAPTERS,
 	SOURCE_LABELS,
 	TARGET_LABELS,
+	UI_THEMES,
 	compareChartIds,
 	getProbeTerms,
 	parseLabelPrefix,
@@ -39,7 +40,8 @@ export {
 	type ProbeTerminology,
 	type SectionAdapter,
 	type SiteBannerConfig,
-	type SiteConfig
+	type SiteConfig,
+	type UiTheme
 } from './config/index.js';
 export { i18n, t, LOCALES, type Locale, type MessageKey } from './i18n.svelte.js';
 export { HKT_TIMEZONE, formatHktAxisTicks, formatHktDateTime, formatHktTime } from './time.js';

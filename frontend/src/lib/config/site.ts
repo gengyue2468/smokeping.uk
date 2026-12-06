@@ -1,5 +1,9 @@
 import type { Locale, LocalizedText } from './locales/index.js';
 
+export type UiTheme = 'modern' | 'legacy';
+
+export const UI_THEMES: readonly UiTheme[] = ['modern', 'legacy'] as const;
+
 export type BannerLinkIcon = 'globe' | 'github';
 
 export interface BannerLink {
@@ -28,6 +32,7 @@ export interface SiteConfig {
 	banner: SiteBannerConfig;
 	/** Default persisted user preferences for first-time visitors. */
 	defaults: {
+		uiTheme: UiTheme;
 		locale: Locale;
 		theme: 'light' | 'dark' | 'system';
 		font: 'mono' | 'sans' | 'serif';
@@ -74,6 +79,7 @@ export const siteConfig: SiteConfig = {
 		]
 	},
 	defaults: {
+		uiTheme: 'modern',
 		locale: 'en',
 		theme: 'system',
 		font: 'mono',

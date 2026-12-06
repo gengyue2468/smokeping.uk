@@ -8,12 +8,14 @@ export {
 	type MessageKey
 } from './locales/index.js';
 export {
+	UI_THEMES,
 	siteConfig,
 	compareChartIds,
 	type BannerLink,
 	type BannerLinkIcon,
 	type SiteBannerConfig,
-	type SiteConfig
+	type SiteConfig,
+	type UiTheme
 } from './site.js';
 export {
 	CHART_LABELS,

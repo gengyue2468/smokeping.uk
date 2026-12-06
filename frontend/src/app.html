@@ -30,6 +30,8 @@
 					if (font === 'mono' || font === 'sans' || font === 'serif') {
 						document.documentElement.dataset.font = font;
 					}
+					var uiTheme = persisted.uiTheme;
+					document.documentElement.dataset.ui = uiTheme === 'legacy' ? 'legacy' : 'modern';
 					var locale = persisted.locale;
 					if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') {
 						var langs =

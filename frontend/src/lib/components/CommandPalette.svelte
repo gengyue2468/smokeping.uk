@@ -347,6 +347,28 @@
 					i18n.set('zh-CN');
 					toast.info(t('toast.languageChanged', { label: '简体中文' }));
 				}
+			},
+			{
+				id: 'cmd:ui-modern',
+				section: 'Commands',
+				label: t('cmd.uiModern'),
+				description: t('cmd.uiModernDesc'),
+				keywords: 'ui interface theme modern notion 界面 现代 风格',
+				action: () => {
+					preferences.setUiTheme('modern');
+					toast.info(t('toast.uiModern'));
+				}
+			},
+			{
+				id: 'cmd:ui-legacy',
+				section: 'Commands',
+				label: t('cmd.uiLegacy'),
+				description: t('cmd.uiLegacyDesc'),
+				keywords: 'ui interface theme legacy classic old web smokeping 界面 复古 经典 老式',
+				action: () => {
+					preferences.setUiTheme('legacy');
+					toast.info(t('toast.uiLegacy'));
+				}
 			}
 		);
 

@@ -41,6 +41,8 @@ export const en = {
 	'toast.fontSans': 'Font: Sans',
 	'toast.fontSerif': 'Font: Serif',
 	'toast.languageChanged': 'Language: {label}',
+	'toast.uiModern': 'Interface: Modern',
+	'toast.uiLegacy': 'Interface: Legacy',
 
 	// Layout & Page options menu
 	'layout.navigation': 'Navigation',
@@ -52,6 +54,9 @@ export const en = {
 	'layout.shareSubtitle': 'Real-time network latency & packet loss',
 	'layout.shareEmail': 'Email',
 	'layout.font': 'Font',
+	'layout.uiTheme': 'Interface',
+	'layout.uiModern': 'Modern',
+	'layout.uiLegacy': 'Legacy',
 	'layout.theme': 'Theme',
 	'layout.themeAuto': 'Auto',
 	'layout.themeLight': 'Light',
@@ -187,6 +192,23 @@ export const en = {
 	'cmd.langZhDesc': 'Switch interface language to Simplified Chinese.',
 	'cmd.langZhTw': 'Language: 正體中文',
 	'cmd.langZhTwDesc': 'Switch interface language to Traditional Chinese.',
+	'cmd.uiModern': 'Interface: Modern',
+	'cmd.uiModernDesc': 'Switch to the modern Notion-inspired workspace UI.',
+	'cmd.uiLegacy': 'Interface: Legacy (Classic SmokePing)',
+	'cmd.uiLegacyDesc': 'Switch to the classic minimal old-web SmokePing interface.',
+
+	// Legacy UI
+	'legacy.stacked': 'Stacked',
+	'legacy.switchModern': 'Modern UI',
+	'legacy.menu': 'Menu',
+	'legacy.overview': 'Overview',
+	'legacy.details': 'Details',
+	'legacy.topCharts': 'Top Charts',
+
+	// First-visit theme picker
+	'themePicker.title': 'Choose interface',
+	'themePicker.subtitle': 'You can switch anytime from the menu.',
+	'themePicker.confirm': 'Confirm',
 
 	// Error page
 	'error.notFound': 'Page not found',
