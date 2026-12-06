@@ -38,6 +38,9 @@
 	import faviconDark from '#lib/assets/favicon-dark.ico';
 	import BreadcrumbNav, {
 		type BreadcrumbCrumb,
+		type BreadcrumbRoot,
+		type BreadcrumbRootChild,
+		type BreadcrumbRootItem,
 		type BreadcrumbSibling
 	} from '#lib/components/BreadcrumbNav.svelte';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
@@ -60,6 +63,7 @@
 		preferences,
 		resolveChartLabel,
 		resolveGroupLabel,
+		resolveNavDisplay,
 		resolveTargetLabel,
 		sidePeek,
 		siteConfig,
@@ -237,6 +241,89 @@
 		}
 
 		return [];
+	});
+
+	const breadcrumbRoot = $derived.by<BreadcrumbRoot>(() => {
+		const pathname = page.url.pathname;
+		const manifest = smokepingStore.manifest;
+		const items: BreadcrumbRootItem[] = [];
+
+		if (manifest) {
+			const sortedCharts = [...manifest.presentation.charts].sort((a, b) =>
+				compareChartIds(a.id, b.id)
+			);
+
+			for (const nav of smokepingStore.navItems) {
+				const display = resolveNavDisplay(nav, i18n.locale);
+
+				if (nav.id === 'home') {
+					items.push({
+						id: 'home',
+						label: display.label,
+						href: '/',
+						icon: display.icon,
+						active: pathname === '/'
+					});
+					continue;
+				}
+
+				if (nav.id === 'chart') {
+					const firstChartId = sortedCharts[0]?.id ?? 'loss';
+					const children: BreadcrumbRootChild[] = sortedCharts.map((c) => {
+						const href = chartHref(c.id);
+						return {
+							id: c.id,
+							label: resolveChartLabel(c.id, c.title ?? c.menu ?? c.id, i18n.locale),
+							href,
+							active: pathname === href,
+							chartId: c.id
+						};
+					});
+					items.push({
+						id: 'chart',
+						label: display.label,
+						href: chartHref(firstChartId),
+						icon: display.icon,
+						active: pathname.startsWith('/charts/'),
+						children
+					});
+					continue;
+				}
+
+				const sectionHref = targetHref(nav.id);
+				const children: BreadcrumbRootChild[] = manifest.targets
+					.filter((n) => n.parent === nav.id)
+					.map((n) => {
+						const href = targetHref(n.id);
+						return {
+							id: n.id,
+							label:
+								n.sources.length === 0
+									? resolveGroupLabel(n.id, n.menu, i18n.locale)
+									: resolveTargetLabel(n.id, n.menu, i18n.locale),
+							href,
+							active: pathname === href || pathname.startsWith(`${href}/`)
+						};
+					});
+
+				items.push({
+					id: nav.id,
+					label: display.label,
+					href: sectionHref,
+					icon: display.icon,
+					active: pathname === sectionHref || pathname.startsWith(`${sectionHref}/`),
+					children
+				});
+			}
+		}
+
+		return {
+			label: siteConfig.title,
+			href: '/',
+			faviconSrc: theme.isDark ? faviconDark : faviconLight,
+			onNavigateHome: () => smokepingStore.setNav('home'),
+			items
+		};
 	});
 
 	const updatedTimeFull = $derived(formatHktTime(smokepingStore.summary?.generatedAt));
@@ -455,20 +542,7 @@
 							</Tooltip>
 						{/if}
 
-						<a
-							href="/"
-							onclick={() => smokepingStore.setNav('home')}
-							class="inline-flex h-6 shrink-0 items-center gap-1.5 rounded px-1.5 font-semibold tracking-tight text-ink transition-colors hover:bg-surface-hover"
-						>
-							<img
-								src={theme.isDark ? faviconDark : faviconLight}
-								alt=""
-								aria-hidden="true"
-								class="size-4 shrink-0"
-							/>
-							<span>{siteConfig.title}</span>
-						</a>
-						<BreadcrumbNav crumbs={breadcrumbs} mobile={isMobile} />
+						<BreadcrumbNav root={breadcrumbRoot} crumbs={breadcrumbs} mobile={isMobile} />
 					</div>
 
 					<!-- Top-right: mobile quick search + share popover + single Notion-style menu -->
