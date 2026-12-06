@@ -141,7 +141,11 @@ func (e *reader) syncStatus() (any, error) {
 	if json.Unmarshal(metadata["version"], &version) != nil || version != 1 || json.Unmarshal(metadata["completedAt"], &completedAt) != nil || completedAt <= 0 || completedAt > 9007199254740991 {
 		return nil, fmt.Errorf("invalid sync manifest")
 	}
-	return M{"version": version, "completedAt": completedAt}, nil
+	result := M{"version": version, "completedAt": completedAt}
+	if e.generation != "" {
+		result["generation"] = filepath.Base(e.generation)
+	}
+	return result, nil
 }
 func (e *reader) configuration() error {
 	now := e.now()
@@ -439,7 +443,7 @@ func (e *reader) respond(uri string) ([]byte, string, error) {
 		}
 	}
 	key := u.Path + "?" + q.Encode()
-	if el := e.cache[key]; el != nil {
+	if el := e.cache[key]; el != nil && u.Path != "/v1/sync" {
 		v := el.Value.(*cacheEntry)
 		if e.now().Before(v.until) {
 			e.lru.MoveToBack(el)
@@ -485,12 +489,13 @@ func (e *reader) respond(uri string) ([]byte, string, error) {
 		}
 		return nil, "", fmt.Errorf("response too large")
 	}
-	hash := sha256.Sum256(body)
+	etagInput := append([]byte(generation+"\x00"+key+"\x00"), body...)
+	hash := sha256.Sum256(etagInput)
 	tag := "\"" + hex.EncodeToString(hash[:]) + "\""
 	e.mu.Lock()
 	// Another request may have switched generations while we were computing;
 	// in that case the cache was cleared and this result must not be reused.
-	if e.generation == generation && e.fingerprint == fingerprint {
+	if u.Path != "/v1/sync" && e.generation == generation && e.fingerprint == fingerprint {
 		if el := e.cache[key]; el != nil {
 			e.bytes -= len(el.Value.(*cacheEntry).body)
 			e.lru.Remove(el)

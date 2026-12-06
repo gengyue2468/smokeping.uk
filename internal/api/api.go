@@ -140,7 +140,7 @@ func allowedHistory(key string) bool {
 func copyResponse(w http.ResponseWriter, resp *http.Response) {
 	if resp.StatusCode == http.StatusNotModified {
 		copyValidators(w, resp)
-		w.Header().Set("Cache-Control", noStore)
+		w.Header().Set("Cache-Control", "private, no-cache")
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -165,7 +165,7 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 	copyValidators(w, resp)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", noStore)
+	w.Header().Set("Cache-Control", "private, no-cache")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(body)
 }
