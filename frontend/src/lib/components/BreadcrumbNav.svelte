@@ -200,6 +200,7 @@
 							in:contentSwap
 							onmouseleave={() => (hoveredRootId = null)}
 							role="menu"
+							tabindex="-1"
 							class="relative w-60 p-1.5 text-xs text-ink"
 						>
 							<p class="px-2 pt-0.5 pb-1 text-[11px] font-medium text-ink-muted">

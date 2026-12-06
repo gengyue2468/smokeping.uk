@@ -89,10 +89,7 @@
 	function selectSource(next: string) {
 		appStore.getState().setPreferredSource(next);
 		const rangeParam = viewMode === 'stacked' ? null : viewMode;
-		void goto(targetHref(targetId, { source: next, range: rangeParam }), {
-			replaceState: true,
-			noScroll: true
-		});
+		void goto(targetHref(targetId, { source: next, range: rangeParam }), { replace: true });
 	}
 
 	function selectViewMode(next: 'stacked' | SmokepingRange) {
@@ -105,7 +102,7 @@
 				source: activeSource,
 				range: next === 'stacked' ? null : next
 			}),
-			{ replaceState: true, noScroll: true }
+			{ replace: true }
 		);
 	}
 
