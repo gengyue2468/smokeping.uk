@@ -40,3 +40,11 @@
 
 - 切换 `current` 前会调用 `smokeping-reader -validate-snapshot` 校验 staging 目录，校验失败时保持旧代不变。
 - 默认保留旧代；清理时需依次获取 `<root>/.lock` 与 `<root>/.reader-readers.lock` 排他锁后只删除非 `current` 目录（参考 `deploy/scripts/smokeping-gc.sh`）。
+
+## 增量传输与统计
+
+新版本 pull 会在基线中协商 gzip 数据流与固定 64 KiB 块差量。旧 source 忽略协商字段并返回原始 tar，旧 pull 不发送协商字段。签名预算为 4 MiB，签名不可用、文件大小变化或差量不小于整文件时传整文件。压缩和差量均以流方式处理。接收端校验 gzip 尾部、基底 SHA-256 和重建文件 SHA-256 后才运行 validator。失败时丢弃 staging，原代保持不变。
+
+每次采集尝试在标准错误输出 `snapshot transfer` 记录。`baseline_bytes` 是写入 SSH 子进程标准输入的基线字节，`application_bytes` 是从其标准输出读取的应用数据流字节，`tar_bytes` 是解压后的 tar 字节，`compression_ratio` 是前者除以后者。`rrd_bytes` 是本次已接收文件的逻辑大小，`reused_bytes` 是整文件复用字节，`delta_reused_bytes` 是块差量中从基底复制的字节，`delta_hit_ratio` 是块差量复用字节除以所有已接收 RRD 逻辑字节。文件计数分为全量、整文件复用和差量。失败时统计代表失败前已处理的部分，`capture_success` 只代表采集结果，发布仍需验证。应用层计数不包含 SSH 握手、协议、加密及网络开销，不能作为线上字节数。
+
+如果本地测量显示块签名与差量导致净开销，可给 `pull` 加 `--no-delta`，保留 gzip 和整文件复用。可复现实验与限制见 [SSH benchmark](ssh-benchmark.md)。
