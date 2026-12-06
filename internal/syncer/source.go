@@ -4,6 +4,7 @@ package syncer
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -78,6 +79,13 @@ func Run(args []string, in io.Reader, out io.Writer) error {
 		if err := json.Unmarshal(raw, &baseline); err != nil || baseline == nil {
 			return errors.New("invalid baseline")
 		}
+	}
+	if baseline[compressionKey] == "gzip-v1" {
+		compressed := gzip.NewWriter(out)
+		if err := produce(*config, *data, compressed, baseline); err != nil {
+			return err
+		}
+		return compressed.Close()
 	}
 	return produce(*config, *data, out, baseline)
 }
@@ -414,6 +422,10 @@ func lockRead(f *os.File) (func(), error) {
 // token; changed files are read a second time (from the page cache) straight
 // into the tar stream. This removes the temporary spool file entirely.
 func emitRRD(t *tar.Writer, f *os.File, name, baseline string) error {
+	return emitRRDWithDelta(t, f, name, baseline, "")
+}
+
+func emitRRDWithDelta(t *tar.Writer, f *os.File, name, baseline, signature string) error {
 	unlock, err := lockRead(f)
 	if err != nil {
 		return err
@@ -439,6 +451,21 @@ func emitRRD(t *tar.Writer, f *os.File, name, baseline string) error {
 	digest := hex.EncodeToString(h.Sum(nil))
 	if baseline == digest {
 		return add(t, "reuse/"+name, strings.NewReader(digest), int64(len(digest)))
+	}
+	if signature != "" {
+		emitted, e := emitDelta(t, f, name, baseline, digest, signature, before.Size)
+		if e != nil {
+			return e
+		}
+		if emitted {
+			if err = syscall.Fstat(int(f.Fd()), &after); err != nil {
+				return err
+			}
+			if before.Size != after.Size || before.Mtim != after.Mtim || before.Ctim != after.Ctim {
+				return errors.New("RRD changed during read")
+			}
+			return nil
+		}
 	}
 	if _, err = f.Seek(0, io.SeekStart); err != nil {
 		return err
@@ -515,7 +542,7 @@ func produce(configDir, dataDir string, out io.Writer, baseline map[string]strin
 		if err != nil {
 			return err
 		}
-		err = emitRRD(t, f, name, baseline[name])
+		err = emitRRDWithDelta(t, f, name, baseline[name], baseline[deltaPrefix+name])
 		f.Close()
 		if err != nil {
 			return err

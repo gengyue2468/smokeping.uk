@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from './sync.js';
+import {
+	isSyncStale,
+	isValidSync,
+	parseSyncFreshnessSeconds,
+	shouldRefreshGeneration
+} from './sync.js';
 
 void describe('sync metadata', () => {
 	void it('accepts only version 1 with a positive integer timestamp', () => {
@@ -24,5 +29,15 @@ void describe('sync metadata', () => {
 		assert.equal(isSyncStale(100, 401, 300), true);
 		assert.equal(isSyncStale(100, 400, 300), false);
 		assert.equal(isSyncStale(100, 1000, null), false);
+	});
+});
+
+void describe('generation refresh', () => {
+	void it('refreshes on a new generation, manual refresh, or an older server', () => {
+		const first = { generation: 'a'.repeat(32) };
+		assert.equal(shouldRefreshGeneration(first, first, false), false);
+		assert.equal(shouldRefreshGeneration(first, { generation: 'b'.repeat(32) }, false), true);
+		assert.equal(shouldRefreshGeneration(first, first, true), true);
+		assert.equal(shouldRefreshGeneration(first, {}, false), true);
 	});
 });

@@ -223,8 +223,9 @@ func TestGenerationPinAndCache(t *testing.T) {
 	if e.data != filepath.Join(g2, "data") {
 		t.Fatal("data not switched")
 	}
-	if _, _, err = e.respond("/v1/sync"); err != nil {
-		t.Fatal(err)
+	body, _, err := e.respond("/v1/sync")
+	if err != nil || !strings.Contains(string(body), `"generation":"`+id2+`"`) {
+		t.Fatalf("generation sync: %s %v", body, err)
 	}
 }
 
@@ -302,5 +303,38 @@ func TestTargetHostPreservesOriginalValue(t *testing.T) {
 		if err != nil || !strings.Contains(string(body), `"host":"`+host+`"`) {
 			t.Fatalf("%s: %s %v", host, body, err)
 		}
+	}
+}
+
+func TestSyncConditionalRefreshAndFailure(t *testing.T) {
+	e, _ := fixture(t)
+	h := handler(e)
+	if err := os.WriteFile(e.syncManifest, []byte(`{"version":1,"completedAt":123}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, httptest.NewRequest("GET", "/v1/sync", nil))
+	tag := first.Header().Get("ETag")
+	conditional := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/v1/sync", nil)
+		req.Header.Set("If-None-Match", tag)
+		result := httptest.NewRecorder()
+		h.ServeHTTP(result, req)
+		return result
+	}
+	if got := conditional(); got.Code != 304 || got.Body.Len() != 0 || got.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("conditional: %d %v", got.Code, got.Header())
+	}
+	if err := os.WriteFile(e.syncManifest, []byte(`{"version":1,"completedAt":124}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := conditional(); got.Code != 200 || got.Header().Get("ETag") == tag {
+		t.Fatalf("changed sync: %d %s", got.Code, got.Body.String())
+	}
+	if err := os.Remove(e.syncManifest); err != nil {
+		t.Fatal(err)
+	}
+	if got := conditional(); got.Code != 503 || got.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("failed sync: %d %v", got.Code, got.Header())
 	}
 }

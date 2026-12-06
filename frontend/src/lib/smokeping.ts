@@ -94,6 +94,7 @@ export interface SmokepingSummary {
 }
 
 export interface SmokepingSync {
+	generation?: string;
 	version: 1;
 	completedAt: number;
 }
