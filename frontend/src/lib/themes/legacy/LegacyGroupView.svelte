@@ -56,7 +56,7 @@
 	);
 
 	function setSource(id: string | null) {
-		void goto(targetHref(groupId, { source: id }), { replaceState: true, noScroll: true });
+		void goto(targetHref(groupId, { source: id }), { replace: true });
 	}
 
 	function fmtMs(val: number | null | undefined): string {

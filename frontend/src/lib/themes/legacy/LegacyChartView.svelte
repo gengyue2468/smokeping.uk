@@ -47,7 +47,7 @@
 	});
 
 	function setSource(id: string | null) {
-		void goto(chartHref(chartId, { source: id }), { replaceState: true, noScroll: true });
+		void goto(chartHref(chartId, { source: id }), { replace: true });
 	}
 
 	function fmtVal(entry: SmokepingChartEntry): string {

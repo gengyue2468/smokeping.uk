@@ -73,7 +73,7 @@
 		const url = new URL(page.url.href);
 		if (id) url.searchParams.set('source', id);
 		else url.searchParams.delete('source');
-		void goto(`${url.pathname}${url.search}`, { replaceState: true, noScroll: true });
+		void goto(`${url.pathname}${url.search}`, { replace: true });
 	}
 
 	function fmtMs(val: number | null | undefined): string {
