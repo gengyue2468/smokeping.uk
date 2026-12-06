@@ -45,6 +45,7 @@ export const zhCN: Record<MessageKey, string> = {
 	'toast.languageChanged': '语言：{label}',
 
 	// Layout & Page options menu
+	'layout.navigation': '导航',
 	'layout.openSidebar': '展开侧边栏',
 	'layout.closeSidebar': '收起侧边栏',
 	'layout.pageOptions': '页面选项',

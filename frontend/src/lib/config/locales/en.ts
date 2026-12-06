@@ -43,6 +43,7 @@ export const en = {
 	'toast.languageChanged': 'Language: {label}',
 
 	// Layout & Page options menu
+	'layout.navigation': 'Navigation',
 	'layout.openSidebar': 'Open sidebar',
 	'layout.closeSidebar': 'Close sidebar',
 	'layout.pageOptions': 'Page options',
