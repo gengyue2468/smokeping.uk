@@ -87,6 +87,7 @@
 
 	$effect(() => {
 		void reloadNonce;
+		void smokepingStore.refreshTick;
 		const currentTarget = targetId;
 		const sources = requestedSourceIds;
 		const range = selectedRange;

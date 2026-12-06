@@ -18,7 +18,12 @@ import {
 } from './smokeping.js';
 import { appState, appStore, type RefreshInterval } from './store.svelte.js';
 import { toast } from './toast.svelte.js';
-import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from './sync.js';
+import {
+	isSyncStale,
+	isValidSync,
+	parseSyncFreshnessSeconds,
+	shouldRefreshGeneration
+} from './sync.js';
 
 export type { RefreshInterval };
 
@@ -94,7 +99,7 @@ class SmokepingStore {
 	private lastFetchAt = 0;
 	private syncClock: ReturnType<typeof setInterval> | null = null;
 
-	loadSync() {
+	loadSync(refresh = false, manual = false) {
 		this.syncController?.abort();
 		const controller = new AbortController();
 		this.syncController = controller;
@@ -103,12 +108,26 @@ class SmokepingStore {
 			.then((data) => {
 				if (controller.signal.aborted) return;
 				if (!isValidSync(data)) throw new Error('Invalid sync metadata');
+				const changed = shouldRefreshGeneration(this.sync, data, manual);
 				this.sync = data;
+				this.lastFetchAt = Date.now();
+				if (refresh && changed) {
+					this.loadManifest();
+					this.loadSummary(true, manual);
+					this.refreshTick += 1;
+				}
 				this.syncError = false;
 				this.syncNow = Date.now() / 1000;
 			})
 			.catch((err: unknown) => {
-				if (!isCancelError(err) && !controller.signal.aborted) this.syncError = true;
+				if (!isCancelError(err) && !controller.signal.aborted) {
+					this.syncError = true;
+					if (refresh) {
+						this.loadManifest();
+						this.loadSummary(true, manual);
+						this.refreshTick += 1;
+					}
+				}
 			});
 	}
 
@@ -123,7 +142,7 @@ class SmokepingStore {
 		smokepingApi
 			.getTargets({ signal: controller.signal })
 			.then((data) => {
-				this.manifest = data;
+				if (JSON.stringify(this.manifest) !== JSON.stringify(data)) this.manifest = data;
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
@@ -174,10 +193,7 @@ class SmokepingStore {
 	}
 
 	refreshAll(manual = false) {
-		this.loadManifest();
-		this.loadSummary(true, manual);
-		this.loadSync();
-		this.refreshTick += 1;
+		this.loadSync(true, manual);
 	}
 
 	setRefreshInterval(next: RefreshInterval) {

@@ -46,7 +46,7 @@ func TestRoutesAreFixedAndHistoryIsCanonical(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("ETag") != `"reader"` {
 		t.Fatalf("status=%d headers=%v", w.Code, w.Header())
 	}
-	if got := w.Header().Get("Cache-Control"); got != noStore {
+	if got := w.Header().Get("Cache-Control"); got != "private, no-cache" {
 		t.Fatalf("cache = %q", got)
 	}
 }
@@ -70,7 +70,7 @@ func TestTargetsPassThroughAndForwardETag(t *testing.T) {
 	r.Header.Set("If-None-Match", tag)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
-	if w.Code != http.StatusNotModified || w.Body.Len() != 0 {
+	if w.Code != http.StatusNotModified || w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "private, no-cache" {
 		t.Fatalf("304 response: %d %q", w.Code, w.Body.String())
 	}
 }

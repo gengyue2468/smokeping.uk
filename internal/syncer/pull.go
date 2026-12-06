@@ -2,7 +2,9 @@ package syncer
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -12,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"os"
 	"os/exec"
@@ -32,7 +35,7 @@ type pullOptions struct {
 	host, config, data, destination, validator, remote string
 	attempts                                           int
 	timeout, validationTimeout                         time.Duration
-	accept                                             bool
+	accept, noDelta                                    bool
 }
 
 func seconds(n float64) (time.Duration, error) {
@@ -56,6 +59,7 @@ func runPull(args []string, out io.Writer) error {
 	timeout := f.Float64("timeout", 300, "")
 	validation := f.Float64("validation-timeout", 300, "")
 	f.BoolVar(&o.accept, "accept-writer-lock-conflicts", false, "")
+	f.BoolVar(&o.noDelta, "no-delta", false, "")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -236,6 +240,10 @@ func previousFiles(dest string) (string, map[string]string, map[string]fileMeta,
 }
 
 func receive(stream io.Reader, stage, previous string, baseline map[string]string, prevMeta map[string]fileMeta) error {
+	return receiveStats(stream, stage, previous, baseline, prevMeta, &transferStats{})
+}
+
+func receiveStats(stream io.Reader, stage, previous string, baseline map[string]string, prevMeta map[string]fileMeta, stats *transferStats) error {
 	r := tar.NewReader(stream)
 	seen := map[string]bool{}
 	series := map[string]bool{}
@@ -273,7 +281,7 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 		if len(parts) == 2 && parts[0] == "config" && containsConfig(parts[1]) {
 			limit = maxConfig
 			kind = "config"
-		} else if len(parts) >= 2 && (parts[0] == "data" || parts[0] == "reuse") && rrdRE.MatchString(parts[len(parts)-1]) {
+		} else if len(parts) >= 2 && (parts[0] == "data" || parts[0] == "reuse" || parts[0] == "delta") && rrdRE.MatchString(parts[len(parts)-1]) {
 			for _, p := range parts[1 : len(parts)-1] {
 				if !nameRE.MatchString(p) {
 					return errors.New("invalid archive path")
@@ -351,6 +359,9 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 				return errors.New("previous inode changed")
 			}
 			meta["data/"+name] = m
+			stats.rrdBytes += oldInfo.Size()
+			stats.reusedBytes += oldInfo.Size()
+			stats.reusedFiles++
 			reused = append(reused, name)
 			continue
 		}
@@ -359,7 +370,30 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 			return err
 		}
 		hsh := sha256.New()
-		_, err = copySized(io.MultiWriter(dest, hsh), r, h.Size)
+		digest := ""
+		if parts[0] == "delta" {
+			if prevRoot == nil {
+				dest.Close()
+				return errors.New("delta without previous generation")
+			}
+			old, e := openAt(prevRoot, parts[1:])
+			if e != nil {
+				dest.Close()
+				return e
+			}
+			var size int64
+			digest, size, err = receiveDelta(r, old, dest, baseline[name], h.Size, stats)
+			old.Close()
+			if size > h.Size {
+				total += size - h.Size
+			}
+			if total > maxTotal {
+				err = errors.New("archive limit exceeded")
+			}
+		} else {
+			_, err = copySized(io.MultiWriter(dest, hsh), r, h.Size)
+			digest = hex.EncodeToString(hsh.Sum(nil))
+		}
 		if err == nil {
 			err = dest.Sync()
 		}
@@ -370,11 +404,19 @@ func receive(stream io.Reader, stage, previous string, baseline map[string]strin
 		if closeErr != nil {
 			return closeErr
 		}
-		m, err := pathMeta(path, hex.EncodeToString(hsh.Sum(nil)))
+		m, err := pathMeta(path, digest)
 		if err != nil {
 			return err
 		}
 		meta[kind+"/"+name] = m
+		if kind == "data" {
+			stats.rrdBytes += m.Size
+			if parts[0] == "delta" {
+				stats.deltaFiles++
+			} else {
+				stats.fullFiles++
+			}
+		}
 	}
 	for _, name := range configs {
 		if !seen["config/"+name] {
@@ -418,17 +460,38 @@ func process(ctx context.Context, args []string) *exec.Cmd {
 }
 
 func capture(args []string, stage, previous string, baseline map[string]string, prevMeta map[string]fileMeta, timeout time.Duration) error {
-	payload, err := json.Marshal(baseline)
+	return captureStats(args, stage, previous, baseline, prevMeta, timeout, &transferStats{})
+}
+
+func captureStats(args []string, stage, previous string, baseline map[string]string, prevMeta map[string]fileMeta, timeout time.Duration, stats *transferStats, noDelta ...bool) (resultErr error) {
+	request := make(map[string]string, len(baseline)+1)
+	if len(noDelta) == 0 || !noDelta[0] {
+		request = deltaSignatures(previous, baseline)
+	} else {
+		for name, digest := range baseline {
+			request[name] = digest
+		}
+	}
+	request[compressionKey] = "gzip-v1"
+	payload, err := json.Marshal(request)
 	if err != nil {
 		return err
 	}
 	if len(payload) > maxBaseline {
-		return errors.New("baseline too large")
+		payload, err = json.Marshal(baseline)
+		if err != nil {
+			return err
+		}
+		if len(payload) > maxBaseline {
+			return errors.New("baseline too large")
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := process(ctx, args)
-	cmd.Stdin = bytes.NewReader(payload)
+	input := &countReader{r: bytes.NewReader(payload)}
+	cmd.Stdin = input
+	defer func() { stats.baselineBytes = input.n }()
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -436,10 +499,40 @@ func capture(args []string, stage, previous string, baseline map[string]string, 
 	if err = cmd.Start(); err != nil {
 		return err
 	}
-	err = receive(stdout, stage, previous, baseline, prevMeta)
-	if err == nil {
-		_, err = io.Copy(io.Discard, stdout)
+	encoded := &countReader{r: stdout}
+	buffered := bufio.NewReader(encoded)
+	var stream io.Reader = buffered
+	magic, peekErr := buffered.Peek(2)
+	var zipped *gzip.Reader
+	if peekErr == nil && magic[0] == 0x1f && magic[1] == 0x8b {
+		zipped, err = gzip.NewReader(buffered)
+		if err == nil {
+			stream = zipped
+			stats.compressed = true
+		}
+	} else if peekErr != nil {
+		err = peekErr
 	}
+	plain := &countReader{r: stream}
+	if err == nil {
+		err = receiveStats(plain, stage, previous, baseline, prevMeta, stats)
+	}
+	if err == nil {
+		var n int64
+		n, err = io.CopyN(io.Discard, plain, 1<<20+1)
+		if err == io.EOF {
+			err = nil
+		} else if err == nil && n > 1<<20 {
+			err = errors.New("excess archive trailer")
+		}
+	}
+	if zipped != nil {
+		if closeErr := zipped.Close(); err == nil {
+			err = closeErr
+		}
+	}
+	stats.applicationBytes = encoded.n
+	stats.tarBytes = plain.n
 	if err != nil {
 		_ = cmd.Cancel()
 	}
@@ -680,7 +773,9 @@ func pull(o pullOptions, commandOverride []string) (string, error) {
 		if e != nil {
 			return "", e
 		}
-		e = capture(cmd, stage, previous, baseline, prevMeta, o.timeout)
+		stats := &transferStats{}
+		e = captureStats(cmd, stage, previous, baseline, prevMeta, o.timeout, stats, o.noDelta)
+		log.Printf("snapshot transfer attempt=%d capture_success=%t baseline_bytes=%d application_bytes=%d tar_bytes=%d gzip=%t rrd_bytes=%d reused_bytes=%d delta_reused_bytes=%d full_files=%d reused_files=%d delta_files=%d compression_ratio=%.6f delta_hit_ratio=%.6f", attempt+1, e == nil, stats.baselineBytes, stats.applicationBytes, stats.tarBytes, stats.compressed, stats.rrdBytes, stats.reusedBytes, stats.deltaReusedBytes, stats.fullFiles, stats.reusedFiles, stats.deltaFiles, ratio(stats.applicationBytes, stats.tarBytes), ratio(stats.deltaReusedBytes, stats.rrdBytes))
 		if e == nil {
 			var result string
 			result, e = publish(stage, dest, o.validator, o.validationTimeout)

@@ -48,7 +48,7 @@ func handler(e *reader) http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 		} else {
 			w.Header().Set("ETag", etag)
-			w.Header().Set("Cache-Control", "private, max-age=30")
+			w.Header().Set("Cache-Control", "private, no-cache")
 			for _, tag := range strings.Split(r.Header.Get("If-None-Match"), ",") {
 				tag = strings.TrimSpace(tag)
 				tag = strings.TrimPrefix(tag, "W/")
