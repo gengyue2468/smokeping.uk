@@ -19,6 +19,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		flipSync = 0,
 		retryMode = false;
 	const retriedRanges = new Set();
+	let ranking = [];
 	const manifest = {
 		version: 1,
 		step: 300,
@@ -70,7 +71,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 				generatedAt: Math.floor(Date.now() / 1000),
 				marker: generation,
 				samples: [],
-				charts: {}
+				charts: { loss: ranking }
 			};
 		} else {
 			history.push(u.search);
@@ -406,6 +407,47 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	if (!(await page.getByText('New ten hours (10h)', { exact: true }).count()))
 		throw Error('legacy candidate did not recover');
 	console.log('legacy topology recovery passed');
+	await page.evaluate(async () =>
+		(await import('/src/lib/store.svelte.ts')).appStore.getState().setUiTheme('modern')
+	);
+	manifest.presentation.charts = [
+		{ id: 'loss', metric: 'loss', limit: 10, unit: 'percent', title: 'Loss' }
+	];
+	manifest.targets.push({
+		...manifest.targets[0],
+		id: 'group.new',
+		menu: 'new-target',
+		title: 'New target'
+	});
+	ranking = [{ target: 'group.target', source: 'master', value: 1 }];
+	generation = '7'.repeat(32);
+	await page.goto((process.env.TEST_BASE_URL || 'http://127.0.0.1:43811') + '/charts/loss', {
+		waitUntil: 'networkidle'
+	});
+	await page.waitForTimeout(1000);
+	if (!(await page.getByText('target', { exact: true }).count()))
+		throw Error('initial ranking missing');
+	ranking = [{ target: 'group.new', source: 'agent', value: 2 }];
+	generation = '8'.repeat(32);
+	failHistory = true;
+	await refresh(true);
+	if (
+		!(await page.getByText('target', { exact: true }).count()) ||
+		(await page.getByText('New target', { exact: true }).count())
+	)
+		throw Error('ranking changed after candidate failure');
+	failHistory = false;
+	const beforeRankingRetry = history.length;
+	await refresh(true);
+	if (
+		!history
+			.slice(beforeRankingRetry)
+			.some((query) => new URLSearchParams(query).get('target') === 'group.new')
+	)
+		throw Error('ranking history was not retried');
+	if (!(await page.getByText('New target', { exact: true }).count()))
+		throw Error('ranking candidate did not recover');
+	console.log('modern ranking topology recovery passed');
 	await browser.close();
 })().catch((err) => {
 	console.error(err);
