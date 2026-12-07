@@ -22,11 +22,3 @@ export function isValidSync(
 		sync.completedAt > 0
 	);
 }
-
-export function shouldRefreshGeneration(
-	previous: { generation?: string } | null,
-	next: { generation?: string },
-	manual: boolean
-): boolean {
-	return manual || !next.generation || next.generation !== previous?.generation;
-}

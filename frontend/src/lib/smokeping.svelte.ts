@@ -1,3 +1,5 @@
+import { tick } from 'svelte';
+import { HistoryTracker } from './history-tracker.js';
 import { isCancelError } from './http.js';
 import { t } from './i18n.svelte.js';
 import {
@@ -18,12 +20,7 @@ import {
 } from './smokeping.js';
 import { appState, appStore, type RefreshInterval } from './store.svelte.js';
 import { toast } from './toast.svelte.js';
-import {
-	isSyncStale,
-	isValidSync,
-	parseSyncFreshnessSeconds,
-	shouldRefreshGeneration
-} from './sync.js';
+import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from './sync.js';
 
 export type { RefreshInterval };
 
@@ -92,6 +89,8 @@ class SmokepingStore {
 		return map;
 	});
 
+	private loadedGeneration: string | null = null;
+	private historyTracker = new HistoryTracker();
 	private manifestController: AbortController | null = null;
 	private summaryController: AbortController | null = null;
 	private syncController: AbortController | null = null;
@@ -99,39 +98,86 @@ class SmokepingStore {
 	private lastFetchAt = 0;
 	private syncClock: ReturnType<typeof setInterval> | null = null;
 
-	loadSync(refresh = false, manual = false) {
+	trackHistory() {
+		this.loadedGeneration = null;
+		return this.historyTracker.start();
+	}
+
+	async refreshAll(manual = false) {
 		this.syncController?.abort();
+		this.manifestController?.abort();
+		this.summaryController?.abort();
 		const controller = new AbortController();
 		this.syncController = controller;
-		smokepingApi
-			.getSync({ signal: controller.signal })
-			.then((data) => {
-				if (controller.signal.aborted) return;
-				if (!isValidSync(data)) throw new Error('Invalid sync metadata');
-				const changed = shouldRefreshGeneration(this.sync, data, manual);
-				this.sync = data;
-				this.lastFetchAt = Date.now();
-				if (refresh && changed) {
-					this.loadManifest();
-					this.loadSummary(true, manual);
-					this.refreshTick += 1;
-				}
-				this.syncError = false;
-				this.syncNow = Date.now() / 1000;
-			})
-			.catch((err: unknown) => {
-				if (!isCancelError(err) && !controller.signal.aborted) {
-					this.syncError = true;
-					if (refresh) {
-						this.loadManifest();
-						this.loadSummary(true, manual);
-						this.refreshTick += 1;
-					}
-				}
-			});
+		this.manifestController = controller;
+		this.summaryController = controller;
+		const { signal } = controller;
+		this.refreshing = true;
+		let fetchingSync = true;
+		try {
+			const sync = await smokepingApi.getSync({ signal });
+			if (!isValidSync(sync)) throw new Error('Invalid sync metadata');
+			if (signal.aborted) return;
+			fetchingSync = false;
+			this.sync = sync;
+			this.syncError = false;
+			this.syncNow = Date.now() / 1000;
+			this.lastFetchAt = Date.now();
+			if (sync.generation && this.loadedGeneration === sync.generation) {
+				if (manual) toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
+				return;
+			}
+			this.loadingManifest = !this.manifest;
+			this.loadingSummary = !this.summary;
+			const [manifest, summary] = await Promise.all([
+				smokepingApi.getTargets({ signal }),
+				smokepingApi.getSummary({ signal })
+			]);
+			if (signal.aborted) return;
+			if (JSON.stringify(this.manifest) !== JSON.stringify(manifest)) this.manifest = manifest;
+			this.summary = summary;
+			this.manifestError = null;
+			this.summaryError = null;
+			this.loadingManifest = false;
+			this.loadingSummary = false;
+			this.refreshTick++;
+			if (!(await this.historyTracker.wait(tick, signal)))
+				throw new Error('History refresh failed');
+			if (signal.aborted) return;
+			const historyVersion = this.historyTracker.version;
+			if (sync.generation) {
+				fetchingSync = true;
+				const current = await smokepingApi.getSync({ signal });
+				if (!isValidSync(current) || current.generation !== sync.generation)
+					throw new Error('Generation changed during refresh');
+				if (signal.aborted) return;
+				this.sync = current;
+				fetchingSync = false;
+			}
+			if (historyVersion !== this.historyTracker.version)
+				throw new Error('View changed during refresh');
+			this.loadedGeneration = sync.generation ?? null;
+			if (manual) toast.success(t('toast.updated'));
+		} catch (err) {
+			if (signal.aborted || isCancelError(err)) return;
+			this.loadedGeneration = null;
+			if (fetchingSync) this.syncError = true;
+			if (!this.manifest) this.manifestError = t('toast.refreshFailed');
+			if (!this.summary) this.summaryError = t('toast.refreshFailed');
+			if (manual) toast.error(t('toast.refreshFailed'));
+		} finally {
+			if (!signal.aborted) {
+				this.refreshing = false;
+				this.loadingManifest = false;
+				this.loadingSummary = false;
+			}
+		}
 	}
 
 	loadManifest() {
+		this.syncController?.abort();
+		this.refreshing = false;
+		this.loadedGeneration = null;
 		this.manifestController?.abort();
 		const controller = new AbortController();
 		this.manifestController = controller;
@@ -142,6 +188,7 @@ class SmokepingStore {
 		smokepingApi
 			.getTargets({ signal: controller.signal })
 			.then((data) => {
+				if (controller.signal.aborted) return;
 				if (JSON.stringify(this.manifest) !== JSON.stringify(data)) this.manifest = data;
 			})
 			.catch((err: unknown) => {
@@ -156,6 +203,9 @@ class SmokepingStore {
 	}
 
 	loadSummary(isRefresh = false, notify = false) {
+		this.syncController?.abort();
+		this.refreshing = false;
+		this.loadedGeneration = null;
 		this.summaryController?.abort();
 		const controller = new AbortController();
 		this.summaryController = controller;
@@ -170,6 +220,7 @@ class SmokepingStore {
 		smokepingApi
 			.getSummary({ signal: controller.signal })
 			.then((data) => {
+				if (controller.signal.aborted) return;
 				this.summary = data;
 				this.lastFetchAt = Date.now();
 				if (notify) {
@@ -190,10 +241,6 @@ class SmokepingStore {
 					this.refreshing = false;
 				}
 			});
-	}
-
-	refreshAll(manual = false) {
-		this.loadSync(true, manual);
 	}
 
 	setRefreshInterval(next: RefreshInterval) {
@@ -223,9 +270,7 @@ class SmokepingStore {
 	}
 
 	init() {
-		this.loadManifest();
-		this.loadSummary();
-		this.loadSync();
+		void this.refreshAll();
 		this.scheduleAutoRefresh();
 		if (isBrowser) this.syncClock = setInterval(() => (this.syncNow = Date.now() / 1000), 1000);
 

@@ -1,11 +1,7 @@
+import { HistoryTracker } from './history-tracker.js';
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import {
-	isSyncStale,
-	isValidSync,
-	parseSyncFreshnessSeconds,
-	shouldRefreshGeneration
-} from './sync.js';
+import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from './sync.js';
 
 void describe('sync metadata', () => {
 	void it('accepts only version 1 with a positive integer timestamp', () => {
@@ -32,12 +28,30 @@ void describe('sync metadata', () => {
 	});
 });
 
-void describe('generation refresh', () => {
-	void it('refreshes on a new generation, manual refresh, or an older server', () => {
-		const first = { generation: 'a'.repeat(32) };
-		assert.equal(shouldRefreshGeneration(first, first, false), false);
-		assert.equal(shouldRefreshGeneration(first, { generation: 'b'.repeat(32) }, false), true);
-		assert.equal(shouldRefreshGeneration(first, first, true), true);
-		assert.equal(shouldRefreshGeneration(first, {}, false), true);
+void describe('active history tracking', () => {
+	void it('waits for all active charts and reports failures', async () => {
+		const tracker = new HistoryTracker();
+		const a = tracker.start();
+		const b = tracker.start();
+		const wait = tracker.wait(async () => {}, new AbortController().signal);
+		a.finish(true);
+		b.finish(false);
+		assert.equal(await wait, false);
+		a.cancel();
+		b.cancel();
+		const next = tracker.start();
+		const retry = tracker.wait(async () => {}, new AbortController().signal);
+		next.finish(true);
+		assert.equal(await retry, true);
+	});
+	void it('discards a cancelled request and waits for its replacement', async () => {
+		const tracker = new HistoryTracker();
+		const old = tracker.start();
+		const wait = tracker.wait(async () => {}, new AbortController().signal);
+		await Promise.resolve();
+		old.cancel();
+		const current = tracker.start();
+		current.finish(true);
+		assert.equal(await wait, true);
 	});
 });
