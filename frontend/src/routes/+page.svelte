@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { getThemeBundle } from '#lib/themes/index.js';
-	import { preferences } from '#lib';
+	import { uiThemeLoader } from '#lib';
 
-	const Home = $derived(getThemeBundle(preferences.uiTheme).Home);
+	const Home = $derived(uiThemeLoader.bundle?.Home ?? null);
 </script>
 
-<Home />
+{#if Home}
+	<Home />
+{/if}

@@ -8,7 +8,6 @@
 		sourceBadgeStyle,
 		type HoverState
 	} from '#lib/components/chart-engine.js';
-	import { getThemeBundle } from '#lib/themes/index.js';
 	import {
 		formatHktDateTime,
 		getProbeTerms,
@@ -17,6 +16,7 @@
 		siteConfig,
 		t,
 		theme,
+		uiThemeLoader,
 		type SmokepingHistory,
 		type SmokepingHistorySeries,
 		type SmokepingSource
@@ -33,7 +33,7 @@
 	let { history, sources, height = 340, yScale = 'zero', probe = null }: Props = $props();
 
 	const probeTerms = $derived(getProbeTerms(probe));
-	const chartTheme = $derived(getThemeBundle(preferences.uiTheme).chartTheme);
+	const chartTheme = $derived(uiThemeLoader.bundle?.chartTheme ?? null);
 
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let uplotInstance: uPlot | null = null;
@@ -65,18 +65,17 @@
 		const el = containerEl;
 		const seriesList = activeSeries;
 		const chartHeight = height;
-		const palette = chartTheme.resolve({
-			isDark: theme.isDark,
-			fontStack: preferences.font
-		});
-
-		if (!el || seriesList.length === 0) {
+		if (!el || seriesList.length === 0 || !chartTheme) {
 			uplotInstance?.destroy();
 			uplotInstance = null;
 			hover = null;
 			isZoomed = false;
 			return;
 		}
+		const palette = chartTheme.resolve({
+			isDark: theme.isDark,
+			fontStack: preferences.font
+		});
 
 		const built = buildSmokepingChart({
 			width: el.clientWidth,

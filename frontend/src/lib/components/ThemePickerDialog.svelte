@@ -1,12 +1,24 @@
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import { Dialog as BitsDialog } from 'bits-ui';
 	import { THEME_LIST } from '#lib/themes/index.js';
 	import { fadeTransition as fadeBackdrop, scaleFadeTransition } from '#lib/utils/ui.js';
 	import { preferences, siteConfig, t, type UiTheme } from '#lib';
 
 	let selected = $state<UiTheme>(siteConfig.defaults.uiTheme);
+	let previews = $state<Partial<Record<UiTheme, Component>>>({});
 
 	const open = $derived(!preferences.uiThemeChosen);
+
+	$effect(() => {
+		if (!open) return;
+		for (const item of THEME_LIST) {
+			if (previews[item.id]) continue;
+			void item.loadPreview().then((comp) => {
+				previews = { ...previews, [item.id]: comp };
+			});
+		}
+	});
 
 	function dialogTransition(node: Element) {
 		return scaleFadeTransition(node, { duration: 180, y: 6, scale: 0.97 });
@@ -64,7 +76,7 @@
 								class="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
 							>
 								{#each THEME_LIST as item (item.id)}
-									{@const Preview = item.Preview}
+									{@const Preview = previews[item.id]}
 									<button
 										type="button"
 										role="radio"
@@ -75,7 +87,14 @@
 											? 'border-accent bg-accent-soft/20 ring-1 ring-accent'
 											: 'border-line bg-surface hover:border-line-strong'}"
 									>
-										<Preview />
+										{#if Preview}
+											<Preview />
+										{:else}
+											<div
+												aria-hidden="true"
+												class="mb-3 h-40 w-full rounded-xs border border-line bg-surface-secondary/50"
+											></div>
+										{/if}
 
 										<div class="flex items-center gap-2 px-0.5">
 											<span

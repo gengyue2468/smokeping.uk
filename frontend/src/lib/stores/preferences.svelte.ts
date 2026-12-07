@@ -3,10 +3,32 @@ import { appState, appStore, type FontStack, type UiTheme } from './store.svelte
 export type { FontStack, UiTheme };
 
 const isBrowser = typeof window !== 'undefined';
+const loadedFonts = new Set<FontStack>(['mono']);
+
+function ensureFontLoaded(font: FontStack) {
+	if (!isBrowser || loadedFonts.has(font)) return;
+	loadedFonts.add(font);
+	if (font === 'sans') {
+		void Promise.all([
+			import('@fontsource/ibm-plex-sans/400.css'),
+			import('@fontsource/ibm-plex-sans/500.css'),
+			import('@fontsource/ibm-plex-sans/600.css'),
+			import('@fontsource/ibm-plex-sans/700.css')
+		]);
+	} else if (font === 'serif') {
+		void Promise.all([
+			import('@fontsource/ibm-plex-serif/400.css'),
+			import('@fontsource/ibm-plex-serif/500.css'),
+			import('@fontsource/ibm-plex-serif/600.css'),
+			import('@fontsource/ibm-plex-serif/700.css')
+		]);
+	}
+}
 
 function applyFont(font: FontStack) {
 	if (!isBrowser) return;
 	document.documentElement.dataset.font = font;
+	ensureFontLoaded(font);
 }
 
 function applyUiTheme(uiTheme: UiTheme) {

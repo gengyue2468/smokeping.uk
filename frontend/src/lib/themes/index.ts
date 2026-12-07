@@ -1,43 +1,42 @@
-import type { Component, Snippet } from 'svelte';
-import type { ChartTheme } from '#lib/components/chart-engine.js';
-import type { MessageKey, UiTheme } from '#lib/config/index.js';
-import { legacyTheme } from './legacy/index.js';
-import { modernTheme } from './modern/index.js';
+import type { UiTheme } from '#lib/config/index.js';
+import type { ThemeBundle, ThemeDescriptor, ThemeMeta } from './types.js';
 
-export interface ThemeBundle {
-	id: UiTheme;
-	labelKey: MessageKey;
-	cmdLabelKey: MessageKey;
-	cmdDescKey: MessageKey;
-	cmdKeywords: string;
-	toastKey: MessageKey;
-	pickerOrder: number;
-	chartTheme: ChartTheme;
-	Shell: Component<{ children: Snippet }>;
-	Home: Component;
-	TargetView: Component<{ targetId: string }>;
-	GroupView: Component<{ groupId: string }>;
-	ChartView: Component;
-	TargetFallback: Component<{ mode: 'loading' | 'not-found'; targetId?: string }>;
-	ErrorView: Component<{ status: number; pathname: string; message?: string }>;
-	Preview: Component;
-}
+export type { ThemeBundle, ThemeDescriptor, ThemeMeta };
 
 /**
- * Central UI theme registry.
- * Adding a new theme only requires adding a self-contained folder under
- * `src/lib/themes/<name>/` and registering its bundle here — routes,
- * chart engine, theme picker, and command palette all dispatch automatically.
+ * Lightweight central UI theme registry.
+ * Theme code and preview components are dynamically imported on demand so
+ * users only download the active theme bundle.
  */
-export const THEMES: Record<UiTheme, ThemeBundle> = {
-	modern: modernTheme,
-	legacy: legacyTheme
+export const THEMES: Record<UiTheme, ThemeDescriptor> = {
+	modern: {
+		id: 'modern',
+		labelKey: 'layout.uiModern',
+		cmdLabelKey: 'cmd.uiModern',
+		cmdDescKey: 'cmd.uiModernDesc',
+		cmdKeywords: 'ui interface theme modern notion 界面 现代 风格',
+		toastKey: 'toast.uiModern',
+		pickerOrder: 1,
+		load: () => import('./modern/index.js').then((m) => m.modernTheme),
+		loadPreview: () => import('./modern/ModernPreview.svelte').then((m) => m.default)
+	},
+	legacy: {
+		id: 'legacy',
+		labelKey: 'layout.uiLegacy',
+		cmdLabelKey: 'cmd.uiLegacy',
+		cmdDescKey: 'cmd.uiLegacyDesc',
+		cmdKeywords: 'ui interface theme legacy classic old web smokeping 界面 经典 老式',
+		toastKey: 'toast.uiLegacy',
+		pickerOrder: 0,
+		load: () => import('./legacy/index.js').then((m) => m.legacyTheme),
+		loadPreview: () => import('./legacy/LegacyPreview.svelte').then((m) => m.default)
+	}
 };
 
-export const THEME_LIST: ThemeBundle[] = Object.values(THEMES).sort(
+export const THEME_LIST: ThemeDescriptor[] = Object.values(THEMES).sort(
 	(a, b) => a.pickerOrder - b.pickerOrder
 );
 
-export function getThemeBundle(uiTheme: UiTheme): ThemeBundle {
+export function getThemeDescriptor(uiTheme: UiTheme): ThemeDescriptor {
 	return THEMES[uiTheme] ?? THEMES.modern;
 }

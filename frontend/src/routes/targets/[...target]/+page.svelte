@@ -1,24 +1,23 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getThemeBundle } from '#lib/themes/index.js';
 	import {
 		i18n,
-		preferences,
 		resolveGroupLabel,
 		resolveTargetLabel,
 		siteConfig,
 		smokepingStore,
 		stripLabelPrefix,
-		targetIdFromPathParam
+		targetIdFromPathParam,
+		uiThemeLoader
 	} from '#lib';
 
 	const targetId = $derived(targetIdFromPathParam(page.params.target ?? ''));
 	const target = $derived(targetId ? (smokepingStore.targetById.get(targetId) ?? null) : null);
-	const themeBundle = $derived(getThemeBundle(preferences.uiTheme));
-	const TargetView = $derived(themeBundle.TargetView);
-	const GroupView = $derived(themeBundle.GroupView);
-	const TargetFallback = $derived(themeBundle.TargetFallback);
+	const themeBundle = $derived(uiThemeLoader.bundle);
+	const TargetView = $derived(themeBundle?.TargetView ?? null);
+	const GroupView = $derived(themeBundle?.GroupView ?? null);
+	const TargetFallback = $derived(themeBundle?.TargetFallback ?? null);
 
 	const pageHeading = $derived.by(() => {
 		const raw = target?.title ?? target?.menu ?? (targetId || 'Targets');
@@ -39,14 +38,20 @@
 	<title>{pageHeading} / {siteConfig.title}</title>
 </svelte:head>
 
-{#if !targetId}
-	<!-- Redirecting to / -->
+{#if !targetId || !themeBundle}
+	<!-- Redirecting or loading theme bundle -->
 {:else if smokepingStore.loadingManifest && !smokepingStore.manifest}
-	<TargetFallback mode="loading" />
+	{#if TargetFallback}
+		<TargetFallback mode="loading" />
+	{/if}
 {:else if target && target.sources.length > 0}
-	<TargetView {targetId} />
+	{#if TargetView}
+		<TargetView {targetId} />
+	{/if}
 {:else if target}
-	<GroupView groupId={targetId} />
-{:else}
+	{#if GroupView}
+		<GroupView groupId={targetId} />
+	{/if}
+{:else if TargetFallback}
 	<TargetFallback mode="not-found" {targetId} />
 {/if}

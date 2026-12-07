@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { DropdownMenu, Tooltip as BitsTooltip } from 'bits-ui';
@@ -22,10 +22,8 @@
 	import faviconDark from '#lib/assets/favicon-dark.ico';
 	import type { BreadcrumbCrumb, BreadcrumbRoot } from '#lib/components/breadcrumb.js';
 	import BreadcrumbNav from '#lib/components/BreadcrumbNav.svelte';
-	import CommandPalette from '#lib/components/CommandPalette.svelte';
 	import SharePopover from '#lib/components/SharePopover.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
-	import SidePeek from '#lib/components/SidePeek.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
@@ -68,7 +66,25 @@
 	let sidebarPeeking = $state(false);
 	const sidebarOpen = $derived(isMobile ? mobileDrawerOpen : appState.state.sidebarOpen);
 	let commandOpen = $state(false);
+	let CommandPaletteComp = $state<Component<{ open: boolean }> | null>(null);
+	let SidePeekComp = $state<Component | null>(null);
 	let bannerVisible = $state(true);
+
+	$effect(() => {
+		if (commandOpen && !CommandPaletteComp) {
+			void import('#lib/components/CommandPalette.svelte').then((m) => {
+				CommandPaletteComp = m.default;
+			});
+		}
+	});
+
+	$effect(() => {
+		if (sidePeek.open && !SidePeekComp) {
+			void import('#lib/components/SidePeek.svelte').then((m) => {
+				SidePeekComp = m.default;
+			});
+		}
+	});
 	let mainEl = $state<HTMLElement | null>(null);
 	let peekCloseTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastScrollTop = 0;
@@ -647,8 +663,12 @@
 				</main>
 			</div>
 		</div>
-		<CommandPalette bind:open={commandOpen} />
-		<SidePeek />
+		{#if CommandPaletteComp}
+			<CommandPaletteComp bind:open={commandOpen} />
+		{/if}
+		{#if SidePeekComp}
+			<SidePeekComp />
+		{/if}
 		<Toaster />
 	</BitsTooltip.Provider>
 </SkulletProvider>

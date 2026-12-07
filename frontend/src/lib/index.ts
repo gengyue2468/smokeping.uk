@@ -53,6 +53,7 @@ export {
 export { sidePeek } from './stores/peek.svelte.js';
 export { theme, type ResolvedTheme, type ThemeMode } from './stores/theme.svelte.js';
 export { preferences, type FontStack } from './stores/preferences.svelte.js';
+export { uiThemeLoader } from './stores/ui-theme.svelte.js';
 export { toast, type ToastItem, type ToastTone } from './stores/toast.svelte.js';
 export { smokepingStore, type RefreshInterval } from './stores/smokeping.svelte.js';
 export {
