@@ -10,6 +10,7 @@ export interface ThemeMeta {
 	cmdKeywords: string;
 	toastKey: MessageKey;
 	pickerOrder: number;
+	fullPageRefresh?: boolean;
 }
 
 export interface ThemeBundle {

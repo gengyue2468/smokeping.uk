@@ -17,6 +17,7 @@ import {
 	type SmokepingTarget
 } from '../api/smokeping.js';
 import { appState, appStore, type RefreshInterval } from './store.svelte.js';
+import { getThemeDescriptor } from '../themes/index.js';
 import { toast } from './toast.svelte.js';
 import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from '../api/sync.js';
 
@@ -265,6 +266,10 @@ class SmokepingStore {
 
 		this.autoTimer = setInterval(() => {
 			if (document.visibilityState === 'visible') {
+				if (getThemeDescriptor(appState.state.uiTheme).fullPageRefresh) {
+					window.location.reload();
+					return;
+				}
 				void this.refreshAll(false);
 			}
 		}, ms);
@@ -279,6 +284,10 @@ class SmokepingStore {
 			if (!isBrowser || document.visibilityState !== 'visible') return;
 			const ms = REFRESH_MS[this.refreshInterval];
 			if (ms > 0 && Date.now() - this.lastFetchAt >= ms) {
+				if (getThemeDescriptor(appState.state.uiTheme).fullPageRefresh) {
+					window.location.reload();
+					return;
+				}
 				void this.refreshAll(false);
 			}
 		};

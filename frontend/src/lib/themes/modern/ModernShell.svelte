@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { DropdownMenu, Tooltip as BitsTooltip } from 'bits-ui';
 	import { animate } from 'motion';
-	import { SkeletonBox, SkulletProvider } from 'skullet/svelte';
+	import { SkulletProvider } from 'skullet/svelte';
 	import {
 		Desktop,
 		DotsHorizontal,
@@ -24,6 +24,7 @@
 	import BreadcrumbNav from '#lib/components/BreadcrumbNav.svelte';
 	import SharePopover from '#lib/components/SharePopover.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import SyncPopover from '#lib/components/SyncPopover.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
@@ -89,6 +90,12 @@
 	let peekCloseTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastScrollTop = 0;
 
+	const THEME_OPTIONS = $derived<Array<{ id: ThemeMode; label: string }>>([
+		{ id: 'system', label: t('layout.themeAuto') },
+		{ id: 'light', label: t('layout.themeLight') },
+		{ id: 'dark', label: t('layout.themeDark') }
+	]);
+
 	const REFRESH_OPTIONS = $derived<Array<{ id: RefreshInterval; label: string }>>([
 		{ id: 'off', label: t('layout.refreshOff') },
 		{ id: '30s', label: '30s' },
@@ -96,11 +103,9 @@
 		{ id: '5m', label: '5m' }
 	]);
 
-	const THEME_OPTIONS = $derived<Array<{ id: ThemeMode; label: string }>>([
-		{ id: 'system', label: t('layout.themeAuto') },
-		{ id: 'light', label: t('layout.themeLight') },
-		{ id: 'dark', label: t('layout.themeDark') }
-	]);
+	const syncWarning = $derived(
+		smokepingStore.syncError || smokepingStore.syncStale || smokepingStore.syncFuture
+	);
 
 	const activeItemId = $derived(activeItemIdFromPathname(page.url.pathname));
 
@@ -122,11 +127,6 @@
 			theme.isDark ? faviconDark : faviconLight,
 			() => smokepingStore.setNav('home')
 		)
-	);
-
-	const updatedTimeFull = $derived(formatHktTime(smokepingStore.summary?.generatedAt));
-	const syncWarning = $derived(
-		smokepingStore.syncError || smokepingStore.syncStale || smokepingStore.syncFuture
 	);
 
 	const shareTitle = $derived(
@@ -317,16 +317,23 @@
 						<BreadcrumbNav root={breadcrumbRoot} crumbs={breadcrumbs} mobile={isMobile} />
 					</div>
 
-					<!-- Top-right: mobile quick search + share popover + single Notion-style menu -->
+					<!-- Top-right: sync status popover + search + share popover + Notion-style menu -->
 					<div class="flex shrink-0 items-center gap-0.5">
-						<button
-							type="button"
-							onclick={() => (commandOpen = true)}
-							aria-label={t('common.search')}
-							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 md:hidden"
-						>
-							<MagnifyingGlass class="size-3.5" />
-						</button>
+						<SyncPopover />
+
+						<Tooltip text={t('common.search')} side="bottom">
+							{#snippet trigger({ props })}
+								<button
+									{...props}
+									type="button"
+									onclick={() => (commandOpen = true)}
+									aria-label={t('common.search')}
+									class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
+								>
+									<MagnifyingGlass class="size-3.5" />
+								</button>
+							{/snippet}
+						</Tooltip>
 						<SharePopover pageTitle={shareTitle} />
 						<DropdownMenu.Root>
 							<Tooltip text={t('layout.pageOptions')} side="bottom">
@@ -504,50 +511,68 @@
 														</button>
 													{/if}
 
-													<div class="my-2 h-px bg-line-subtle"></div>
+													<!-- Auto-refresh & sync status (mobile only, since SyncPopover is hidden below sm) -->
+													<div class="sm:hidden">
+														<div class="my-2 h-px bg-line-subtle"></div>
 
-													<!-- Auto-refresh selector -->
-													<div class="mb-1.5">
-														<div class="mb-1.5 flex items-center justify-between px-1">
-															<span
-																class="text-[10px] font-medium tracking-wide text-ink-muted uppercase"
-															>
-																{t('layout.autoRefresh')}
-															</span>
-															<span class="text-[10px] text-ink-muted tabular-nums">
-																{updatedTimeFull}
-															</span>
-														</div>
-														<div class="grid grid-cols-4 gap-1">
-															{#each REFRESH_OPTIONS as opt (opt.id)}
-																{@const active = smokepingStore.refreshInterval === opt.id}
-																<button
-																	type="button"
-																	onclick={() => smokepingStore.setRefreshInterval(opt.id)}
-																	class="flex items-center justify-center rounded py-1 text-[11px] tabular-nums transition-colors {active
-																		? 'bg-accent-soft font-medium text-accent'
-																		: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
+														<div class="mb-2">
+															<div class="mb-1.5 flex items-center justify-between px-1">
+																<span
+																	class="text-[10px] font-medium tracking-wide text-ink-muted uppercase"
 																>
-																	{opt.label}
-																</button>
-															{/each}
+																	{t('layout.autoRefresh')}
+																</span>
+																{#if smokepingStore.sync}
+																	<span
+																		title={formatHktDateTime(smokepingStore.sync.completedAt, {
+																			seconds: true
+																		})}
+																		class="inline-flex items-center gap-1 text-[10px] tabular-nums {syncWarning
+																			? 'text-status-warn'
+																			: 'text-ink-muted'}"
+																	>
+																		{#if syncWarning}
+																			<ExclamationTriangle class="size-2.5 shrink-0" />
+																		{/if}
+																		{formatHktTime(smokepingStore.sync.completedAt)}
+																	</span>
+																{:else if smokepingStore.syncError}
+																	<span
+																		class="inline-flex items-center gap-1 text-[10px] text-status-warn"
+																	>
+																		<ExclamationTriangle class="size-2.5 shrink-0" />
+																		{t('layout.syncUnavailable')}
+																	</span>
+																{/if}
+															</div>
+															<div class="grid grid-cols-4 gap-1">
+																{#each REFRESH_OPTIONS as opt (opt.id)}
+																	{@const active = smokepingStore.refreshInterval === opt.id}
+																	<button
+																		type="button"
+																		onclick={() => smokepingStore.setRefreshInterval(opt.id)}
+																		class="flex items-center justify-center rounded py-1 text-[11px] transition-colors {active
+																			? 'bg-accent-soft font-medium text-accent'
+																			: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
+																	>
+																		{opt.label}
+																	</button>
+																{/each}
+															</div>
 														</div>
-													</div>
 
-													<!-- Manual refresh button -->
-													<button
-														type="button"
-														onclick={() => smokepingStore.refreshAll(true)}
-														disabled={smokepingStore.refreshing}
-														class="flex w-full items-center justify-between rounded px-1.5 py-1 text-xs text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
-													>
-														<span class="inline-flex items-center gap-1.5">
+														<button
+															type="button"
+															onclick={() => smokepingStore.refreshAll(true)}
+															disabled={smokepingStore.refreshing}
+															class="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-xs text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+														>
 															<Reload
 																class="size-3.5 {smokepingStore.refreshing ? 'animate-spin' : ''}"
 															/>
 															<span>{t('layout.refreshNow')}</span>
-														</span>
-													</button>
+														</button>
+													</div>
 												</div>
 											</div>
 										{/if}
@@ -607,58 +632,6 @@
 						? 'pt-20 sm:pt-15'
 						: 'pt-4 sm:pt-6'}"
 				>
-					<div
-						role="status"
-						class="mx-auto {preferences.containerClass} mb-4 flex items-center justify-between gap-3 text-[11px] {syncWarning
-							? 'rounded-md border border-status-warn/30 bg-status-warn-bg/45 px-3 py-1.5 text-status-warn'
-							: 'px-0.5 text-ink-muted'}"
-					>
-						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-							{#if syncWarning}
-								<ExclamationTriangle class="size-3.5 shrink-0" />
-							{/if}
-
-							{#if smokepingStore.sync}
-								<span>{t('layout.syncCompleted')}</span>
-								<span class="tabular-nums {syncWarning ? 'font-medium' : 'text-ink-secondary'}">
-									{formatHktDateTime(smokepingStore.sync.completedAt, { seconds: true })}
-								</span>
-								{#if smokepingStore.syncFuture}
-									<span class="opacity-50">/</span>
-									<span>{t('layout.syncFuture')}</span>
-								{:else if smokepingStore.syncStale}
-									<span class="opacity-50">/</span>
-									<span>{t('layout.syncStale')}</span>
-								{/if}
-							{/if}
-
-							{#if smokepingStore.syncError}
-								{#if smokepingStore.sync}
-									<span class="opacity-50">/</span>
-								{/if}
-								<span>{t('layout.syncUnavailable')}</span>
-							{:else if !smokepingStore.sync}
-								<SkeletonBox width="180px" height="12px" radius="3px" />
-							{/if}
-						</div>
-
-						<Tooltip text={t('layout.refreshNow')} side="bottom">
-							{#snippet trigger({ props })}
-								<button
-									{...props}
-									type="button"
-									onclick={() => smokepingStore.refreshAll(true)}
-									disabled={smokepingStore.refreshing}
-									aria-label={t('layout.refreshNow')}
-									class="flex size-5 shrink-0 items-center justify-center rounded transition-colors active:scale-95 disabled:opacity-50 {syncWarning
-										? 'text-status-warn hover:bg-status-warn/15'
-										: 'text-ink-muted hover:bg-surface-hover hover:text-ink'}"
-								>
-									<Reload class="size-3 {smokepingStore.refreshing ? 'animate-spin' : ''}" />
-								</button>
-							{/snippet}
-						</Tooltip>
-					</div>
 					{@render children()}
 				</main>
 			</div>

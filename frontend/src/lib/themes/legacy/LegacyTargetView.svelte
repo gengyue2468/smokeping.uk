@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import LegacyRangeChart from '#lib/themes/legacy/LegacyRangeChart.svelte';
 	import { resolveActiveSource } from '#lib/themes/modern/target-helpers.js';
@@ -77,7 +76,7 @@
 	function selectSource(next: string) {
 		appStore.getState().setPreferredSource(next);
 		const rangeParam = viewMode === 'stacked' ? null : viewMode;
-		void goto(targetHref(targetId, { source: next, range: rangeParam }), { replace: true });
+		window.location.assign(targetHref(targetId, { source: next, range: rangeParam }));
 	}
 
 	function selectViewMode(next: 'stacked' | SmokepingRange) {
@@ -85,12 +84,11 @@
 		if (next !== 'stacked') {
 			appStore.getState().setPreferredRange(next);
 		}
-		void goto(
+		window.location.assign(
 			targetHref(targetId, {
 				source: activeSource,
 				range: next === 'stacked' ? null : next
-			}),
-			{ replace: true }
+			})
 		);
 	}
 

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import LegacyRangeChart from '#lib/themes/legacy/LegacyRangeChart.svelte';
 	import { SMOKEPING_RANGES, formatMs, formatPercent } from '#lib/utils/ui.js';
@@ -48,7 +47,7 @@
 	});
 
 	function setSource(id: string | null) {
-		void goto(chartHref(chartId, { source: id }), { replace: true });
+		window.location.assign(chartHref(chartId, { source: id }));
 	}
 
 	function fmtVal(entry: SmokepingChartEntry): string {

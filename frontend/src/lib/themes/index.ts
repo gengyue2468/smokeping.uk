@@ -28,6 +28,7 @@ export const THEMES: Record<UiTheme, ThemeDescriptor> = {
 		cmdKeywords: 'ui interface theme legacy classic old web smokeping 界面 经典 老式',
 		toastKey: 'toast.uiLegacy',
 		pickerOrder: 0,
+		fullPageRefresh: true,
 		load: () => import('./legacy/index.js').then((m) => m.legacyTheme),
 		loadPreview: () => import('./legacy/LegacyPreview.svelte').then((m) => m.default)
 	}

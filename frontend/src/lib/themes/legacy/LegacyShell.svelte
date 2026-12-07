@@ -240,7 +240,11 @@
 	</div>
 {/snippet}
 
-<div class="legacy-shell min-h-svh w-full overflow-x-hidden">
+<div
+	data-sveltekit-reload
+	data-sveltekit-preload-data="off"
+	class="legacy-shell min-h-svh w-full overflow-x-hidden"
+>
 	<!-- Unified SmokePing 250px #4c4c4c sidebar (slides in on mobile & desktop identically to official SmokePing) -->
 	<aside
 		class="legacy-sidebar fixed top-0 bottom-0 z-40 flex w-[250px] flex-col transition-[left] duration-300 ease-out {mobileMenuOpen
@@ -321,9 +325,8 @@
 
 			<button
 				type="button"
-				onclick={() => smokepingStore.refreshAll(true)}
-				disabled={smokepingStore.refreshing}
-				class="hidden h-full cursor-pointer items-center border-l border-[var(--legacy-navbar-border)] px-3 text-xs text-[#333333] hover:bg-black/5 disabled:opacity-50 sm:inline-flex"
+				onclick={() => window.location.reload()}
+				class="hidden h-full cursor-pointer items-center border-l border-[var(--legacy-navbar-border)] px-3 text-xs text-[#333333] hover:bg-black/5 sm:inline-flex"
 			>
 				{t('layout.refreshNow')}
 			</button>
@@ -337,7 +340,10 @@
 					{/if}
 					<button
 						type="button"
-						onclick={() => i18n.set(loc.id)}
+						onclick={() => {
+							i18n.set(loc.id);
+							window.location.reload();
+						}}
 						class="cursor-pointer {i18n.locale === loc.id
 							? 'font-bold text-[#111111] underline'
 							: 'legacy-link'}"

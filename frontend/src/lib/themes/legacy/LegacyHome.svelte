@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
 		chartHref,
@@ -58,7 +57,7 @@
 		const url = new URL(page.url.href);
 		if (id) url.searchParams.set('source', id);
 		else url.searchParams.delete('source');
-		void goto(`${url.pathname}${url.search}`, { replace: true });
+		window.location.assign(`${url.pathname}${url.search}`);
 	}
 
 	function cellStyle(sample: SmokepingSample | undefined): string {

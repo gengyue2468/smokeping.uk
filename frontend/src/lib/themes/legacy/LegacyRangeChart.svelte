@@ -134,7 +134,11 @@
 						]
 					</span>
 				{/if}
-				<button type="button" onclick={() => loader.reload()} class="legacy-link cursor-pointer">
+				<button
+					type="button"
+					onclick={() => window.location.reload()}
+					class="legacy-link cursor-pointer"
+				>
 					[{t('layout.refreshNow')}]
 				</button>
 			</div>
@@ -150,7 +154,7 @@
 						<span>{error}</span>
 						<button
 							type="button"
-							onclick={() => loader.reload()}
+							onclick={() => window.location.reload()}
 							class="legacy-link cursor-pointer"
 						>
 							[{t('common.retry')}]

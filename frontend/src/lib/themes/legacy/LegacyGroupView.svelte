@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import LegacyRangeChart from '#lib/themes/legacy/LegacyRangeChart.svelte';
 	import { formatMs as fmtMs, formatPercent as fmtPct } from '#lib/utils/ui.js';
@@ -57,7 +56,7 @@
 	);
 
 	function setSource(id: string | null) {
-		void goto(targetHref(groupId, { source: id }), { replace: true });
+		window.location.assign(targetHref(groupId, { source: id }));
 	}
 
 	function cellStyle(sample: SmokepingSample | undefined): string {
