@@ -385,6 +385,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	);
 	if (agentRanges.size < 4) throw Error('legacy source switch did not replace all chart requests');
 	console.log('legacy stacked cancellation passed');
+	manifest.presentation.detailRanges = [
+		{ range: '3h', title: 'Three' },
+		{ range: '10h', title: 'New ten hours' }
+	];
+	generation = '6'.repeat(32);
+	failHistory = true;
+	await refresh(true);
+	if (await page.getByText('New ten hours', { exact: true }).count())
+		throw Error('legacy candidate published after failure');
+	failHistory = false;
+	await refresh(true);
+	if (!(await page.getByText('New ten hours', { exact: true }).count()))
+		throw Error('legacy candidate did not recover');
+	console.log('legacy topology recovery passed');
 	await browser.close();
 })().catch((err) => {
 	console.error(err);
