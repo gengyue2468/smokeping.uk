@@ -166,89 +166,123 @@ func (e *reader) history(q url.Values) (any, error) {
 			}
 			columnScale[col] = scale
 		}
-		rows := [][]any{}
-		timestamps := []int64{}
-		for i, raw := range values {
-			if i%256 == 0 && e.ctx != nil {
-				if err := e.ctx.Err(); err != nil {
-					return nil, err
-				}
-			}
+		numCols := len(columnIndex)
+		lo, hi := len(values), 0
+		for i := range values {
 			stamp := first + int64(i+1)*actual
-			if stamp <= start || stamp > end {
+			if stamp <= start {
 				continue
 			}
-			row := make([]any, len(columnIndex))
-			for col, idx := range columnIndex {
-				if idx >= 0 && idx < len(raw) && valid(raw[idx]) {
-					row[col] = math.RoundToEven(raw[idx]*columnScale[col]*1e6) / 1e6
-				}
+			if stamp > end {
+				break
 			}
-			rows = append(rows, row)
-			timestamps = append(timestamps, stamp)
+			if lo == len(values) {
+				lo = i
+			}
+			hi = i + 1
 		}
-		factor := max(int64(1), (int64(len(rows))+points-1)/points)
+		inRange := int64(0)
+		if lo < hi {
+			inRange = int64(hi - lo)
+		}
+		factor := max(int64(1), (inRange+points-1)/points)
 		native := actual
-		if factor > 1 {
-			output := actual * factor
-			alignedStart := (start + output - 1) / output * output
-			alignedEnd := end / output * output
-			buckets := map[int64][][]any{}
-			for i, stamp := range timestamps {
-				if i%256 == 0 && e.ctx != nil {
+		var rows [][]any
+		firstStamp := int64(0)
+		hasFirst := false
+		if factor == 1 {
+			rows = make([][]any, 0, inRange)
+			for i := lo; i < hi; i++ {
+				if (i-lo)%256 == 0 && e.ctx != nil {
 					if err := e.ctx.Err(); err != nil {
 						return nil, err
 					}
 				}
-				bucket := (stamp + output - 1) / output * output
-				if alignedStart < bucket && bucket <= alignedEnd {
-					buckets[bucket] = append(buckets[bucket], rows[i])
+				raw := values[i]
+				stamp := first + int64(i+1)*actual
+				row := make([]any, numCols)
+				for col, idx := range columnIndex {
+					if idx >= 0 && idx < len(raw) && valid(raw[idx]) {
+						row[col] = math.RoundToEven(raw[idx]*columnScale[col]*1e6) / 1e6
+					}
 				}
+				if !hasFirst {
+					firstStamp = stamp
+					hasFirst = true
+				}
+				rows = append(rows, row)
 			}
-			rows = [][]any{}
-			timestamps = []int64{}
+		} else {
+			output := actual * factor
+			alignedStart := (start + output - 1) / output * output
+			alignedEnd := end / output * output
+			capRows := 0
+			if alignedStart+output <= alignedEnd {
+				capRows = int((alignedEnd - alignedStart) / output)
+			}
+			rows = make([][]any, 0, capRows)
+			counts := make([]int, numCols)
+			sums := make([]float64, numCols)
+			extremes := make([]float64, numCols)
+			vi := lo
 			for stamp := alignedStart + output; stamp <= alignedEnd; stamp += output {
 				if e.ctx != nil {
 					if err := e.ctx.Err(); err != nil {
 						return nil, err
 					}
 				}
-				row := make([]any, 3+node.Pings)
-				for col := range row {
-					n := 0
-					sum := 0.0
-					extreme := 0.0
-					for _, r := range buckets[stamp] {
-						if r[col] != nil {
-							v := r[col].(float64)
-							if n == 0 {
-								extreme = v
-							}
-							if cf == "MIN" {
-								extreme = math.Min(extreme, v)
+				clear(counts)
+				clear(sums)
+				clear(extremes)
+				for vi < hi {
+					rawStamp := first + int64(vi+1)*actual
+					bucket := (rawStamp + output - 1) / output * output
+					if bucket < stamp {
+						vi++
+						continue
+					}
+					if bucket > stamp {
+						break
+					}
+					raw := values[vi]
+					for col, idx := range columnIndex {
+						if idx >= 0 && idx < len(raw) && valid(raw[idx]) {
+							v := math.RoundToEven(raw[idx]*columnScale[col]*1e6) / 1e6
+							if counts[col] == 0 {
+								extremes[col] = v
+							} else if cf == "MIN" {
+								extremes[col] = math.Min(extremes[col], v)
 							} else if cf == "MAX" {
-								extreme = math.Max(extreme, v)
+								extremes[col] = math.Max(extremes[col], v)
 							}
-							sum += v
-							n++
+							sums[col] += v
+							counts[col]++
 						}
 					}
-					if n > 0 {
+					vi++
+				}
+				row := make([]any, numCols)
+				for col := range row {
+					if counts[col] > 0 {
 						if cf == "AVERAGE" {
-							row[col] = sum / float64(n)
+							row[col] = sums[col] / float64(counts[col])
 						} else {
-							row[col] = extreme
+							row[col] = extremes[col]
 						}
 					}
 				}
+				if !hasFirst {
+					firstStamp = stamp
+					hasFirst = true
+				}
 				rows = append(rows, row)
-				timestamps = append(timestamps, stamp)
 			}
 			actual = output
 		}
 		stats := M{}
+		nums := make([]float64, 0, len(rows))
 		for col, name := range []string{"medianMs", "lossPercent"} {
-			nums := []float64{}
+			nums = nums[:0]
 			for _, r := range rows {
 				if r[col] != nil {
 					nums = append(nums, r[col].(float64))
@@ -276,8 +310,8 @@ func (e *reader) history(q url.Values) (any, error) {
 			stats[name] = s
 		}
 		seriesStart := start
-		if len(timestamps) > 0 {
-			seriesStart = timestamps[0] - actual
+		if hasFirst {
+			seriesStart = firstStamp - actual
 		}
 		series = append(series, M{"source": source, "available": true, "start": seriesStart, "step": actual, "nativeStep": native, "rows": rows, "statistics": stats})
 	}

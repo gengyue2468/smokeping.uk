@@ -8,6 +8,7 @@
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import { rankingBadgeClass as valueBadgeClass } from '#lib/themes/modern/home-data.js';
 	import { formatMsNum, formatPercent, sourceBadgeStyle } from '#lib/utils/ui.js';
+	import { onceVisible } from '#lib/utils/viewport.js';
 	import {
 		i18n,
 		resolveSourceLabel,
@@ -31,6 +32,7 @@
 
 	let { rank, entry, chartDef, range, yScale }: Props = $props();
 
+	let enteredViewport = $state(false);
 	const loader = new HistoryLoader();
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
@@ -43,14 +45,21 @@
 	const chartSources = $derived<SmokepingSource[]>(source ? [source] : []);
 	const href = $derived(targetHref(entry.target, { source: entry.source, range }));
 
-	loader.watch(() => ({
-		target: entry.target,
-		sources: [entry.source],
-		range
-	}));
+	loader.watch(() =>
+		enteredViewport
+			? {
+					target: entry.target,
+					sources: [entry.source],
+					range
+				}
+			: null
+	);
 </script>
 
-<article class="overflow-hidden rounded-md border border-line-subtle bg-surface-secondary/25">
+<article
+	use:onceVisible={() => (enteredViewport = true)}
+	class="overflow-hidden rounded-md border border-line-subtle bg-surface-secondary/25"
+>
 	<!-- Card header -->
 	<div
 		class="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-surface-secondary/50 px-3.5 py-2"

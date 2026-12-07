@@ -2,6 +2,7 @@
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import { formatMs } from '#lib/utils/ui.js';
+	import { onceVisible } from '#lib/utils/viewport.js';
 	import {
 		formatHktDateTime,
 		getProbeTerms,
@@ -41,6 +42,7 @@
 		onScaleChange
 	}: Props = $props();
 
+	let enteredViewport = $state(false);
 	const loader = new HistoryLoader();
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
@@ -55,11 +57,15 @@
 		return map;
 	});
 
-	loader.watch(() => ({
-		target: targetId,
-		sources: sourceIds,
-		range
-	}));
+	loader.watch(() =>
+		enteredViewport
+			? {
+					target: targetId,
+					sources: sourceIds,
+					range
+				}
+			: null
+	);
 
 	function fmtMs(val: number | null | undefined): string {
 		if (val === null || val === undefined || Number.isNaN(val)) return '  —  ';
@@ -82,7 +88,10 @@
 </script>
 
 <!-- Official SmokePing white .panel wrapping classic RRDtool bevelled graph -->
-<div class="legacy-panel legacy-panel-body max-w-[760px]">
+<div
+	use:onceVisible={() => (enteredViewport = true)}
+	class="legacy-panel legacy-panel-body max-w-[760px]"
+>
 	<div class="legacy-rrd-frame">
 		<!-- Centered RRDtool title + compact right controls -->
 		<div class="relative mb-1 flex items-center justify-center px-16 text-center">

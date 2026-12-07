@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { siteConfig } from '#lib';
+	import { MODERN_PREVIEW_KPIS, MODERN_PREVIEW_PATHS } from '../preview-data.js';
 </script>
 
 <div
@@ -10,23 +11,21 @@
 		class="pointer-events-none flex h-[320px] w-[200%] origin-top-left scale-50 bg-surface text-ink select-none"
 	>
 		<div
-			class="flex w-[145px] shrink-0 flex-col border-r border-line-subtle bg-surface-secondary p-2"
+			class="flex w-[145px] shrink-0 flex-col border-r border-line-subtle bg-surface-secondary p-2 text-[10px]"
 		>
 			<div
-				class="mb-2 flex items-center justify-between rounded border border-line bg-surface-tertiary/60 px-2 py-1 text-[10px] text-ink-muted"
+				class="mb-2 flex items-center justify-between rounded border border-line bg-surface-tertiary/60 px-2 py-1 text-ink-muted"
 			>
 				<span>Search...</span>
 				<span class="rounded-xs bg-surface-hover px-1 text-[9px]">Ctrl+K</span>
 			</div>
 			<div class="mb-2.5 flex items-center gap-1">
-				<span class="rounded bg-surface-active px-1.5 py-0.5 text-[10px] font-medium text-ink">
-					Home
-				</span>
-				<span class="size-4 rounded bg-surface-hover"></span>
-				<span class="size-4 rounded bg-surface-hover"></span>
-				<span class="size-4 rounded bg-surface-hover"></span>
+				<span class="rounded bg-surface-active px-1.5 py-0.5 font-medium text-ink">Home</span>
+				{#each [0, 1, 2] as i (i)}
+					<span class="size-4 rounded bg-surface-hover"></span>
+				{/each}
 			</div>
-			<div class="space-y-1 text-[10px]">
+			<div class="space-y-1">
 				<div class="px-1 text-[9px] text-ink-muted">Servers</div>
 				<div class="rounded bg-surface-active px-1.5 py-0.5 font-medium text-ink">
 					ap-east-hkg-hkix
@@ -62,22 +61,12 @@
 				<div
 					class="grid grid-cols-4 divide-x divide-line-subtle rounded border border-line-subtle bg-surface-secondary/35 text-[9.5px]"
 				>
-					<div class="px-2 py-1.5">
-						<div class="text-[8px] text-ink-muted uppercase">Last</div>
-						<div class="mt-0.5 font-semibold text-ink">36.8 ms</div>
-					</div>
-					<div class="px-2 py-1.5">
-						<div class="text-[8px] text-ink-muted uppercase">Average</div>
-						<div class="mt-0.5 font-semibold text-ink">37.4 ms</div>
-					</div>
-					<div class="px-2 py-1.5">
-						<div class="text-[8px] text-ink-muted uppercase">P95</div>
-						<div class="mt-0.5 font-semibold text-ink">42.1 ms</div>
-					</div>
-					<div class="px-2 py-1.5">
-						<div class="text-[8px] text-ink-muted uppercase">Avg Loss</div>
-						<div class="mt-0.5 font-semibold text-ink">0%</div>
-					</div>
+					{#each MODERN_PREVIEW_KPIS as kpi (kpi.label)}
+						<div class="px-2 py-1.5">
+							<div class="text-[8px] text-ink-muted uppercase">{kpi.label}</div>
+							<div class="mt-0.5 font-semibold text-ink">{kpi.value}</div>
+						</div>
+					{/each}
 				</div>
 
 				<div class="flex items-center gap-2 border-b border-line-subtle pb-1 text-[9.5px]">
@@ -91,27 +80,18 @@
 
 				<div class="rounded border border-line-subtle bg-surface-secondary/25 p-2">
 					<svg viewBox="0 0 240 82" class="h-[88px] w-full" preserveAspectRatio="none">
-						<line x1="0" y1="24" x2="240" y2="24" stroke="currentColor" stroke-opacity="0.08" />
-						<line x1="0" y1="52" x2="240" y2="52" stroke="currentColor" stroke-opacity="0.08" />
-						<path
-							d="M0,48 Q30,36 60,42 T120,28 T180,34 T240,30"
-							fill="none"
-							stroke="#2383e2"
-							stroke-width="2"
-						/>
-						<path
-							d="M0,62 Q35,56 70,58 T140,52 T210,55 T240,53"
-							fill="none"
-							stroke="#10b981"
-							stroke-width="1.8"
-						/>
-						<path
-							d="M0,34 Q40,26 80,30 T160,22 T240,26"
-							fill="none"
-							stroke="#8b5cf6"
-							stroke-width="1.6"
-							stroke-opacity="0.85"
-						/>
+						{#each [24, 52] as y (y)}
+							<line x1="0" y1={y} x2="240" y2={y} stroke="currentColor" stroke-opacity="0.08" />
+						{/each}
+						{#each MODERN_PREVIEW_PATHS as p (p.stroke)}
+							<path
+								d={p.d}
+								fill="none"
+								stroke={p.stroke}
+								stroke-width={p.width}
+								stroke-opacity={p.opacity}
+							/>
+						{/each}
 					</svg>
 				</div>
 			</div>

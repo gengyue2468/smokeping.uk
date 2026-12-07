@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
 	import {
@@ -6,6 +7,7 @@
 		formatMs,
 		formatPercent,
 		sourceBadgeStyle,
+		type BuiltSmokepingChart,
 		type HoverState
 	} from '#lib/components/chart-engine.js';
 	import {
@@ -33,12 +35,18 @@
 	let { history, sources, height = 340, yScale = 'zero', probe = null }: Props = $props();
 
 	const probeTerms = $derived(getProbeTerms(probe));
-	const chartTheme = $derived(uiThemeLoader.bundle?.chartTheme ?? null);
+	const themeBundle = $derived(uiThemeLoader.bundle);
+	const chartTheme = $derived(themeBundle?.chartTheme ?? null);
 
 	let containerEl = $state<HTMLDivElement | null>(null);
-	let uplotInstance: uPlot | null = null;
 	let isZoomed = $state(false);
 	let hover = $state<HoverState | null>(null);
+
+	let uplotInstance: uPlot | null = null;
+	let resizeObserver: ResizeObserver | null = null;
+	let chartUpdate: BuiltSmokepingChart['update'] | null = null;
+	let activeEl: HTMLDivElement | null = null;
+	let activeStructureKey = '';
 
 	const sourceMap = $derived.by(() => {
 		const map = new Map<string, SmokepingSource>();
@@ -52,6 +60,21 @@
 
 	const isSingleSmokeMode = $derived(activeSeries.length === 1);
 
+	const structureKey = $derived(
+		`${themeBundle?.id ?? ''}|${theme.isDark}|${preferences.font}|${yScale}|${height}|${i18n.locale}|${activeSeries.map((s) => s.source).join(',')}`
+	);
+
+	function destroyChart() {
+		resizeObserver?.disconnect();
+		resizeObserver = null;
+		uplotInstance?.destroy();
+		uplotInstance = null;
+		chartUpdate = null;
+		activeEl = null;
+		activeStructureKey = '';
+		hover = null;
+	}
+
 	function resetZoom() {
 		if (!uplotInstance) return;
 		const xData = uplotInstance.data[0];
@@ -61,17 +84,35 @@
 		isZoomed = false;
 	}
 
+	$effect(() => () => destroyChart());
+
 	$effect(() => {
 		const el = containerEl;
 		const seriesList = activeSeries;
 		const chartHeight = height;
+		const currentKey = structureKey;
+		const currentLocale = i18n.locale;
+
 		if (!el || seriesList.length === 0 || !chartTheme) {
-			uplotInstance?.destroy();
-			uplotInstance = null;
-			hover = null;
+			destroyChart();
 			isZoomed = false;
 			return;
 		}
+
+		// Reuse existing uPlot instance when structure/theme is unchanged
+		if (uplotInstance && chartUpdate && activeEl === el && activeStructureKey === currentKey) {
+			const nextData = chartUpdate({
+				history,
+				seriesList,
+				sourceMap,
+				locale: currentLocale
+			});
+			if (nextData) {
+				uplotInstance.setData(nextData, !untrack(() => isZoomed));
+			}
+			return;
+		}
+
 		const palette = chartTheme.resolve({
 			isDark: theme.isDark,
 			fontStack: preferences.font
@@ -84,38 +125,37 @@
 			history,
 			seriesList,
 			sourceMap,
-			locale: i18n.locale,
+			locale: currentLocale,
 			palette,
 			onZoomChange: (zoomed) => (isZoomed = zoomed),
 			onHoverChange: (next) => (hover = next)
 		});
-		if (!built) return;
+		if (!built) {
+			destroyChart();
+			return;
+		}
 
+		destroyChart();
 		el.style.setProperty('--uplot-cursor', palette.cursorColor);
-
-		uplotInstance?.destroy();
 		el.innerHTML = '';
+
 		const instance = new uPlot(built.opts, built.data, el);
 		uplotInstance = instance;
+		chartUpdate = built.update;
+		activeEl = el;
+		activeStructureKey = currentKey;
+		isZoomed = false;
 
-		const resizeObserver = new ResizeObserver((entries) => {
+		const ro = new ResizeObserver((entries) => {
 			for (const entry of entries) {
 				const nextWidth = Math.floor(entry.contentRect.width);
-				if (nextWidth > 0 && uplotInstance) {
-					uplotInstance.setSize({ width: nextWidth, height: chartHeight });
+				if (nextWidth > 0 && uplotInstance === instance) {
+					instance.setSize({ width: nextWidth, height: chartHeight });
 				}
 			}
 		});
-		resizeObserver.observe(el);
-
-		return () => {
-			resizeObserver.disconnect();
-			instance.destroy();
-			if (uplotInstance === instance) {
-				uplotInstance = null;
-			}
-			hover = null;
-		};
+		ro.observe(el);
+		resizeObserver = ro;
 	});
 </script>
 

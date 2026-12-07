@@ -5,8 +5,9 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import type { UiIconName } from '#lib/components/icons.js';
+	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import { scaleFadeTransition } from '#lib/utils/ui.js';
-	import { siteConfig, stripLabelPrefix, t, toast } from '#lib';
+	import { siteConfig, stripLabelPrefix, t } from '#lib';
 
 	interface Props {
 		pageTitle: string;
@@ -15,8 +16,8 @@
 	let { pageTitle }: Props = $props();
 
 	let open = $state(false);
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | null = null;
+	const clipboard = new CopyState();
+	const copied = $derived(clipboard.copied);
 
 	const shareUrl = $derived(page.url.href);
 	const cleanTitle = $derived(stripLabelPrefix(pageTitle));
@@ -26,19 +27,8 @@
 		return scaleFadeTransition(node, { duration: params.duration ?? 150, y: -4, scale: 0.96 });
 	}
 
-	async function copyUrl() {
-		try {
-			await navigator.clipboard.writeText(shareUrl);
-			copied = true;
-			toast.success(t('toast.linkCopied'));
-			if (copyTimer) clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => {
-				copied = false;
-				copyTimer = null;
-			}, 1500);
-		} catch {
-			toast.error(t('toast.copyFailed'));
-		}
+	function copyUrl() {
+		void clipboard.copy(shareUrl);
 	}
 
 	const socialLinks = $derived<Array<{ id: UiIconName; label: string; href: string }>>([

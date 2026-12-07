@@ -137,53 +137,58 @@ export function buildAlignedDataset(seriesList: SmokepingHistorySeries[]) {
 	};
 }
 
-export interface BuildChartParams {
-	width: number;
-	height: number;
-	scaleMode: 'zero' | 'auto';
+export interface ChartDataUpdate {
 	history: SmokepingHistory;
 	seriesList: SmokepingHistorySeries[];
 	sourceMap: Map<string, SmokepingSource>;
 	locale: Locale;
+}
+
+export interface BuildChartParams extends ChartDataUpdate {
+	width: number;
+	height: number;
+	scaleMode: 'zero' | 'auto';
 	palette: ResolvedChartPalette;
 	onZoomChange: (zoomed: boolean) => void;
 	onHoverChange: (hover: HoverState | null) => void;
 }
 
-export function buildSmokepingChart(params: BuildChartParams): {
+export interface BuiltSmokepingChart {
 	opts: uPlot.Options;
 	data: uPlot.AlignedData;
-} | null {
-	const {
-		width,
-		height,
-		scaleMode,
-		history,
-		seriesList,
-		sourceMap,
-		locale,
-		palette,
-		onZoomChange,
-		onHoverChange
-	} = params;
+	update: (next: ChartDataUpdate) => uPlot.AlignedData | null;
+}
 
-	const { timestamps, alignedRows, data, yMax } = buildAlignedDataset(seriesList);
-	if (timestamps.length === 0) return null;
+export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingChart | null {
+	const { width, height, scaleMode, palette, onZoomChange, onHoverChange } = params;
+
+	const initial = buildAlignedDataset(params.seriesList);
+	if (initial.timestamps.length === 0) return null;
+
+	const state = {
+		timestamps: initial.timestamps,
+		alignedRows: initial.alignedRows,
+		yMax: initial.yMax,
+		fullMinX: initial.timestamps[0],
+		fullMaxX: initial.timestamps[initial.timestamps.length - 1],
+		history: params.history,
+		seriesList: params.seriesList,
+		sourceMap: params.sourceMap,
+		locale: params.locale
+	};
 
 	const { isDark } = palette;
-	const singleMode = seriesList.length === 1;
-	const fullMinX = timestamps[0];
-	const fullMaxX = timestamps[timestamps.length - 1];
+	const singleMode = state.seriesList.length === 1;
 	const steppedPaths =
 		palette.stepped && uPlot.paths.stepped ? uPlot.paths.stepped({ align: 1 }) : undefined;
 
 	const uSeries: uPlot.Series[] = [
 		{},
-		...seriesList.map((s) => {
-			const meta = sourceMap.get(s.source);
+		...state.seriesList.map((s) => {
+			const meta = state.sourceMap.get(s.source);
 			const stroke = meta?.color ?? (isDark ? '#d4d4d4' : '#008800');
 			return {
-				label: resolveSourceLabel(meta ?? s.source, locale),
+				label: resolveSourceLabel(meta ?? s.source, state.locale),
 				stroke,
 				width: palette.strokeWidth(singleMode),
 				paths: steppedPaths,
@@ -197,6 +202,7 @@ export function buildSmokepingChart(params: BuildChartParams): {
 		(u) => {
 			const ctx = u.ctx;
 			const { left, top, width: plotW, height: plotH } = u.bbox;
+			const { timestamps, alignedRows, fullMinX, fullMaxX, history, seriesList, sourceMap } = state;
 			const minIdx = u.scales.x.min ?? fullMinX;
 			const maxIdx = u.scales.x.max ?? fullMaxX;
 
@@ -336,6 +342,7 @@ export function buildSmokepingChart(params: BuildChartParams): {
 			y: {
 				auto: true,
 				range: (u, dataMin, dataMax) => {
+					const { timestamps, alignedRows, yMax, fullMinX, fullMaxX } = state;
 					const minX = u.scales.x.min ?? fullMinX;
 					const maxX = u.scales.x.max ?? fullMaxX;
 					let visMin = Number.POSITIVE_INFINITY;
@@ -413,9 +420,9 @@ export function buildSmokepingChart(params: BuildChartParams): {
 			setScale: [
 				(u, key) => {
 					if (key !== 'x') return;
-					const min = u.scales.x.min ?? fullMinX;
-					const max = u.scales.x.max ?? fullMaxX;
-					onZoomChange(min > fullMinX + 1 || max < fullMaxX - 1);
+					const min = u.scales.x.min ?? state.fullMinX;
+					const max = u.scales.x.max ?? state.fullMaxX;
+					onZoomChange(min > state.fullMinX + 1 || max < state.fullMaxX - 1);
 				}
 			],
 			drawAxes: drawAxesHooks,
@@ -425,6 +432,7 @@ export function buildSmokepingChart(params: BuildChartParams): {
 						onHoverChange(null);
 						return;
 					}
+					const { timestamps, alignedRows, seriesList, sourceMap, locale } = state;
 					const idx = u.cursor.idx;
 					const left = u.cursor.left;
 					const top = u.cursor.top;
@@ -479,5 +487,20 @@ export function buildSmokepingChart(params: BuildChartParams): {
 		}
 	};
 
-	return { opts, data };
+	function update(next: ChartDataUpdate): uPlot.AlignedData | null {
+		const dataset = buildAlignedDataset(next.seriesList);
+		if (dataset.timestamps.length === 0) return null;
+		state.timestamps = dataset.timestamps;
+		state.alignedRows = dataset.alignedRows;
+		state.yMax = dataset.yMax;
+		state.fullMinX = dataset.timestamps[0];
+		state.fullMaxX = dataset.timestamps[dataset.timestamps.length - 1];
+		state.history = next.history;
+		state.seriesList = next.seriesList;
+		state.sourceMap = next.sourceMap;
+		state.locale = next.locale;
+		return dataset.data;
+	}
+
+	return { opts, data: initial.data, update };
 }

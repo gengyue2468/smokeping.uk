@@ -5,8 +5,9 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import { fadeTransition as overlayTransition, scaleFadeTransition } from '#lib/utils/ui.js';
-	import { t, toast } from '#lib';
+	import { t } from '#lib';
 
 	interface Props {
 		open: boolean;
@@ -28,8 +29,8 @@
 		children
 	}: Props = $props();
 
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | null = null;
+	const clipboard = new CopyState();
+	const copied = $derived(clipboard.copied);
 
 	const sizeClass = $derived(
 		size === 'md' ? 'max-w-2xl' : size === 'xl' ? 'max-w-5xl' : 'max-w-4xl'
@@ -39,21 +40,9 @@
 		return scaleFadeTransition(node, { duration: params.duration ?? 190, y: 8, scale: 0.97 });
 	}
 
-	async function copyLink() {
+	function copyLink() {
 		if (!fullPageHref) return;
-		try {
-			const absolute = new URL(fullPageHref, window.location.origin).href;
-			await navigator.clipboard.writeText(absolute);
-			copied = true;
-			toast.success(t('toast.linkCopied'));
-			if (copyTimer) clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => {
-				copied = false;
-				copyTimer = null;
-			}, 1500);
-		} catch {
-			toast.error(t('toast.copyFailed'));
-		}
+		void clipboard.copy(new URL(fullPageHref, window.location.origin).href);
 	}
 </script>
 

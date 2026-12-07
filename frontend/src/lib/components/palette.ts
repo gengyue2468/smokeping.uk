@@ -311,3 +311,24 @@ export function filterPaletteItems(
 		})
 		.slice(0, 40);
 }
+
+export function groupPaletteResults(filteredItems: PaletteItem[]): Array<{
+	section: PaletteSection;
+	items: Array<PaletteItem & { flatIndex: number }>;
+}> {
+	const order: PaletteSection[] = ['Targets', 'Groups', 'Rankings', 'Commands'];
+	const result: Array<{
+		section: PaletteSection;
+		items: Array<PaletteItem & { flatIndex: number }>;
+	}> = [];
+	let idx = 0;
+	for (const section of order) {
+		const bucket = filteredItems
+			.filter((i) => i.section === section)
+			.map((item) => ({ ...item, flatIndex: idx++ }));
+		if (bucket.length > 0) {
+			result.push({ section, items: bucket });
+		}
+	}
+	return result;
+}

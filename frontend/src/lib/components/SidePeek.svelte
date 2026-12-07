@@ -4,6 +4,7 @@
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import { easeOutExpo, fadeTransition as fadeBackdrop, formatStep } from '#lib/utils/ui.js';
 	import {
 		formatHktDateTime,
@@ -12,14 +13,13 @@
 		smokepingStore,
 		t,
 		targetHref,
-		toast,
 		type SmokepingRange
 	} from '#lib';
 
 	let activeSource = $state<string | null>(null);
 	let activeRange = $state<SmokepingRange>('3h');
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | null = null;
+	const clipboard = new CopyState();
+	const copied = $derived(clipboard.copied);
 
 	const target = $derived(
 		sidePeek.targetId ? (smokepingStore.targetById.get(sidePeek.targetId) ?? null) : null
@@ -57,20 +57,8 @@
 		};
 	}
 
-	async function copyLink() {
-		try {
-			const abs = new URL(fullPageHref, window.location.origin).href;
-			await navigator.clipboard.writeText(abs);
-			copied = true;
-			toast.success(t('toast.linkCopied'));
-			if (copyTimer) clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => {
-				copied = false;
-				copyTimer = null;
-			}, 1500);
-		} catch {
-			toast.error(t('toast.copyFailed'));
-		}
+	function copyLink() {
+		void clipboard.copy(new URL(fullPageHref, window.location.origin).href);
 	}
 
 	function handleWindowKeydown(event: KeyboardEvent) {

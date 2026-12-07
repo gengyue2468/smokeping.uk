@@ -470,7 +470,7 @@ func (e *reader) respondContext(ctx context.Context, uri string) ([]byte, string
 	key := u.Path + "?" + q.Encode()
 	if el := e.cache[key]; el != nil && u.Path != "/v1/sync" {
 		v := el.Value.(*cacheEntry)
-		if e.now().Before(v.until) {
+		if v.until.IsZero() || e.now().Before(v.until) {
 			e.lru.MoveToBack(el)
 			body, etag := v.body, v.etag
 			e.mu.Unlock()
@@ -482,13 +482,20 @@ func (e *reader) respondContext(ctx context.Context, uri string) ([]byte, string
 	fingerprint := e.fingerprint
 	started := e.now()
 	view := &reader{config: e.config, data: e.data, generation: generation, syncManifest: e.syncManifest, rrd: e.rrd, now: func() time.Time { return started }, manifest: e.manifest, byID: e.byID, ctx: ctx}
-	if e.root != "" && u.Path == "/v1/history" {
-		step := view.manifest.Step
-		if node := view.byID[q.Get("target")]; node != nil && node.Step > 0 {
-			step = node.Step
+	if e.root != "" && (u.Path == "/v1/history" || u.Path == "/v1/summary") {
+		flightKey := ""
+		if u.Path == "/v1/summary" {
+			flightKey = generation + "\x00" + hex.EncodeToString(fingerprint[:]) + "\x00" + key
+		} else {
+			step := view.manifest.Step
+			if node := view.byID[q.Get("target")]; node != nil && node.Step > 0 {
+				step = node.Step
+			}
+			if step > 0 {
+				flightKey = generation + "\x00" + hex.EncodeToString(fingerprint[:]) + "\x00" + key + "\x00" + strconv.FormatInt(started.Unix()/step, 10)
+			}
 		}
-		if step > 0 {
-			flightKey := generation + "\x00" + hex.EncodeToString(fingerprint[:]) + "\x00" + key + "\x00" + strconv.FormatInt(started.Unix()/step, 10)
+		if flightKey != "" {
 			if flight := e.flights[flightKey]; flight != nil {
 				flight.waiters++
 				e.mu.Unlock()
@@ -611,9 +618,13 @@ func (e *reader) compute(view *reader, key, path string, q url.Values, fingerpri
 		}
 		return nil, "", fmt.Errorf("response too large")
 	}
-	etagInput := append([]byte(generation+"\x00"+key+"\x00"), body...)
-	hash := sha256.Sum256(etagInput)
-	tag := "\"" + hex.EncodeToString(hash[:]) + "\""
+	h := sha256.New()
+	_, _ = h.Write([]byte(generation))
+	_, _ = h.Write([]byte{0})
+	_, _ = h.Write([]byte(key))
+	_, _ = h.Write([]byte{0})
+	_, _ = h.Write(body)
+	tag := "\"" + hex.EncodeToString(h.Sum(nil)) + "\""
 	e.mu.Lock()
 	// Another request may have switched generations while we were computing;
 	// in that case the cache was cleared and this result must not be reused.
@@ -631,6 +642,9 @@ func (e *reader) compute(view *reader, key, path string, q url.Values, fingerpri
 			e.lru.Remove(el)
 		}
 		until := started.Add(30 * time.Second)
+		if path == "/v1/targets" && e.root != "" {
+			until = time.Time{}
+		}
 		if path == "/v1/summary" {
 			for _, sample := range result.(M)["samples"].([]M) {
 				stamp, ok := sample["updatedAt"].(int64)

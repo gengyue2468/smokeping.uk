@@ -16,16 +16,18 @@
 	import {
 		buildPaletteItems,
 		filterPaletteItems,
+		groupPaletteResults,
 		type PaletteItem,
 		type PaletteSection
 	} from '#lib/components/palette.js';
+	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import {
 		collapseHeight as collapseY,
 		fadeTransition as overlayTransition,
 		scaleFadeTransition as panelTransition,
 		slideFadeX as previewPaneTransition
 	} from '#lib/utils/ui.js';
-	import { i18n, siteConfig, smokepingStore, stripLabelPrefix, t, targetHref, toast } from '#lib';
+	import { i18n, siteConfig, smokepingStore, stripLabelPrefix, t, targetHref } from '#lib';
 
 	interface Props {
 		open: boolean;
@@ -39,8 +41,8 @@
 	let showFilters = $state(true);
 	let scopeFilter = $state<'all' | PaletteSection>('all');
 	let lossOnly = $state(false);
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | null = null;
+	const clipboard = new CopyState();
+	const copied = $derived(clipboard.copied);
 
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let listEl = $state<HTMLDivElement | null>(null);
@@ -51,23 +53,7 @@
 		filterPaletteItems(allItems, query, scopeFilter, lossOnly)
 	);
 
-	const groupedResults = $derived.by(() => {
-		const order: PaletteSection[] = ['Targets', 'Groups', 'Rankings', 'Commands'];
-		const result: Array<{
-			section: PaletteSection;
-			items: Array<PaletteItem & { flatIndex: number }>;
-		}> = [];
-		let idx = 0;
-		for (const section of order) {
-			const bucket = filteredItems
-				.filter((i) => i.section === section)
-				.map((item) => ({ ...item, flatIndex: idx++ }));
-			if (bucket.length > 0) {
-				result.push({ section, items: bucket });
-			}
-		}
-		return result;
-	});
+	const groupedResults = $derived(groupPaletteResults(filteredItems));
 
 	const flatOrderedItems = $derived(groupedResults.flatMap((g) => g.items));
 	const activeItem = $derived(flatOrderedItems[selectedIndex] ?? null);
@@ -109,21 +95,9 @@
 		item.action?.();
 	}
 
-	async function copyActiveLink() {
+	function copyActiveLink() {
 		if (!activeItem?.href) return;
-		try {
-			const abs = new URL(activeItem.href, window.location.origin).href;
-			await navigator.clipboard.writeText(abs);
-			copied = true;
-			toast.success(t('toast.linkCopied'));
-			if (copyTimer) clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => {
-				copied = false;
-				copyTimer = null;
-			}, 1500);
-		} catch {
-			toast.error(t('toast.copyFailed'));
-		}
+		void clipboard.copy(new URL(activeItem.href, window.location.origin).href);
 	}
 
 	function handleInputKeydown(event: KeyboardEvent) {

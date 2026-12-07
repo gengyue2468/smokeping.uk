@@ -50,6 +50,17 @@
 			{@render children()}
 		{/key}
 	</Shell>
+{:else if uiThemeLoader.error}
+	<div class="flex min-h-svh flex-col items-center justify-center gap-3 bg-surface p-6 text-ink">
+		<p class="text-xs text-status-error">{uiThemeLoader.error}</p>
+		<button
+			type="button"
+			onclick={() => void uiThemeLoader.retry()}
+			class="rounded border border-line px-3 py-1 text-xs hover:bg-surface-hover"
+		>
+			Retry
+		</button>
+	</div>
 {/if}
 {#if !preferences.uiThemeChosen && ThemePicker}
 	<ThemePicker />

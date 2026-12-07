@@ -53,6 +53,7 @@ class SmokepingStore {
 	activeNav = $state<NavId>('home');
 	refreshInterval = $derived<RefreshInterval>(appState.state.refreshInterval);
 	refreshTick = $state(0);
+	pollTick = $state(0);
 
 	navItems = $derived<NavItem[]>(buildNavItems(this.manifest));
 	sidebarGroups = $derived<SidebarGroup[]>(this.manifest ? buildSidebarGroups(this.manifest) : []);
@@ -122,12 +123,18 @@ class SmokepingStore {
 			this.syncNow = Date.now() / 1000;
 			this.lastFetchAt = Date.now();
 
+			const summaryStaleWindow = this.manifest?.step || 300;
+			const summaryExpired =
+				this.summary !== null && this.syncNow - this.summary.generatedAt >= summaryStaleWindow;
+
 			if (
 				sync?.generation &&
 				this.loadedGeneration === sync.generation &&
 				this.manifest &&
-				this.summary
+				this.summary &&
+				!summaryExpired
 			) {
+				this.pollTick += 1;
 				if (manual) {
 					toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
 				}
@@ -151,6 +158,7 @@ class SmokepingStore {
 			this.summaryError = null;
 			this.loadedGeneration = sync?.generation ?? null;
 			this.refreshTick += 1;
+			this.pollTick += 1;
 
 			if (manual) {
 				toast.success(t('toast.updated'));

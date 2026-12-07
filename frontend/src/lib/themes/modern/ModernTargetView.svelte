@@ -7,6 +7,7 @@
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import {
 		appState,
@@ -20,7 +21,6 @@
 		smokepingStore,
 		t,
 		targetHref,
-		toast,
 		type SmokepingRange,
 		type SmokepingSource
 	} from '#lib';
@@ -51,8 +51,8 @@
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
 	const error = $derived(loader.error);
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | null = null;
+	const clipboard = new CopyState();
+	const copied = $derived(clipboard.copied);
 	let chartHeight = $state(360);
 	let yScale = $state<'zero' | 'auto'>('zero');
 
@@ -67,23 +67,12 @@
 		return () => mq.removeEventListener('change', onChange);
 	});
 
-	async function copyCurrentLink() {
-		try {
-			const url = new URL(
-				targetHref(targetId, { source: activeSource, range: selectedRange }),
-				window.location.origin
-			).href;
-			await navigator.clipboard.writeText(url);
-			copied = true;
-			toast.success(t('toast.linkCopied'));
-			if (copyTimer) clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => {
-				copied = false;
-				copyTimer = null;
-			}, 1500);
-		} catch {
-			toast.error(t('toast.copyFailed'));
-		}
+	function copyCurrentLink() {
+		const url = new URL(
+			targetHref(targetId, { source: activeSource, range: selectedRange }),
+			window.location.origin
+		).href;
+		void clipboard.copy(url);
 	}
 
 	const target = $derived(smokepingStore.targetById.get(targetId) ?? null);

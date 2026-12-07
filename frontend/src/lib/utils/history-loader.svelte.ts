@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { isCancelError } from '../api/http.js';
 import { smokepingApi, type SmokepingHistory, type SmokepingRange } from '../api/smokeping.js';
 import { t } from '../stores/i18n.svelte.js';
@@ -47,6 +48,15 @@ export class HistoryLoader {
 				});
 
 			return () => controller.abort();
+		});
+
+		// Automatically retry only failed charts on subsequent polls even if generation is unchanged
+		$effect(() => {
+			const tick = smokepingStore.pollTick;
+			if (tick === 0) return;
+			if (untrack(() => this.error !== null && getQuery() !== null)) {
+				this.reload();
+			}
 		});
 	}
 }
