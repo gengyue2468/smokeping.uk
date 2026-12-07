@@ -2,6 +2,7 @@ package reader
 
 import (
 	"container/list"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -33,6 +34,15 @@ type cacheEntry struct {
 	etag  string
 	until time.Time
 }
+type queryFlight struct {
+	done    chan struct{}
+	cancel  context.CancelFunc
+	waiters int
+	body    []byte
+	tag     string
+	err     error
+}
+
 type reader struct {
 	config, data     string
 	root, generation string
@@ -47,6 +57,9 @@ type reader struct {
 	cache            map[string]*list.Element
 	lru              *list.List
 	bytes            int
+	ctx              context.Context
+	flights          map[string]*queryFlight
+	flightSlots      chan struct{}
 }
 
 var generationLink = regexp.MustCompile(`^generations/[0-9a-f]{32}$`)
@@ -149,7 +162,7 @@ func (e *reader) syncStatus() (any, error) {
 }
 func (e *reader) configuration() error {
 	now := e.now()
-	if e.manifest != nil && now.Before(e.manifestUntil) {
+	if e.manifest != nil && (e.root != "" || now.Before(e.manifestUntil)) {
 		return nil
 	}
 	m, err := parseConfig(e.config)
@@ -300,6 +313,11 @@ func (e *reader) latest(n *Node, source string) (M, error) {
 func (e *reader) summary() (M, error) {
 	samples := []M{}
 	for i := range e.manifest.Targets {
+		if e.ctx != nil {
+			if err := e.ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		n := &e.manifest.Targets[i]
 		for _, s := range n.Sources {
 			sample, err := e.latest(n, s)
@@ -393,6 +411,13 @@ func param(q url.Values, k, def string) string {
 	return def
 }
 func (e *reader) respond(uri string) ([]byte, string, error) {
+	return e.respondContext(context.Background(), uri)
+}
+
+func (e *reader) respondContext(ctx context.Context, uri string) ([]byte, string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
 	if len(uri) > 2048 {
 		return nil, "", requestError{414, "uri_too_long"}
 	}
@@ -453,38 +478,135 @@ func (e *reader) respond(uri string) ([]byte, string, error) {
 			return body, etag, nil
 		}
 	}
-	e.mu.Unlock()
-
-	// Compute under a read lock so a slow librrd call cannot block cache hits or
-	// other requests; writers (generation/config refresh) wait for readers.
-	e.mu.RLock()
 	generation := e.generation
 	fingerprint := e.fingerprint
+	started := e.now()
+	view := &reader{config: e.config, data: e.data, generation: generation, syncManifest: e.syncManifest, rrd: e.rrd, now: func() time.Time { return started }, manifest: e.manifest, byID: e.byID, ctx: ctx}
+	if e.root != "" && u.Path == "/v1/history" {
+		step := view.manifest.Step
+		if node := view.byID[q.Get("target")]; node != nil && node.Step > 0 {
+			step = node.Step
+		}
+		if step > 0 {
+			flightKey := generation + "\x00" + hex.EncodeToString(fingerprint[:]) + "\x00" + key + "\x00" + strconv.FormatInt(started.Unix()/step, 10)
+			if flight := e.flights[flightKey]; flight != nil {
+				flight.waiters++
+				e.mu.Unlock()
+				release()
+				return e.waitFlight(ctx, flightKey, flight)
+			}
+			if e.flightSlots == nil {
+				e.flightSlots = make(chan struct{}, 4)
+			}
+			select {
+			case e.flightSlots <- struct{}{}:
+			default:
+				e.mu.Unlock()
+				release()
+				return nil, "", requestError{503, "reader_busy"}
+			}
+			workCtx, cancel := context.WithCancel(context.Background())
+			view.ctx = workCtx
+			flight := &queryFlight{done: make(chan struct{}), cancel: cancel, waiters: 1}
+			if e.flights == nil {
+				e.flights = map[string]*queryFlight{}
+			}
+			e.flights[flightKey] = flight
+			e.mu.Unlock()
+			go func() {
+				body, tag, err := e.compute(view, key, u.Path, q, fingerprint, release)
+				<-e.flightSlots
+				e.mu.Lock()
+				flight.body, flight.tag, flight.err = body, tag, err
+				if e.flights[flightKey] == flight {
+					delete(e.flights, flightKey)
+				}
+				close(flight.done)
+				e.mu.Unlock()
+				cancel()
+			}()
+			return e.waitFlight(ctx, flightKey, flight)
+		}
+	}
+	if u.Path == "/v1/history" || u.Path == "/v1/summary" {
+		if e.flightSlots == nil {
+			e.flightSlots = make(chan struct{}, 4)
+		}
+		select {
+		case e.flightSlots <- struct{}{}:
+		default:
+			e.mu.Unlock()
+			release()
+			return nil, "", requestError{503, "reader_busy"}
+		}
+		e.mu.Unlock()
+		defer func() { <-e.flightSlots }()
+		return e.compute(view, key, u.Path, q, fingerprint, release)
+	}
+	e.mu.Unlock()
+	return e.compute(view, key, u.Path, q, fingerprint, release)
+}
+
+func (e *reader) waitFlight(ctx context.Context, key string, flight *queryFlight) ([]byte, string, error) {
+	select {
+	case <-ctx.Done():
+		e.mu.Lock()
+		flight.waiters--
+		if flight.waiters == 0 {
+			if e.flights[key] == flight {
+				delete(e.flights, key)
+			}
+			flight.cancel()
+		}
+		e.mu.Unlock()
+		return nil, "", ctx.Err()
+	case <-flight.done:
+		if err := ctx.Err(); err != nil {
+			return nil, "", err
+		}
+		return flight.body, flight.tag, flight.err
+	}
+}
+
+func (e *reader) compute(view *reader, key, path string, q url.Values, fingerprint [32]byte, release func()) ([]byte, string, error) {
+	ctx := view.ctx
+	generation := view.generation
+	started := view.now()
+
+	// The copied view holds immutable configuration and a pinned generation.
+	// GC is excluded until release, without holding the shared state mutex.
 	var result any
-	switch u.Path {
+	var err error
+	switch path {
 	case "/v1/targets":
-		result = e.manifest
+		result = view.manifest
 	case "/v1/summary":
-		result, err = e.summary()
+		result, err = view.summary()
 	case "/v1/history":
-		result, err = e.history(q)
+		result, err = view.history(q)
 	case "/v1/sync":
-		result, err = e.syncStatus()
+		result, err = view.syncStatus()
 	}
 	if err != nil {
-		e.mu.RUnlock()
+		release()
+		return nil, "", err
+	}
+	if err = ctx.Err(); err != nil {
 		release()
 		return nil, "", err
 	}
 	body, err := json.Marshal(result)
-	e.mu.RUnlock()
 	if err != nil {
+		release()
+		return nil, "", err
+	}
+	if err = ctx.Err(); err != nil {
 		release()
 		return nil, "", err
 	}
 	if len(body) > 4*1024*1024 {
 		release()
-		if u.Path == "/v1/history" {
+		if path == "/v1/history" {
 			return nil, "", requestError{400, "resource_limit"}
 		}
 		return nil, "", fmt.Errorf("response too large")
@@ -495,7 +617,7 @@ func (e *reader) respond(uri string) ([]byte, string, error) {
 	e.mu.Lock()
 	// Another request may have switched generations while we were computing;
 	// in that case the cache was cleared and this result must not be reused.
-	if u.Path != "/v1/sync" && e.generation == generation && e.fingerprint == fingerprint {
+	if ctx.Err() == nil && path != "/v1/sync" && e.generation == generation && e.fingerprint == fingerprint {
 		if el := e.cache[key]; el != nil {
 			e.bytes -= len(el.Value.(*cacheEntry).body)
 			e.lru.Remove(el)
@@ -508,7 +630,22 @@ func (e *reader) respond(uri string) ([]byte, string, error) {
 			delete(e.cache, v.key)
 			e.lru.Remove(el)
 		}
-		e.cache[key] = e.lru.PushBack(&cacheEntry{key, body, tag, e.now().Add(30 * time.Second)})
+		until := started.Add(30 * time.Second)
+		if path == "/v1/history" && !q.Has("end") {
+			if node := view.byID[q.Get("target")]; node != nil {
+				step := node.Step
+				if step <= 0 {
+					step = view.manifest.Step
+				}
+				if step > 0 {
+					boundary := time.Unix((view.now().Unix()/step+1)*step, 0)
+					if boundary.Before(until) {
+						until = boundary
+					}
+				}
+			}
+		}
+		e.cache[key] = e.lru.PushBack(&cacheEntry{key, body, tag, until})
 		e.bytes += len(body)
 	}
 	e.mu.Unlock()

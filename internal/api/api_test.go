@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func testGateway(t *testing.T, fn http.HandlerFunc) (http.Handler, *httptest.Server) {
@@ -235,4 +237,70 @@ func TestValidationErrorCodes(t *testing.T) {
 			t.Errorf("%s %s: status=%d body=%q", tc.method, tc.uri, w.Code, w.Body.String())
 		}
 	}
+}
+
+func TestOverloadKeepsSyncAvailable(t *testing.T) {
+	started := make(chan struct{}, 8)
+	release := make(chan struct{})
+	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/summary" {
+			started <- struct{}{}
+			<-release
+		}
+		_, _ = io.WriteString(w, `{}`)
+	})
+	done := make(chan int, 8)
+	for i := 0; i < 8; i++ {
+		go func() { done <- request(h, "GET", "/api/smokeping/summary").Code }()
+	}
+	for i := 0; i < 8; i++ {
+		select {
+		case <-started:
+		case <-time.After(time.Second):
+			t.Fatal("request did not reach upstream")
+		}
+	}
+	w := request(h, "GET", "/api/smokeping/summary")
+	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Cache-Control") != noStore {
+		t.Fatalf("overload: %d %v", w.Code, w.Header())
+	}
+	w = request(h, "GET", "/api/smokeping/sync")
+	if w.Code != http.StatusOK {
+		t.Fatalf("sync: %d", w.Code)
+	}
+	close(release)
+	for i := 0; i < 8; i++ {
+		if code := <-done; code != http.StatusOK {
+			t.Fatalf("in flight: %d", code)
+		}
+	}
+}
+
+func TestReaderOverloadIsPreserved(t *testing.T) {
+	h, _ := testGateway(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "1")
+		http.Error(w, "internal reader detail", http.StatusServiceUnavailable)
+	})
+	w := request(h, "GET", "/api/smokeping/history?target=x&sources=master")
+	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "1" || w.Header().Get("Cache-Control") != noStore || strings.Contains(w.Body.String(), "internal reader") {
+		t.Fatalf("overload response: %d %v %s", w.Code, w.Header(), w.Body.String())
+	}
+}
+
+func TestGatewayCancelsUpstream(t *testing.T) {
+	started := make(chan struct{})
+	cancelled := make(chan struct{})
+	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done(); close(cancelled) })
+	ctx, cancel := context.WithCancel(context.Background())
+	req := httptest.NewRequest("GET", "/api/smokeping/history?target=x&sources=master", nil).WithContext(ctx)
+	done := make(chan struct{})
+	go func() { h.ServeHTTP(httptest.NewRecorder(), req); close(done) }()
+	<-started
+	cancel()
+	select {
+	case <-cancelled:
+	case <-time.After(time.Second):
+		t.Fatal("upstream not cancelled")
+	}
+	<-done
 }

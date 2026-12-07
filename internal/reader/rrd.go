@@ -79,11 +79,12 @@ func (nativeRRD) Fetch(path, cf string, start, end, step int64) (int64, int64, [
 	}
 	raw := unsafe.Slice(data, int(rows)*int(count))
 	out := make([][]float64, int(rows))
+	flat := make([]float64, int(rows)*int(count))
+	for i := range flat {
+		flat[i] = float64(raw[i])
+	}
 	for i := range out {
-		out[i] = make([]float64, int(count))
-		for j := range out[i] {
-			out[i][j] = float64(raw[i*int(count)+j])
-		}
+		out[i] = flat[i*int(count) : (i+1)*int(count)]
 	}
 	return int64(s), int64(st), outNames, out, nil
 }
