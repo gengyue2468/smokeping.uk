@@ -55,3 +55,20 @@ void describe('active history tracking', () => {
 		assert.equal(await wait, true);
 	});
 });
+
+void describe('history staging', () => {
+	void it('commits only the current transaction and discards cancelled results', () => {
+		const tracker = new HistoryTracker();
+		let value = 0;
+		const first = tracker.begin();
+		const old = tracker.start();
+		old.finish(true, () => (value = 1));
+		assert.equal(value, 0);
+		const second = tracker.begin();
+		tracker.discard(first);
+		const current = tracker.start();
+		current.finish(true, () => (value = 2));
+		tracker.commit(second);
+		assert.equal(value, 2);
+	});
+});

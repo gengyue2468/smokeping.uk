@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import { HistoryTracker } from './history-tracker.js';
+import { refreshDeadline } from './refresh-window.js';
 import { isCancelError } from './http.js';
 import { t } from './i18n.svelte.js';
 import {
@@ -90,6 +91,7 @@ class SmokepingStore {
 	});
 
 	private loadedGeneration: string | null = null;
+	private loadedUntil = 0;
 	private historyTracker = new HistoryTracker();
 	private manifestController: AbortController | null = null;
 	private summaryController: AbortController | null = null;
@@ -113,58 +115,85 @@ class SmokepingStore {
 		this.summaryController = controller;
 		const { signal } = controller;
 		this.refreshing = true;
-		let fetchingSync = true;
+		let transaction: ReturnType<HistoryTracker['begin']> | null = null;
+		let fetchingSync = false;
 		try {
-			let sync: SmokepingSync | null = null;
-			try {
-				const metadata = await smokepingApi.getSync({ signal });
-				if (!isValidSync(metadata)) throw new Error('Invalid sync metadata');
-				sync = metadata;
-				this.syncError = false;
-			} catch (error) {
-				if (signal.aborted || isCancelError(error)) return;
-				this.syncError = true;
-			}
-			if (signal.aborted) return;
-			fetchingSync = false;
-			this.sync = sync;
-			this.syncNow = Date.now() / 1000;
-			this.lastFetchAt = Date.now();
-			if (sync?.generation && this.loadedGeneration === sync?.generation) {
-				if (manual) toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
+			for (let attempt = 0; attempt < 3; attempt++) {
+				let sync: SmokepingSync | null = null;
+				try {
+					const metadata = await smokepingApi.getSync({ signal });
+					if (!isValidSync(metadata)) throw new Error('Invalid sync metadata');
+					sync = metadata;
+					this.syncError = false;
+				} catch (error) {
+					if (signal.aborted || isCancelError(error)) return;
+					if (attempt > 0) throw error;
+					this.syncError = true;
+				}
+				if (signal.aborted) return;
+				this.sync = sync;
+				this.syncNow = Date.now() / 1000;
+				this.lastFetchAt = Date.now();
+				if (
+					sync?.generation &&
+					this.loadedGeneration === sync.generation &&
+					Date.now() < this.loadedUntil
+				) {
+					if (manual) toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
+					return;
+				}
+				this.loadingManifest = !this.manifest;
+				this.loadingSummary = !this.summary;
+				const startedAt = Date.now();
+				const [manifest, summary] = await Promise.all([
+					smokepingApi.getTargets({ signal }),
+					smokepingApi.getSummary({ signal })
+				]);
+				if (signal.aborted) return;
+				// Initial render needs the navigation tree to mount the visible charts.
+				if (!this.manifest) this.manifest = manifest;
+				transaction = this.historyTracker.begin();
+				this.refreshTick++;
+				if (!(await this.historyTracker.wait(tick, signal)))
+					throw new Error('History refresh failed');
+				if (signal.aborted) return;
+				const historyVersion = this.historyTracker.version;
+				if (sync?.generation) {
+					fetchingSync = true;
+					let current: SmokepingSync | null = null;
+					try {
+						current = await smokepingApi.getSync({ signal });
+					} catch (error) {
+						if (signal.aborted || isCancelError(error)) return;
+					}
+					if (signal.aborted) return;
+					if (!isValidSync(current) || current.generation !== sync.generation) {
+						this.historyTracker.discard(transaction);
+						transaction = null;
+						fetchingSync = false;
+						if (historyVersion !== this.historyTracker.version)
+							throw new Error('View changed during refresh');
+						if (attempt < 2) continue;
+						throw new Error('Generation changed during refresh');
+					}
+					this.sync = current;
+					fetchingSync = false;
+				}
+				if (historyVersion !== this.historyTracker.version)
+					throw new Error('View changed during refresh');
+				if (JSON.stringify(this.manifest) !== JSON.stringify(manifest)) this.manifest = manifest;
+				this.summary = summary;
+				this.historyTracker.commit(transaction);
+				transaction = null;
+				this.manifestError = null;
+				this.summaryError = null;
+				this.loadingManifest = false;
+				this.loadingSummary = false;
+				this.loadedGeneration = sync?.generation ?? null;
+				this.loadedUntil = refreshDeadline(manifest, summary, startedAt);
+				if (manual) toast.success(t('toast.updated'));
 				return;
 			}
-			this.loadingManifest = !this.manifest;
-			this.loadingSummary = !this.summary;
-			const [manifest, summary] = await Promise.all([
-				smokepingApi.getTargets({ signal }),
-				smokepingApi.getSummary({ signal })
-			]);
-			if (signal.aborted) return;
-			if (JSON.stringify(this.manifest) !== JSON.stringify(manifest)) this.manifest = manifest;
-			this.summary = summary;
-			this.manifestError = null;
-			this.summaryError = null;
-			this.loadingManifest = false;
-			this.loadingSummary = false;
-			this.refreshTick++;
-			if (!(await this.historyTracker.wait(tick, signal)))
-				throw new Error('History refresh failed');
-			if (signal.aborted) return;
-			const historyVersion = this.historyTracker.version;
-			if (sync?.generation) {
-				fetchingSync = true;
-				const current = await smokepingApi.getSync({ signal });
-				if (!isValidSync(current) || current.generation !== sync?.generation)
-					throw new Error('Generation changed during refresh');
-				if (signal.aborted) return;
-				this.sync = current;
-				fetchingSync = false;
-			}
-			if (historyVersion !== this.historyTracker.version)
-				throw new Error('View changed during refresh');
-			this.loadedGeneration = sync?.generation ?? null;
-			if (manual) toast.success(t('toast.updated'));
 		} catch (err) {
 			if (signal.aborted || isCancelError(err)) return;
 			this.loadedGeneration = null;
@@ -173,6 +202,7 @@ class SmokepingStore {
 			if (!this.summary) this.summaryError = t('toast.refreshFailed');
 			if (manual) toast.error(t('toast.refreshFailed'));
 		} finally {
+			if (transaction) this.historyTracker.discard(transaction);
 			if (!signal.aborted) {
 				this.refreshing = false;
 				this.loadingManifest = false;
