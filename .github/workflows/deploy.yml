@@ -149,8 +149,15 @@ jobs:
 
           if [ "$DEPLOY_FRONTEND" = "true" ]; then
             : "${FRONTEND_DIR:?WEB_FRONTEND_DIR must be set}"
-            ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "mkdir -p '$FRONTEND_DIR'"
-            rsync -az --delete -e "ssh $SSH_OPTS" dist/frontend/ "$SSH_USER@$SSH_HOST:$FRONTEND_DIR/"
+            ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "mkdir -p '$FRONTEND_DIR/_app/immutable'"
+            # Upload hashed immutable chunks first without --delete so active tabs never 404 on old chunks
+            if [ -d dist/frontend/_app/immutable ]; then
+              rsync -az -e "ssh $SSH_OPTS" dist/frontend/_app/immutable/ "$SSH_USER@$SSH_HOST:$FRONTEND_DIR/_app/immutable/"
+            fi
+            # Sync entrypoints and non-immutable files atomically after chunks are in place
+            rsync -az --delete --exclude='_app/immutable/' -e "ssh $SSH_OPTS" dist/frontend/ "$SSH_USER@$SSH_HOST:$FRONTEND_DIR/"
+            # Prune immutable chunks older than 7 days to keep disk usage bounded
+            ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" "find '$FRONTEND_DIR/_app/immutable' -type f -mtime +7 -delete"
           fi
 
           if [ "$DEPLOY_BACKEND" = "true" ]; then

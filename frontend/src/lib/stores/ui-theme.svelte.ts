@@ -1,5 +1,6 @@
 import { siteConfig, type UiTheme } from '../config/index.js';
 import { getThemeDescriptor, type ThemeBundle } from '../themes/index.js';
+import { toast } from './toast.svelte.js';
 
 class UiThemeLoader {
 	bundle = $state<ThemeBundle | null>(null);
@@ -60,6 +61,9 @@ class UiThemeLoader {
 				}
 			}
 			this.error = err instanceof Error ? err.message : 'Failed to load theme';
+			if (this.bundle) {
+				toast.error(this.error);
+			}
 			return null;
 		}
 	}

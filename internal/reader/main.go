@@ -18,21 +18,7 @@ import (
 )
 
 func handler(e *reader) http.Handler {
-	workers := make(chan struct{}, 4)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/v1/summary" {
-			select {
-			case workers <- struct{}{}:
-				defer func() { <-workers }()
-			case <-r.Context().Done():
-				return
-			default:
-				w.Header().Set("Cache-Control", "no-store")
-				w.Header().Set("Retry-After", "1")
-				http.Error(w, "reader busy", http.StatusServiceUnavailable)
-				return
-			}
-		}
 		if r.Method != "GET" {
 			w.Header().Set("Allow", "GET")
 			w.Header().Set("Cache-Control", "no-store")

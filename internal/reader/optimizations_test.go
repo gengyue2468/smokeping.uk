@@ -126,6 +126,10 @@ func TestTargetsCachePersistsWithinGenerationAndExpiresInDirectMode(t *testing.T
 
 func TestStreamingHistoryDownsamplingCFs(t *testing.T) {
 	e, root := fixture(t)
+	db := "step = 300\npings = 2\nAVERAGE 0.5 1 2000\nMIN 0.5 1 2000\nMAX 0.5 1 2000\n"
+	if err := os.WriteFile(filepath.Join(root, "config/Database"), []byte(db), 0644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "data/Group/Site.rrd"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}

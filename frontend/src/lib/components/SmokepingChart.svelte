@@ -61,7 +61,7 @@
 	const isSingleSmokeMode = $derived(activeSeries.length === 1);
 
 	const structureKey = $derived(
-		`${themeBundle?.id ?? ''}|${theme.isDark}|${preferences.font}|${yScale}|${height}|${i18n.locale}|${activeSeries.map((s) => s.source).join(',')}`
+		`${themeBundle?.id ?? ''}|${theme.isDark}|${preferences.font}|${yScale}|${height}|${i18n.locale}|${history.target}|${history.end - history.start}|${history.cf}|${activeSeries.map((s) => `${s.source}:${sourceMap.get(s.source)?.color ?? ''}`).join(',')}`
 	);
 
 	function destroyChart() {
