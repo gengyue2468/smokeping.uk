@@ -115,15 +115,22 @@ class SmokepingStore {
 		this.refreshing = true;
 		let fetchingSync = true;
 		try {
-			const sync = await smokepingApi.getSync({ signal });
-			if (!isValidSync(sync)) throw new Error('Invalid sync metadata');
+			let sync: SmokepingSync | null = null;
+			try {
+				const metadata = await smokepingApi.getSync({ signal });
+				if (!isValidSync(metadata)) throw new Error('Invalid sync metadata');
+				sync = metadata;
+				this.syncError = false;
+			} catch (error) {
+				if (signal.aborted || isCancelError(error)) return;
+				this.syncError = true;
+			}
 			if (signal.aborted) return;
 			fetchingSync = false;
 			this.sync = sync;
-			this.syncError = false;
 			this.syncNow = Date.now() / 1000;
 			this.lastFetchAt = Date.now();
-			if (sync.generation && this.loadedGeneration === sync.generation) {
+			if (sync?.generation && this.loadedGeneration === sync?.generation) {
 				if (manual) toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
 				return;
 			}
@@ -145,10 +152,10 @@ class SmokepingStore {
 				throw new Error('History refresh failed');
 			if (signal.aborted) return;
 			const historyVersion = this.historyTracker.version;
-			if (sync.generation) {
+			if (sync?.generation) {
 				fetchingSync = true;
 				const current = await smokepingApi.getSync({ signal });
-				if (!isValidSync(current) || current.generation !== sync.generation)
+				if (!isValidSync(current) || current.generation !== sync?.generation)
 					throw new Error('Generation changed during refresh');
 				if (signal.aborted) return;
 				this.sync = current;
@@ -156,7 +163,7 @@ class SmokepingStore {
 			}
 			if (historyVersion !== this.historyTracker.version)
 				throw new Error('View changed during refresh');
-			this.loadedGeneration = sync.generation ?? null;
+			this.loadedGeneration = sync?.generation ?? null;
 			if (manual) toast.success(t('toast.updated'));
 		} catch (err) {
 			if (signal.aborted || isCancelError(err)) return;

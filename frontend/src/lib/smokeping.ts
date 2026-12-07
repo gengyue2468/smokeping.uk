@@ -1,3 +1,4 @@
+import { historyRequest } from './history-requests.js';
 import type { AxiosRequestConfig } from 'axios';
 import { http } from './http.js';
 
@@ -166,9 +167,9 @@ export const smokepingApi = {
 		if (params.points !== undefined) query.points = params.points;
 		if (params.cf !== undefined) query.cf = params.cf;
 
-		return http.get<SmokepingHistory>('/smokeping/history', {
-			...config,
-			params: query
-		});
+		return historyRequest(
+			() => http.get<SmokepingHistory>('/smokeping/history', { ...config, params: query }),
+			config?.signal as AbortSignal | undefined
+		);
 	}
 };
