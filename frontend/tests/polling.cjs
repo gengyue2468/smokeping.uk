@@ -14,7 +14,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		heldHistory = null;
 	let failHistory = false,
 		syncRequests = 0,
-		failSummary = false;
+		failSummary = false,
+		failSync = false;
 	const manifest = {
 		version: 1,
 		step: 300,
@@ -46,6 +47,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		let data;
 		if (u.pathname.endsWith('/sync')) {
 			syncRequests++;
+			if (failSync) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
 			data = { version: 1, completedAt, generation };
 			if (holdSync) {
 				const pending = holdSync;
@@ -191,6 +193,64 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	if (history.length < legacyCount + 2)
 		throw Error('legacy server did not refresh on each request');
 
+	generation = '2'.repeat(32);
+	await refresh();
+	failSync = true;
+	const beforeFallback = history.length;
+	await refresh();
+	if (history.length <= beforeFallback) throw Error('lost sync did not reload direct-mode data');
+	const fallbackState = await page.evaluate(async () => {
+		const store = (await import('/src/lib/smokeping.svelte.ts')).smokepingStore;
+		return { syncError: store.syncError, manifest: !!store.manifest, summary: !!store.summary };
+	});
+	if (!fallbackState.syncError || !fallbackState.manifest || !fallbackState.summary)
+		throw Error('lost sync did not retain direct-mode data');
+	await page.reload({ waitUntil: 'networkidle' });
+	const initialFallback = await page.evaluate(async () => {
+		const store = (await import('/src/lib/smokeping.svelte.ts')).smokepingStore;
+		return { syncError: store.syncError, manifest: !!store.manifest, summary: !!store.summary };
+	});
+	if (!initialFallback.syncError || !initialFallback.manifest || !initialFallback.summary)
+		throw Error('initial sync failure did not load direct-mode data');
+
+	console.log('direct-mode fallback passed');
+	await page.evaluate(async () => {
+		const { historyRequest, retryDelay } = await import('/src/lib/history-requests.ts');
+		const { HttpError } = await import('/src/lib/http.ts');
+		if (
+			retryDelay('2', 0, 0) !== 2000 ||
+			retryDelay('Thu, 01 Jan 1970 00:00:02 GMT', 0, 0) !== 2000 ||
+			retryDelay('invalid', 1, 0) !== 500
+		)
+			throw Error('Retry-After parsing failed');
+		let active = 0,
+			maximum = 0,
+			attempts = 0;
+		await Promise.all(
+			Array.from({ length: 12 }, () =>
+				historyRequest(async () => {
+					active++;
+					maximum = Math.max(maximum, active);
+					await new Promise((resolve) => setTimeout(resolve, 10));
+					active--;
+				})
+			)
+		);
+		if (maximum !== 3) throw Error('History concurrency limit failed');
+		await historyRequest(async () => {
+			if (++attempts === 1) throw new HttpError({ message: 'busy', status: 503, retryAfter: '0' });
+		});
+		if (attempts !== 2) throw Error('History retry failed');
+		attempts = 0;
+		try {
+			await historyRequest(async () => {
+				attempts++;
+				throw new HttpError({ message: 'busy', status: 503, retryAfter: '60' });
+			});
+		} catch {}
+		if (attempts !== 1) throw Error('Retry-After exceeded wait bound');
+	});
+	console.log('history scheduler checks passed');
 	await browser.close();
 })().catch((err) => {
 	console.error(err);
