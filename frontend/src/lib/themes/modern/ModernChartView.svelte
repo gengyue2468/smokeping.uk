@@ -36,6 +36,17 @@
 	const chartId = $derived(decodeURIComponent(page.params.id ?? 'loss'));
 	const selectedSourceId = $derived(page.url.searchParams.get('source'));
 
+	$effect(() => {
+		const id = chartId;
+		const source = selectedSourceId;
+		const range = selectedRange;
+		return smokepingStore.registerHistoryPlan((_manifest, summary) =>
+			(summary.charts[id] ?? [])
+				.filter((entry) => !source || entry.source === source)
+				.map((entry) => ({ target: entry.target, sources: [entry.source], range }))
+		);
+	});
+
 	const chartDefs = $derived.by<SmokepingChartDef[]>(() => {
 		const defs = smokepingStore.manifest?.presentation.charts ?? [];
 		return [...defs].sort((a, b) => compareChartIds(a.id, b.id));

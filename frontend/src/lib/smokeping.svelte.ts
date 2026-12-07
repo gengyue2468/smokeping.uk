@@ -12,6 +12,9 @@ import {
 } from './navigation.js';
 import {
 	smokepingApi,
+	installPreparedHistory,
+	clearPreparedHistory,
+	type SmokepingHistoryParams,
 	type SmokepingManifest,
 	type SmokepingSample,
 	type SmokepingSource,
@@ -101,6 +104,21 @@ class SmokepingStore {
 	});
 
 	private loadedGeneration: string | null = null;
+	private historyPlan:
+		((manifest: SmokepingManifest, summary: SmokepingSummary) => SmokepingHistoryParams[]) | null =
+		null;
+	private planVersion = 0;
+
+	registerHistoryPlan(
+		plan: (manifest: SmokepingManifest, summary: SmokepingSummary) => SmokepingHistoryParams[]
+	) {
+		this.historyPlan = plan;
+		this.planVersion++;
+		return () => {
+			if (this.historyPlan === plan) this.historyPlan = null;
+			this.planVersion++;
+		};
+	}
 	private loadedUntil = 0;
 	private historyTracker = new HistoryTracker();
 	private manifestController: AbortController | null = null;
@@ -162,12 +180,28 @@ class SmokepingStore {
 					smokepingApi.getSummary({ signal })
 				]);
 				if (signal.aborted) return;
-				if (
+				const topologyChanged = Boolean(
 					(this.manifest && JSON.stringify(this.manifest) !== JSON.stringify(manifest)) ||
 					(this.summary && !sameChartTopology(this.summary, summary))
-				) {
+				);
+				const planVersion = this.planVersion;
+				let prepared: Array<
+					[SmokepingHistoryParams, Awaited<ReturnType<typeof smokepingApi.getHistory>>]
+				> = [];
+				if (topologyChanged && this.historyPlan) {
+					clearPreparedHistory();
+					const requests = this.historyPlan(manifest, summary);
+					prepared = await Promise.all(
+						requests.map(async (params) => [
+							params,
+							await smokepingApi.getHistory(params, { signal })
+						])
+					);
+				} else if (topologyChanged) {
 					throw new Error('Changed chart topology requires a fresh page load');
 				}
+				if (signal.aborted || planVersion !== this.planVersion)
+					throw new Error('View changed during refresh');
 				// Initial render needs the navigation tree to mount the visible charts.
 				if (!this.manifest) this.manifest = manifest;
 				transaction = this.historyTracker.begin();
@@ -200,10 +234,14 @@ class SmokepingStore {
 				}
 				if (historyVersion !== this.historyTracker.version)
 					throw new Error('View changed during refresh');
+				if (planVersion !== this.planVersion) throw new Error('View changed during refresh');
+				installPreparedHistory(prepared);
 				if (JSON.stringify(this.manifest) !== JSON.stringify(manifest)) this.manifest = manifest;
 				this.summary = summary;
 				this.historyTracker.commit(transaction);
 				transaction = null;
+				await tick();
+				clearPreparedHistory();
 				this.manifestError = null;
 				this.summaryError = null;
 				this.loadingManifest = false;
