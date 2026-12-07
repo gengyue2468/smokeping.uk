@@ -15,7 +15,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	let failHistory = false,
 		syncRequests = 0,
 		failSummary = false,
-		failSync = false;
+		failSync = false,
+		flipSync = 0;
 	const manifest = {
 		version: 1,
 		step: 300,
@@ -49,6 +50,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 			syncRequests++;
 			if (failSync) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
 			data = { version: 1, completedAt, generation };
+			if (flipSync > 0) {
+				flipSync--;
+				generation = generation === 'a'.repeat(32) ? 'b'.repeat(32) : 'a'.repeat(32);
+			}
 			if (holdSync) {
 				const pending = holdSync;
 				holdSync = null;
@@ -58,7 +63,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		} else if (u.pathname.endsWith('/targets')) data = manifest;
 		else if (u.pathname.endsWith('/summary')) {
 			if (failSummary) return route.fulfill({ status: 500, json: { error: 'unavailable' } });
-			data = { version: 1, generatedAt: 123, samples: [], charts: {} };
+			data = {
+				version: 1,
+				generatedAt: Math.floor(Date.now() / 1000),
+				marker: generation,
+				samples: [],
+				charts: {}
+			};
 		} else {
 			history.push(u.search);
 			if (holdHistory) {
@@ -105,11 +116,22 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	await refresh();
 	await page.waitForTimeout(1000);
 	if (history.length !== 1) throw Error('same generation refetched history');
+
 	console.log('same', history);
+	await page.evaluate(() => {
+		window.__realNow = Date.now;
+		Date.now = () => window.__realNow() + 31000;
+	});
+	await refresh();
+	await page.evaluate(() => {
+		Date.now = window.__realNow;
+	});
+	if (history.length !== 2) throw Error('same generation did not refresh after time window');
+	console.log('same generation time window passed');
 	generation = 'b'.repeat(32);
 	await refresh();
 	await page.waitForTimeout(1000);
-	if (history.length !== 2) throw Error('new generation history count: ' + history.length);
+	if (history.length !== 3) throw Error('new generation history count: ' + history.length);
 	console.log('new', history);
 	await page.evaluate(async () => {
 		let m = await import('/src/lib/store.svelte.ts');
@@ -193,6 +215,29 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	if (history.length < legacyCount + 2)
 		throw Error('legacy server did not refresh on each request');
 
+	generation = '3'.repeat(32);
+	flipSync = 1;
+	const beforeFlip = history.length;
+	await refresh(true);
+	if (history.length < beforeFlip + 2) throw Error('generation flip did not retry');
+	let observed = await page.evaluate(async () => {
+		const store = (await import('/src/lib/smokeping.svelte.ts')).smokepingStore;
+		return { loaded: store.loadedGeneration, summary: store.summary.marker };
+	});
+	if (observed.loaded !== generation || observed.summary !== generation)
+		throw Error('generation flip did not converge');
+	const previousSummary = observed.summary;
+	generation = '3'.repeat(32);
+	flipSync = 6;
+	const beforeChurn = history.length;
+	await refresh(true);
+	observed = await page.evaluate(async () => {
+		const store = (await import('/src/lib/smokeping.svelte.ts')).smokepingStore;
+		return { loaded: store.loadedGeneration, summary: store.summary.marker };
+	});
+	if (history.length !== beforeChurn + 3 || observed.loaded || observed.summary !== previousSummary)
+		throw Error('continuous generation churn was not bounded or preserved old summary');
+	console.log('generation retry checks passed');
 	generation = '2'.repeat(32);
 	await refresh();
 	failSync = true;
@@ -250,7 +295,20 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		} catch {}
 		if (attempts !== 1) throw Error('Retry-After exceeded wait bound');
 	});
+
 	console.log('history scheduler checks passed');
+	await page.evaluate(async () => {
+		const { refreshDeadline } = await import('/src/lib/refresh-window.ts');
+		const manifest = { step: 300, targets: [{ id: 'x', step: 300 }] };
+		const sample = { target: 'x', updatedAt: 100, stale: false, available: true };
+		const summary = { generatedAt: 995, samples: [sample] };
+		if (refreshDeadline(manifest, summary, 1000000) !== 1001000) throw Error('stale boundary');
+		sample.stale = true;
+		if (refreshDeadline(manifest, summary, 1000000) !== 1025000) throw Error('cache age boundary');
+		summary.generatedAt = 1190;
+		if (refreshDeadline(manifest, summary, 1199000) !== 1200000) throw Error('history boundary');
+	});
+	console.log('refresh window checks passed');
 	await browser.close();
 })().catch((err) => {
 	console.error(err);

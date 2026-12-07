@@ -318,3 +318,33 @@ func TestNativeMinMax(t *testing.T) {
 		}
 	}
 }
+
+func TestSummaryCacheExpiresAtStaleBoundary(t *testing.T) {
+	e, root := fixture(t)
+	if err := os.WriteFile(filepath.Join(root, "data/Group/Site.rrd"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeRRD{}
+	e.rrd = fake
+	now := time.Unix(fixedTime+890, 0)
+	e.now = func() time.Time { return now }
+	first, tag, err := e.respond("/v1/summary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	samples := decode(t, first)["samples"].([]any)
+	if samples[0].(map[string]any)["stale"] != false {
+		t.Fatal("sample already stale")
+	}
+	count := fake.calls
+	now = time.Unix(fixedTime+900, 0)
+	_, tag2, err := e.respond("/v1/summary")
+	if err != nil || tag2 != tag || fake.calls != count {
+		t.Fatal("cache expired early", err)
+	}
+	now = time.Unix(fixedTime+901, 0)
+	last, tag3, err := e.respond("/v1/summary")
+	if err != nil || tag3 == tag || fake.calls == count || decode(t, last)["samples"].([]any)[0].(map[string]any)["stale"] != true {
+		t.Fatal("stale boundary not reflected", err)
+	}
+}

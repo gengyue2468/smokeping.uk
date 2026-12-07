@@ -158,8 +158,7 @@
 			)
 			.then((data) => {
 				if (controller.signal.aborted) return;
-				history = data;
-				tracked.finish(true);
+				tracked.finish(true, () => (history = data));
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err) || controller.signal.aborted) return;

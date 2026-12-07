@@ -631,6 +631,22 @@ func (e *reader) compute(view *reader, key, path string, q url.Values, fingerpri
 			e.lru.Remove(el)
 		}
 		until := started.Add(30 * time.Second)
+		if path == "/v1/summary" {
+			for _, sample := range result.(M)["samples"].([]M) {
+				stamp, ok := sample["updatedAt"].(int64)
+				if !ok || sample["stale"].(bool) {
+					continue
+				}
+				node := view.byID[sample["target"].(string)]
+				if node == nil {
+					continue
+				}
+				boundary := time.Unix(stamp+3*node.Step+1, 0)
+				if boundary.After(started) && boundary.Before(until) {
+					until = boundary
+				}
+			}
+		}
 		if path == "/v1/history" && !q.Has("end") {
 			if node := view.byID[q.Get("target")]; node != nil {
 				step := node.Step
