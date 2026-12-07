@@ -176,6 +176,10 @@ func TestGenerationPinAndCache(t *testing.T) {
 	if err = os.Rename(filepath.Join(root, "next"), filepath.Join(root, "current")); err != nil {
 		t.Fatal(err)
 	}
+	updated, _, err := e.respond("/v1/targets")
+	if err != nil || !strings.Contains(string(updated), "Second") {
+		t.Fatalf("new generation while old request active: %s %v", updated, err)
+	}
 	f, err := os.Open(lock)
 	if err != nil {
 		t.Fatal(err)
@@ -187,6 +191,12 @@ func TestGenerationPinAndCache(t *testing.T) {
 	close(reader.resume)
 	if err = <-done; err != nil {
 		t.Fatal(err)
+	}
+	e.mu.RLock()
+	_, oldCached := e.cache["/v1/summary?"]
+	e.mu.RUnlock()
+	if oldCached {
+		t.Fatal("old generation response polluted current cache")
 	}
 	for _, path := range reader.paths {
 		if !strings.HasPrefix(path, g1+string(os.PathSeparator)) {
