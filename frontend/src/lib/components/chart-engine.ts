@@ -1,7 +1,11 @@
 import uPlot from 'uplot';
 import type { Locale } from '../config/index.js';
 import { resolveSourceLabel } from '../config/index.js';
-import type { SmokepingHistory, SmokepingHistorySeries, SmokepingSource } from '../api/smokeping.js';
+import type {
+	SmokepingHistory,
+	SmokepingHistorySeries,
+	SmokepingSource
+} from '../api/smokeping.js';
 import type { FontStack } from '../stores/store.svelte.js';
 import { HKT_TIMEZONE, formatHktAxisTicks } from '../utils/time.js';
 
