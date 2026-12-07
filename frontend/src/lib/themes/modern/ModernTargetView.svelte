@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { TransitionConfig } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Skeleton, SkeletonBox } from 'skullet/svelte';
@@ -8,26 +7,39 @@
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import {
 		appState,
 		appStore,
 		formatHktDateTime,
 		getProbeTerms,
 		i18n,
-		isCancelError,
 		preferences,
 		resolveSourceLabel,
 		resolveTargetLabel,
-		smokepingApi,
 		smokepingStore,
 		t,
 		targetHref,
 		toast,
-		type SmokepingHistory,
-		type SmokepingHistorySeries,
 		type SmokepingRange,
 		type SmokepingSource
 	} from '#lib';
+	import {
+		SMOKEPING_RANGES as RANGES,
+		collapseFade,
+		formatMsNum,
+		formatPercent,
+		formatStep,
+		sourceBadgeStyle as badgeStyleForColor
+	} from '#lib/utils/ui.js';
+	import {
+		computeP95,
+		formatResolutionLabel,
+		formatSamplesLabel,
+		resolveActiveSource,
+		resolveLastSampleUpdatedAt,
+		resolveSelectedRange
+	} from './target-helpers.js';
 
 	interface Props {
 		targetId: string;
@@ -35,22 +47,10 @@
 
 	let { targetId }: Props = $props();
 
-	const RANGES: Array<{ id: SmokepingRange; label: string }> = [
-		{ id: '3h', label: '3h' },
-		{ id: '10h', label: '10h' },
-		{ id: '30h', label: '30h' },
-		{ id: '10d', label: '10d' },
-		{ id: '360d', label: '360d' }
-	];
-
-	function isValidRange(val: string | null): val is SmokepingRange {
-		return val === '3h' || val === '10h' || val === '30h' || val === '10d' || val === '360d';
-	}
-
-	let history = $state<SmokepingHistory | null>(null);
-	let loading = $state(true);
-	let error = $state<string | null>(null);
-	let reloadNonce = $state(0);
+	const loader = new HistoryLoader();
+	const history = $derived(loader.history);
+	const loading = $derived(loader.loading);
+	const error = $derived(loader.error);
 	let copied = $state(false);
 	let copyTimer: ReturnType<typeof setTimeout> | null = null;
 	let chartHeight = $state(360);
@@ -96,26 +96,17 @@
 			.filter((s): s is SmokepingSource => s !== undefined);
 	});
 
-	const selectedRange = $derived.by<SmokepingRange>(() => {
-		const param = page.url.searchParams.get('range');
-		if (isValidRange(param)) return param;
-		const preferred = appState.state.preferredRange;
-		return isValidRange(preferred) ? preferred : '3h';
-	});
+	const selectedRange = $derived<SmokepingRange>(
+		resolveSelectedRange(page.url.searchParams.get('range'), appState.state.preferredRange)
+	);
 
-	const activeSource = $derived.by<string>(() => {
-		const param = page.url.searchParams.get('source');
-		if (param === 'all') return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
-		if (param && targetSources.some((s) => s.id === param)) return param;
-
-		const preferred = appState.state.preferredSource;
-		if (preferred === 'all') {
-			return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
-		}
-		if (preferred && targetSources.some((s) => s.id === preferred)) return preferred;
-
-		return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
-	});
+	const activeSource = $derived<string>(
+		resolveActiveSource(
+			page.url.searchParams.get('source'),
+			appState.state.preferredSource,
+			targetSources
+		)
+	);
 
 	const requestedSourceIds = $derived<string[]>(
 		activeSource === 'all' ? targetSources.map((s) => s.id) : [activeSource]
@@ -133,63 +124,11 @@
 		void goto(targetHref(targetId, { source, range }), { replace: true });
 	}
 
-	$effect(() => {
-		void reloadNonce;
-		void smokepingStore.refreshTick;
-		const currentTarget = targetId;
-		const sources = requestedSourceIds;
-		const range = selectedRange;
-
-		if (!currentTarget || sources.length === 0) return;
-
-		const controller = new AbortController();
-		const tracked = smokepingStore.trackHistory();
-		loading = true;
-		error = null;
-
-		smokepingApi
-			.getHistory(
-				{
-					target: currentTarget,
-					sources,
-					range
-				},
-				{ signal: controller.signal }
-			)
-			.then((data) => {
-				if (controller.signal.aborted) return;
-				tracked.finish(true, () => (history = data));
-			})
-			.catch((err: unknown) => {
-				if (isCancelError(err) || controller.signal.aborted) return;
-				tracked.finish(false);
-				error = err instanceof Error ? err.message : t('chart.loadFailed');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) {
-					loading = false;
-				}
-			});
-
-		return () => {
-			controller.abort();
-			tracked.cancel();
-		};
-	});
-
-	function formatMsNum(value: number | null | undefined): string {
-		if (value === null || value === undefined || Number.isNaN(value)) return '—';
-		if (value < 10) return value.toFixed(2);
-		if (value < 100) return value.toFixed(1);
-		return String(Math.round(value));
-	}
-
-	function formatPercent(value: number | null | undefined): string {
-		if (value === null || value === undefined || Number.isNaN(value)) return '—';
-		if (value === 0) return '0%';
-		if (value >= 10) return `${Math.round(value)}%`;
-		return `${value.toFixed(1)}%`;
-	}
+	loader.watch(() => ({
+		target: targetId,
+		sources: requestedSourceIds,
+		range: selectedRange
+	}));
 
 	function sourceName(sourceId: string): string {
 		const s = smokepingStore.sourceById.get(sourceId);
@@ -201,11 +140,7 @@
 	}
 
 	function sourceBadgeStyle(sourceId: string): string {
-		const color = smokepingStore.sourceById.get(sourceId)?.color ?? null;
-		if (!color) {
-			return 'color: var(--text-secondary); background-color: var(--bg-tertiary);';
-		}
-		return `color: color-mix(in srgb, ${color} 38%, var(--text-primary)); background-color: color-mix(in srgb, ${color} 12%, var(--bg-tertiary));`;
+		return badgeStyleForColor(smokepingStore.sourceById.get(sourceId)?.color ?? null);
 	}
 
 	const sourceTabItems = $derived<TabItem[]>([
@@ -219,107 +154,19 @@
 			: null
 	);
 
-	function computeP95(series: SmokepingHistorySeries | null): number | null {
-		if (!series || series.rows.length === 0) return null;
-		const vals: number[] = [];
-		for (const row of series.rows) {
-			const med = row[0];
-			if (med !== null && !Number.isNaN(med)) vals.push(med);
-		}
-		if (vals.length === 0) return null;
-		vals.sort((a, b) => a - b);
-		const idx = Math.min(vals.length - 1, Math.ceil(0.95 * vals.length) - 1);
-		return vals[idx];
-	}
-
 	const primaryP95 = $derived(computeP95(primarySeries));
-
-	function formatStep(seconds: number | null | undefined): string {
-		if (!seconds || seconds <= 0) return '—';
-		if (seconds < 60) return `${seconds}s`;
-		if (seconds < 3600) {
-			const m = seconds / 60;
-			return Number.isInteger(m) ? `${m}m` : `${m.toFixed(1)}m`;
-		}
-		if (seconds < 86400) {
-			const h = seconds / 3600;
-			return Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`;
-		}
-		const d = seconds / 86400;
-		return Number.isInteger(d) ? `${d}d` : `${d.toFixed(1)}d`;
-	}
-
-	function formatTimestamp(unixSeconds: number | null | undefined): string {
-		return formatHktDateTime(unixSeconds);
-	}
+	const formatTimestamp = formatHktDateTime;
 
 	const activeSeriesForMeta = $derived(
 		primarySeries ?? history?.series.find((s) => s.available) ?? null
 	);
 
-	const lastSampleUpdatedAt = $derived.by<number | null>(() => {
-		if (activeSource !== 'all') {
-			return smokepingStore.sampleMap.get(`${targetId}::${activeSource}`)?.updatedAt ?? null;
-		}
-		let latest: number | null = null;
-		for (const src of targetSources) {
-			const ts = smokepingStore.sampleMap.get(`${targetId}::${src.id}`)?.updatedAt ?? null;
-			if (ts !== null && (latest === null || ts > latest)) latest = ts;
-		}
-		return latest;
-	});
+	const lastSampleUpdatedAt = $derived<number | null>(
+		resolveLastSampleUpdatedAt(targetId, activeSource, targetSources, smokepingStore.sampleMap)
+	);
 
-	const resolutionLabel = $derived.by<string>(() => {
-		if (!activeSeriesForMeta) return '—';
-		const stepText = formatStep(activeSeriesForMeta.step);
-		if (
-			activeSeriesForMeta.nativeStep &&
-			activeSeriesForMeta.step !== activeSeriesForMeta.nativeStep
-		) {
-			return t('target.resolutionAggregated', {
-				step: stepText,
-				nativeStep: formatStep(activeSeriesForMeta.nativeStep)
-			});
-		}
-		return t('target.resolutionNative', { step: stepText });
-	});
-
-	const samplesLabel = $derived.by<string>(() => {
-		if (primarySeries) {
-			const known = primarySeries.statistics.medianMs?.knownPoints ?? 0;
-			return t('target.samplesPoints', {
-				known,
-				total: primarySeries.rows.length,
-				range: selectedRange
-			});
-		}
-		if (history) {
-			const avail = history.series.filter((s) => s.available).length;
-			return t('target.samplesProbes', {
-				available: avail,
-				total: history.series.length,
-				range: selectedRange
-			});
-		}
-		return '—';
-	});
-
-	function easeOutExpo(t: number): number {
-		return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-	}
-
-	function collapseFade(node: Element): TransitionConfig {
-		const style = getComputedStyle(node);
-		const height = parseFloat(style.height);
-		const marginTop = parseFloat(style.marginTop);
-		const marginBottom = parseFloat(style.marginBottom);
-		return {
-			duration: 200,
-			easing: easeOutExpo,
-			css: (t) =>
-				`overflow: hidden; opacity: ${t}; height: ${t * height}px; margin-top: ${t * marginTop}px; margin-bottom: ${t * marginBottom}px;`
-		};
-	}
+	const resolutionLabel = $derived<string>(formatResolutionLabel(activeSeriesForMeta));
+	const samplesLabel = $derived<string>(formatSamplesLabel(primarySeries, history, selectedRange));
 </script>
 
 <div class="mx-auto {preferences.containerClass} space-y-5 pb-10">
@@ -385,90 +232,22 @@
 			transition:collapseFade
 			class="grid grid-cols-2 divide-x divide-y divide-line-subtle overflow-hidden rounded-md border border-line-subtle bg-surface-secondary/35 sm:grid-cols-4 lg:grid-cols-7 lg:divide-y-0"
 		>
-			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{t('metric.last')}</p>
-				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="56px" height="14px" radius="4px" />
-					{:else if med && med.last !== null}
-						{formatMsNum(med.last)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{t('metric.average')}</p>
-				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="56px" height="14px" radius="4px" />
-					{:else if med && med.average !== null}
-						{formatMsNum(med.average)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{t('metric.p95')}</p>
-				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="56px" height="14px" radius="4px" />
-					{:else if primaryP95 !== null}
-						{formatMsNum(primaryP95)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{t('metric.min')}</p>
-				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="56px" height="14px" radius="4px" />
-					{:else if med && med.min !== null}
-						{formatMsNum(med.min)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{t('metric.max')}</p>
-				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="56px" height="14px" radius="4px" />
-					{:else if med && med.max !== null}
-						{formatMsNum(med.max)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-3.5 py-2.5">
-				<p class="text-[11px] text-ink-muted uppercase">{t('metric.stddev')}</p>
-				<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="56px" height="14px" radius="4px" />
-					{:else if med && med.stddev !== null}
-						{formatMsNum(med.stddev)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
+			{#each [{ label: t('metric.last'), val: med?.last ?? null }, { label: t('metric.average'), val: med?.average ?? null }, { label: t('metric.p95'), val: primaryP95 }, { label: t('metric.min'), val: med?.min ?? null }, { label: t('metric.max'), val: med?.max ?? null }, { label: t('metric.stddev'), val: med?.stddev ?? null }] as stat (stat.label)}
+				<div class="px-3.5 py-2.5">
+					<p class="text-[11px] text-ink-muted uppercase">{stat.label}</p>
+					<p class="mt-1 flex h-5 items-center text-sm font-semibold text-ink tabular-nums">
+						{#if showStatSkeleton}
+							<SkeletonBox width="56px" height="14px" radius="4px" />
+						{:else if stat.val !== null}
+							{formatMsNum(stat.val)}<span class="ml-1 text-[11px] font-normal text-ink-muted">
+								ms
+							</span>
+						{:else}
+							—
+						{/if}
+					</p>
+				</div>
+			{/each}
 			<div class="px-3.5 py-2.5">
 				<p class="text-[11px] text-ink-muted uppercase">{t(probeTerms.avgLossHeaderKey)}</p>
 				<p
@@ -520,7 +299,7 @@
 					<p class="text-xs text-status-error">{error}</p>
 					<button
 						type="button"
-						onclick={() => (reloadNonce += 1)}
+						onclick={() => loader.reload()}
 						class="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1 text-xs text-ink-secondary hover:bg-surface-hover hover:text-ink"
 					>
 						<Reload class="size-3" />
@@ -674,36 +453,15 @@
 										—
 									{/if}
 								</td>
-								<td class="px-2.5 py-2 text-right text-ink-secondary">
-									{#if p95 !== null}
-										{formatMsNum(p95)}<span class="ml-0.5 text-[10px] text-ink-muted">ms</span>
-									{:else}
-										—
-									{/if}
-								</td>
-								<td class="px-2.5 py-2 text-right text-ink-secondary">
-									{#if med && med.min !== null}
-										{formatMsNum(med.min)}<span class="ml-0.5 text-[10px] text-ink-muted">ms</span>
-									{:else}
-										—
-									{/if}
-								</td>
-								<td class="px-2.5 py-2 text-right text-ink-secondary">
-									{#if med && med.max !== null}
-										{formatMsNum(med.max)}<span class="ml-0.5 text-[10px] text-ink-muted">ms</span>
-									{:else}
-										—
-									{/if}
-								</td>
-								<td class="px-2.5 py-2 text-right text-ink-secondary">
-									{#if med && med.stddev !== null}
-										{formatMsNum(med.stddev)}<span class="ml-0.5 text-[10px] text-ink-muted">
-											ms
-										</span>
-									{:else}
-										—
-									{/if}
-								</td>
+								{#each [p95, med?.min ?? null, med?.max ?? null, med?.stddev ?? null] as val, vIdx (vIdx)}
+									<td class="px-2.5 py-2 text-right text-ink-secondary">
+										{#if val !== null}
+											{formatMsNum(val)}<span class="ml-0.5 text-[10px] text-ink-muted">ms</span>
+										{:else}
+											—
+										{/if}
+									</td>
+								{/each}
 								<td class="px-3.5 py-2 text-right">
 									<span
 										class={(loss?.average ?? 0) >= 50

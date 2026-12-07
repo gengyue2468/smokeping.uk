@@ -2,8 +2,9 @@
 	import type { TransitionConfig } from 'svelte/transition';
 	import { Check, DoubleArrowRight, ArrowTopRight, Link2 } from 'svelte-radix';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
-	import ExpandIcon from '#lib/components/ExpandIcon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { easeOutExpo, fadeTransition as fadeBackdrop, formatStep } from '#lib/utils/ui.js';
 	import {
 		formatHktDateTime,
 		getProbeTerms,
@@ -48,38 +49,11 @@
 		return latest;
 	});
 
-	function formatStep(seconds: number | null | undefined): string {
-		if (!seconds || seconds <= 0) return '—';
-		if (seconds < 60) return `${seconds}s`;
-		if (seconds < 3600) {
-			const m = seconds / 60;
-			return Number.isInteger(m) ? `${m}m` : `${m.toFixed(1)}m`;
-		}
-		if (seconds < 86400) {
-			const h = seconds / 3600;
-			return Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`;
-		}
-		const d = seconds / 86400;
-		return Number.isInteger(d) ? `${d}d` : `${d.toFixed(1)}d`;
-	}
-
-	function easeOutExpo(tVal: number): number {
-		return tVal === 1 ? 1 : 1 - Math.pow(2, -10 * tVal);
-	}
-
 	function slideRight(_node: Element, params: { duration?: number } = {}): TransitionConfig {
 		return {
 			duration: params.duration ?? 220,
 			easing: easeOutExpo,
 			css: (tVal) => `transform: translateX(${(1 - tVal) * 100}%);`
-		};
-	}
-
-	function fadeBackdrop(_node: Element): TransitionConfig {
-		return {
-			duration: 180,
-			easing: easeOutExpo,
-			css: (tVal) => `opacity: ${tVal};`
 		};
 	}
 
@@ -153,7 +127,7 @@
 							aria-label={t('common.openAsFullPage')}
 							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 						>
-							<ExpandIcon class="size-3.5" />
+							<Icon name="expand" class="size-3.5" />
 						</a>
 					{/snippet}
 				</Tooltip>

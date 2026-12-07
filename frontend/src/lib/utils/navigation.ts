@@ -1,5 +1,5 @@
-import { resolveNavIcon, type NavIconKind } from './config/index.js';
-import type { SmokepingManifest, SmokepingTarget } from './smokeping.js';
+import { resolveNavIcon, type NavIconKind } from '../config/index.js';
+import type { SmokepingManifest, SmokepingTarget } from '../api/smokeping.js';
 
 export type NavId = string;
 

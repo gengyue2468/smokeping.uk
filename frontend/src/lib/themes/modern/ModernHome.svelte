@@ -3,36 +3,43 @@
 	import { page } from '$app/state';
 	import { Skeleton } from 'skullet/svelte';
 	import { Reload } from 'svelte-radix';
-	import ChartMetricIcon from '#lib/components/ChartMetricIcon.svelte';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
-	import ExpandIcon from '#lib/components/ExpandIcon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import {
 		chartHref,
-		compareChartIds,
-		formatHktDateTime,
 		getProbeTerms,
 		groupHref,
 		i18n,
 		preferences,
 		resolveChartLabel,
 		resolveGroupLabel,
-		resolveNavDisplay,
 		resolveSourceLabel,
 		resolveTargetLabel,
 		smokepingStore,
 		t,
 		targetHref,
 		type SidebarGroup,
-		type SmokepingChartDef,
-		type SmokepingChartEntry,
-		type SmokepingSample,
 		type SmokepingSource
 	} from '#lib';
+	import { formatMs, formatMsNum, formatPercent, sourceBadgeStyle } from '#lib/utils/ui.js';
+	import {
+		SAMPLE_KPI,
+		SAMPLE_MATRIX,
+		SAMPLE_RANKINGS,
+		computeHomeKpi,
+		computeRankings,
+		rankingBadgeClass,
+		sampleCellClass,
+		sampleTooltip,
+		type KpiData,
+		type MatrixData,
+		type RankingCardData
+	} from './home-data.js';
 
 	const selectedSourceId = $derived(page.url.searchParams.get('source'));
 
@@ -100,254 +107,24 @@
 		smokepingStore.sidebarGroups.filter((g) => g.navId !== 'chart')
 	);
 
-	interface KpiData {
-		targetCount: number;
-		targetBreakdown: string;
-		activeProbes: number;
-		totalProbes: number;
-		sourceCount: number;
-		globalMedianMs: number | null;
-		lossAlertCount: number;
-	}
+	const kpiData = $derived.by<KpiData | null>(() =>
+		computeHomeKpi(
+			smokepingStore.manifest,
+			smokepingStore.summary,
+			smokepingStore.navItems,
+			visibleSources.length,
+			selectedSourceId,
+			i18n.locale
+		)
+	);
 
-	const SAMPLE_KPI: KpiData = {
-		targetCount: 33,
-		targetBreakdown: '17 servers / 4 DNS / 12 NS',
-		activeProbes: 163,
-		totalProbes: 163,
-		sourceCount: 5,
-		globalMedianMs: 42.8,
-		lossAlertCount: 6
-	};
-
-	const kpiData = $derived.by<KpiData | null>(() => {
-		const manifest = smokepingStore.manifest;
-		const summary = smokepingStore.summary;
-		if (!manifest || !summary) return null;
-
-		const leafTargets = manifest.targets.filter((t) => t.sources.length > 0);
-		const sectionNavs = smokepingStore.navItems.filter((n) => !n.builtin);
-		const targetBreakdown = sectionNavs
-			.map((nav) => {
-				const count = leafTargets.filter(
-					(t) => t.id === nav.id || t.id.startsWith(`${nav.id}.`)
-				).length;
-				if (count === 0) return null;
-				const { shortLabel } = resolveNavDisplay(nav, i18n.locale);
-				return `${count} ${shortLabel}`;
-			})
-			.filter((part): part is string => part !== null)
-			.join(' / ');
-
-		const scopedSamples = selectedSourceId
-			? summary.samples.filter((s) => s.source === selectedSourceId)
-			: summary.samples;
-
-		const availableSamples = scopedSamples.filter((s) => s.available && !s.stale);
-		const medians = availableSamples
-			.map((s) => s.medianMs)
-			.filter((v): v is number => v !== null)
-			.sort((a, b) => a - b);
-
-		const globalMedianMs = medians.length > 0 ? medians[Math.floor(medians.length / 2)] : null;
-		const lossAlertCount = availableSamples.filter(
-			(s) => s.lossPercent !== null && s.lossPercent > 0
-		).length;
-
-		return {
-			targetCount: leafTargets.length,
-			targetBreakdown,
-			activeProbes: availableSamples.length,
-			totalProbes: scopedSamples.length,
-			sourceCount: visibleSources.length,
-			globalMedianMs,
-			lossAlertCount
-		};
-	});
-
-	interface RankingCardData {
-		def: SmokepingChartDef;
-		entries: SmokepingChartEntry[];
-	}
-
-	const SAMPLE_RANKINGS: RankingCardData[] = [
-		{
-			def: { id: 'loss', metric: 'loss', limit: 5, unit: 'percent', title: 'Top Packet Loss' },
-			entries: [
-				{ target: 'Servers.AsiaPacific.cn_east_sha', source: 'ca-east-yyz', value: 100 },
-				{ target: 'Servers.AsiaPacific.ap_southeast_sin_bgp_0', source: 'cn-east-sha', value: 75 },
-				{ target: 'Nameservers.Bunny.coco_bunny_net_dns', source: 'cn-east-sha', value: 60 },
-				{ target: 'Nameservers.Bunny.kiki_bunny_net_dns', source: 'cn-east-sha', value: 55 }
-			]
-		},
-		{
-			def: {
-				id: 'median',
-				metric: 'median',
-				limit: 5,
-				unit: 'ms',
-				title: 'Top Median Roundtrip Time'
-			},
-			entries: [
-				{ target: 'Servers.Europe.eu_west_rbx', source: 'ap-southeast-sin', value: 313 },
-				{ target: 'Servers.NorthAmerica.ca_east_yul', source: 'ap-southeast-sin', value: 279 },
-				{ target: 'Servers.NorthAmerica.ca_east_yul', source: 'cn-east-sha', value: 273 },
-				{ target: 'Servers.Europe.eu_central_fra', source: 'cn-east-sha', value: 260 }
-			]
-		},
-		{
-			def: { id: 'max', metric: 'max', limit: 5, unit: 'ms', title: 'Top Max Roundtrip Time' },
-			entries: [
-				{ target: 'Servers.AsiaPacific.ap_east_hkg_hkix', source: 'ap-southeast-sin', value: 572 },
-				{ target: 'Servers.Europe.eu_west_rbx', source: 'ap-southeast-sin', value: 335 },
-				{ target: 'Servers.NorthAmerica.ca_east_yul', source: 'ap-southeast-sin', value: 286 },
-				{ target: 'Servers.NorthAmerica.ca_east_yul', source: 'cn-east-sha', value: 285 }
-			]
-		},
-		{
-			def: {
-				id: 'stddev',
-				metric: 'stddev',
-				limit: 4,
-				unit: 'ms',
-				title: 'Top Standard Deviation'
-			},
-			entries: [
-				{ target: 'Servers.AsiaPacific.ap_east_hkg_hkix', source: 'ap-southeast-sin', value: 82.9 },
-				{ target: 'Nameservers.Custom.b_ns_gy_run_dns', source: 'cn-east-sha', value: 18.9 },
-				{
-					target: 'Nameservers.Cloudflare.clarissa_ns_cloudflare_com_dns',
-					source: 'ap-southeast-sin',
-					value: 16.6
-				},
-				{ target: 'Nameservers.Bunny.coco_bunny_net_dns', source: 'ap-southeast-sin', value: 15.0 }
-			]
-		}
-	];
-
-	const rankingsData = $derived.by<RankingCardData[] | null>(() => {
-		const manifest = smokepingStore.manifest;
-		const summary = smokepingStore.summary;
-		if (!manifest || !summary) return null;
-
-		const defs = [...manifest.presentation.charts].sort((a, b) => compareChartIds(a.id, b.id));
-
-		return defs.map((def) => {
-			const raw = summary.charts[def.id] ?? [];
-			const entries = selectedSourceId ? raw.filter((e) => e.source === selectedSourceId) : raw;
-			return { def, entries };
-		});
-	});
-
-	interface MatrixData {
-		sources: SmokepingSource[];
-		groups: SidebarGroup[];
-	}
-
-	const SAMPLE_MATRIX: MatrixData = {
-		sources: [
-			{ id: 'cn-east-sha', name: 'Shanghai', color: '#3b82f6' },
-			{ id: 'eu-central-nue', name: 'Nuremberg', color: '#f59e0b' },
-			{ id: 'ap-southeast-sin', name: 'Singapore', color: '#10b981' },
-			{ id: 'ap-northeast-tyo', name: 'Tokyo', color: '#8b5cf6' },
-			{ id: 'ca-east-yyz', name: 'Montreal', color: '#ec4899' }
-		],
-		groups: [
-			{
-				id: 'sample-ap',
-				navId: 'Servers',
-				label: 'Asia & Pacific',
-				items: [
-					{
-						id: 's1',
-						label: 'ap-east-hkg-hkix',
-						title: '',
-						navId: 'Servers',
-						kind: 'target',
-						targetId: 's1'
-					},
-					{
-						id: 's2',
-						label: 'ap-northeast-tyo-bgp',
-						title: '',
-						navId: 'Servers',
-						kind: 'target',
-						targetId: 's2'
-					},
-					{
-						id: 's3',
-						label: 'ap-southeast-sin-bgp-0',
-						title: '',
-						navId: 'Servers',
-						kind: 'target',
-						targetId: 's3'
-					},
-					{
-						id: 's4',
-						label: 'cn-east-sha',
-						title: '',
-						navId: 'Servers',
-						kind: 'target',
-						targetId: 's4'
-					}
-				]
-			},
-			{
-				id: 'sample-dns',
-				navId: 'PublicDNS',
-				label: 'Public DNS',
-				items: [
-					{
-						id: 'd1',
-						label: 'Cloudflare 1.1.1.1',
-						title: '',
-						navId: 'PublicDNS',
-						kind: 'target',
-						targetId: 'd1'
-					},
-					{
-						id: 'd2',
-						label: 'Google 8.8.8.8',
-						title: '',
-						navId: 'PublicDNS',
-						kind: 'target',
-						targetId: 'd2'
-					},
-					{
-						id: 'd3',
-						label: 'AliDNS 223.5.5.5',
-						title: '',
-						navId: 'PublicDNS',
-						kind: 'target',
-						targetId: 'd3'
-					}
-				]
-			}
-		]
-	};
+	const rankingsData = $derived.by<RankingCardData[] | null>(() =>
+		computeRankings(smokepingStore.manifest, smokepingStore.summary, selectedSourceId)
+	);
 
 	const matrixData = $derived<MatrixData | null>(
 		isReady ? { sources: visibleSources, groups: targetGroups } : null
 	);
-
-	function formatMsNum(value: number | null): string {
-		if (value === null) return '—';
-		if (value < 10) return value.toFixed(2);
-		if (value < 100) return value.toFixed(1);
-		return String(Math.round(value));
-	}
-
-	function formatMs(value: number | null): string {
-		if (value === null) return '—';
-		return `${formatMsNum(value)} ms`;
-	}
-
-	function formatPercent(value: number | null): string {
-		if (value === null) return '—';
-		if (value === 0) return '0%';
-		if (value >= 10) return `${Math.round(value)}%`;
-		return `${value.toFixed(1)}%`;
-	}
 
 	function targetLabel(targetId: string): string {
 		const raw =
@@ -363,40 +140,6 @@
 		};
 	}
 
-	function sourceBadgeStyle(color: string | null): string {
-		if (!color) {
-			return 'color: var(--text-secondary); background-color: var(--bg-tertiary);';
-		}
-		return `color: color-mix(in srgb, ${color} 38%, var(--text-primary)); background-color: color-mix(in srgb, ${color} 12%, var(--bg-tertiary));`;
-	}
-
-	function sampleCellClass(sample: SmokepingSample | undefined): string {
-		if (!sample || !sample.available || sample.stale) {
-			return 'text-ink-muted';
-		}
-		const loss = sample.lossPercent ?? 0;
-		if (loss >= 50) return 'bg-status-error-bg/70 text-status-error';
-		if (loss > 0) return 'bg-status-warn-bg/60 text-status-warn';
-		return 'text-ink';
-	}
-
-	function sampleTooltip(sample: SmokepingSample | undefined, sourceName: string): string {
-		if (!sample) return `${sourceName}: ${t('home.noProbeConfigured')}`;
-		if (!sample.available) return `${sourceName}: ${t('home.unavailable')}`;
-		const validPings = sample.pingsMs.filter((v): v is number => v !== null);
-		const min = validPings.length > 0 ? Math.min(...validPings) : null;
-		const max = validPings.length > 0 ? Math.max(...validPings) : null;
-		const parts = [
-			`${sourceName}`,
-			`med ${formatMs(sample.medianMs)}`,
-			min !== null && max !== null ? `range ${formatMs(min)}–${formatMs(max)}` : null,
-			`loss ${formatPercent(sample.lossPercent)}`,
-			`${t('home.sampleUpdatedAt')}: ${formatHktDateTime(sample.updatedAt, { seconds: true })}`,
-			sample.stale ? t('home.stale') : null
-		].filter(Boolean);
-		return parts.join(' / ');
-	}
-
 	const probeTabItems = $derived<TabItem[]>([
 		{ id: '__all__', label: t('common.allProbes'), count: smokepingStore.probeSources.length },
 		...smokepingStore.probeSources.map((s) => ({
@@ -404,12 +147,6 @@
 			label: resolveSourceLabel(s, i18n.locale)
 		}))
 	]);
-
-	function rankingBadgeClass(metric: SmokepingChartDef['metric'], value: number): string {
-		if (metric === 'loss' && value >= 50) return 'bg-status-error-bg/70 text-status-error';
-		if (metric === 'loss' && value > 0) return 'bg-status-warn-bg/60 text-status-warn';
-		return 'bg-surface-tertiary text-ink-secondary';
-	}
 </script>
 
 <div class="mx-auto {preferences.containerClass} space-y-7 pb-10">
@@ -523,7 +260,7 @@
 									<h3
 										class="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink"
 									>
-										<ChartMetricIcon chartId={card.def.id} />
+										<Icon metric={card.def.id} />
 										<span class="truncate">
 											{resolveChartLabel(
 												card.def.id,
@@ -541,7 +278,7 @@
 												aria-label="{t('common.expand')} {card.def.title ?? card.def.id}"
 												class="-mr-1.5 flex size-6 shrink-0 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 											>
-												<ExpandIcon class="size-3.5" />
+												<Icon name="expand" class="size-3.5" />
 											</button>
 										{/snippet}
 									</Tooltip>
@@ -636,7 +373,7 @@
 												aria-label="{t('common.expand')} {group.label}"
 												class="-mr-1.5 flex size-6 shrink-0 items-center justify-center rounded text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 											>
-												<ExpandIcon class="size-3.5" />
+												<Icon name="expand" class="size-3.5" />
 											</button>
 										{/snippet}
 									</Tooltip>

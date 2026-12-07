@@ -31,7 +31,8 @@
 						document.documentElement.dataset.font = font;
 					}
 					var uiTheme = persisted.uiTheme;
-					document.documentElement.dataset.ui = uiTheme === 'legacy' ? 'legacy' : 'modern';
+					document.documentElement.dataset.ui =
+						typeof uiTheme === 'string' && uiTheme ? uiTheme : 'modern';
 					var locale = persisted.locale;
 					if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') {
 						var langs =

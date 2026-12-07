@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight } from 'svelte-radix';
-	import { i18n, preferences, t, type FontStack, type Locale } from '#lib';
+	import { createTabsMotion } from '#lib/components/tabs-motion.js';
+	import { i18n, preferences, t } from '#lib';
 
 	export interface TabItem {
 		id: string;
@@ -54,98 +55,10 @@
 		el.scrollBy({ left: direction * step, behavior: 'smooth' });
 	}
 
-	interface MotionParams {
-		value: string;
-		signature: string;
-		font: FontStack;
-		locale: Locale;
-	}
-
-	function tabsMotion(container: HTMLDivElement, params: MotionParams) {
-		let rafId: number | null = null;
-		let currentVal = params.value;
-		let prevSignature = params.signature;
-		let prevFont = params.font;
-		let prevLocale = params.locale;
-
-		const TRANSITION =
-			'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), width 200ms cubic-bezier(0.22, 1, 0.36, 1)';
-
-		function sync(currentId: string, immediate: boolean, ensureVisible = false) {
-			const pill = container.querySelector<HTMLDivElement>('[data-tab-pill]');
-			const bar = container.querySelector<HTMLDivElement>('[data-tab-bar]');
-			const activeBtn = container.querySelector<HTMLButtonElement>(`[data-tab-id="${currentId}"]`);
-			updateScrollButtons();
-			if (!activeBtn) return;
-
-			const x = activeBtn.offsetLeft;
-			const width = activeBtn.offsetWidth;
-
-			for (const el of [pill, bar]) {
-				if (!el) continue;
-				el.style.transition = immediate ? 'none' : TRANSITION;
-				el.style.transform = `translateX(${x}px)`;
-				el.style.width = `${width}px`;
-				if (immediate) {
-					void el.offsetWidth;
-					el.style.transition = TRANSITION;
-				}
-			}
-
-			if (ensureVisible && scrollEl) {
-				const btnLeft = activeBtn.offsetLeft;
-				const btnRight = btnLeft + activeBtn.offsetWidth;
-				const viewLeft = scrollEl.scrollLeft;
-				const viewRight = viewLeft + scrollEl.clientWidth;
-				if (btnLeft < viewLeft + 28) {
-					scrollEl.scrollTo({ left: Math.max(0, btnLeft - 28), behavior: 'smooth' });
-				} else if (btnRight > viewRight - 28) {
-					scrollEl.scrollTo({
-						left: btnRight - scrollEl.clientWidth + 28,
-						behavior: 'smooth'
-					});
-				}
-			}
-		}
-
-		function scheduleSync(targetId: string, immediate: boolean) {
-			if (rafId !== null) cancelAnimationFrame(rafId);
-			rafId = requestAnimationFrame(() => {
-				rafId = null;
-				sync(targetId, immediate);
-			});
-		}
-
-		sync(params.value, true);
-
-		const ro = new ResizeObserver(() => {
-			sync(currentVal, true);
-		});
-		ro.observe(container);
-		if (scrollEl) ro.observe(scrollEl);
-
-		return {
-			update(next: MotionParams) {
-				const layoutChanged =
-					next.signature !== prevSignature || next.font !== prevFont || next.locale !== prevLocale;
-				const valueChanged = next.value !== currentVal;
-				prevSignature = next.signature;
-				prevFont = next.font;
-				prevLocale = next.locale;
-				currentVal = next.value;
-
-				if (layoutChanged) {
-					scheduleSync(next.value, true);
-				} else {
-					sync(next.value, false, valueChanged);
-				}
-			},
-			destroy() {
-				if (rafId !== null) cancelAnimationFrame(rafId);
-				ro.disconnect();
-			}
-		};
-	}
+	const tabsMotion = createTabsMotion(
+		() => scrollEl,
+		() => updateScrollButtons()
+	);
 </script>
 
 <div class="relative isolate max-w-full min-w-0 {bordered ? 'border-b border-line-subtle' : ''}">

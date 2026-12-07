@@ -1,22 +1,25 @@
 <script lang="ts">
-	import type { TransitionConfig } from 'svelte/transition';
 	import { Skeleton, SkeletonBox } from 'skullet/svelte';
 	import { Reload } from 'svelte-radix';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
+	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
+	import {
+		SMOKEPING_RANGES as RANGES,
+		collapseFade,
+		formatMsNum,
+		formatPercent
+	} from '#lib/utils/ui.js';
 	import {
 		appState,
 		appStore,
 		getProbeTerms,
 		i18n,
-		isCancelError,
 		resolveSourceLabel,
 		resolveTargetLabel,
-		smokepingApi,
 		smokepingStore,
 		t,
-		type SmokepingHistory,
 		type SmokepingRange,
 		type SmokepingSource
 	} from '#lib';
@@ -29,20 +32,12 @@
 
 	let { targetId, initialSource = null, onMetaChange }: Props = $props();
 
-	const RANGES: Array<{ id: SmokepingRange; label: string }> = [
-		{ id: '3h', label: '3h' },
-		{ id: '10h', label: '10h' },
-		{ id: '30h', label: '30h' },
-		{ id: '10d', label: '10d' },
-		{ id: '360d', label: '360d' }
-	];
-
 	let userSource = $state<string | null>(null);
 	let yScale = $state<'zero' | 'auto'>('zero');
-	let history = $state<SmokepingHistory | null>(null);
-	let loading = $state(true);
-	let error = $state<string | null>(null);
-	let reloadNonce = $state(0);
+	const loader = new HistoryLoader();
+	const history = $derived(loader.history);
+	const loading = $derived(loader.loading);
+	const error = $derived(loader.error);
 
 	const selectedRange = $derived<SmokepingRange>(appState.state.preferredRange);
 
@@ -85,79 +80,17 @@
 		onMetaChange?.({ source: activeSource, range: selectedRange });
 	});
 
-	$effect(() => {
-		void reloadNonce;
-		void smokepingStore.refreshTick;
-		const currentTarget = targetId;
-		const sources = requestedSourceIds;
-		const range = selectedRange;
-
-		if (!currentTarget || sources.length === 0) return;
-
-		const controller = new AbortController();
-		const tracked = smokepingStore.trackHistory();
-		loading = true;
-		error = null;
-
-		smokepingApi
-			.getHistory({ target: currentTarget, sources, range }, { signal: controller.signal })
-			.then((data) => {
-				if (controller.signal.aborted) return;
-				tracked.finish(true, () => (history = data));
-			})
-			.catch((err: unknown) => {
-				if (isCancelError(err) || controller.signal.aborted) return;
-				tracked.finish(false);
-				error = err instanceof Error ? err.message : t('chart.loadFailed');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) {
-					loading = false;
-				}
-			});
-
-		return () => {
-			controller.abort();
-			tracked.cancel();
-		};
-	});
+	loader.watch(() => ({
+		target: targetId,
+		sources: requestedSourceIds,
+		range: selectedRange
+	}));
 
 	const primarySeries = $derived(
 		activeSource !== 'all' && history
 			? (history.series.find((s) => s.source === activeSource) ?? null)
 			: null
 	);
-
-	function easeOutExpo(t: number): number {
-		return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-	}
-
-	function collapseFade(node: Element): TransitionConfig {
-		const style = getComputedStyle(node);
-		const height = parseFloat(style.height);
-		const marginTop = parseFloat(style.marginTop);
-		const marginBottom = parseFloat(style.marginBottom);
-		return {
-			duration: 200,
-			easing: easeOutExpo,
-			css: (t) =>
-				`overflow: hidden; opacity: ${t}; height: ${t * height}px; margin-top: ${t * marginTop}px; margin-bottom: ${t * marginBottom}px;`
-		};
-	}
-
-	function formatMsNum(value: number | null | undefined): string {
-		if (value === null || value === undefined || Number.isNaN(value)) return '—';
-		if (value < 10) return value.toFixed(2);
-		if (value < 100) return value.toFixed(1);
-		return String(Math.round(value));
-	}
-
-	function formatPercent(value: number | null | undefined): string {
-		if (value === null || value === undefined || Number.isNaN(value)) return '—';
-		if (value === 0) return '0%';
-		if (value >= 10) return `${Math.round(value)}%`;
-		return `${value.toFixed(1)}%`;
-	}
 </script>
 
 <div class="flex min-w-0 flex-col gap-3">
@@ -214,48 +147,22 @@
 			transition:collapseFade
 			class="grid grid-cols-4 divide-x divide-line-subtle overflow-hidden rounded border border-line-subtle bg-surface-secondary/35"
 		>
-			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">{t('metric.last')}</p>
-				<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="44px" height="12px" radius="4px" />
-					{:else if med && med.last !== null}
-						{formatMsNum(med.last)}<span class="ml-0.5 text-[10px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">{t('metric.avg')}</p>
-				<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="44px" height="12px" radius="4px" />
-					{:else if med && med.average !== null}
-						{formatMsNum(med.average)}<span class="ml-0.5 text-[10px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
-			<div class="px-2.5 py-1.5">
-				<p class="text-[10px] text-ink-muted uppercase">{t('metric.max')}</p>
-				<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
-					{#if showStatSkeleton}
-						<SkeletonBox width="44px" height="12px" radius="4px" />
-					{:else if med && med.max !== null}
-						{formatMsNum(med.max)}<span class="ml-0.5 text-[10px] font-normal text-ink-muted">
-							ms
-						</span>
-					{:else}
-						—
-					{/if}
-				</p>
-			</div>
+			{#each [{ label: t('metric.last'), val: med?.last ?? null }, { label: t('metric.avg'), val: med?.average ?? null }, { label: t('metric.max'), val: med?.max ?? null }] as stat (stat.label)}
+				<div class="px-2.5 py-1.5">
+					<p class="text-[10px] text-ink-muted uppercase">{stat.label}</p>
+					<p class="mt-0.5 flex h-4 items-center text-xs font-semibold text-ink tabular-nums">
+						{#if showStatSkeleton}
+							<SkeletonBox width="44px" height="12px" radius="4px" />
+						{:else if stat.val !== null}
+							{formatMsNum(stat.val)}<span class="ml-0.5 text-[10px] font-normal text-ink-muted">
+								ms
+							</span>
+						{:else}
+							—
+						{/if}
+					</p>
+				</div>
+			{/each}
 			<div class="px-2.5 py-1.5">
 				<p class="text-[10px] text-ink-muted uppercase">{t(probeTerms.shortLossHeaderKey)}</p>
 				<p
@@ -308,7 +215,7 @@
 				<p class="text-xs text-status-error">{error}</p>
 				<button
 					type="button"
-					onclick={() => (reloadNonce += 1)}
+					onclick={() => loader.reload()}
 					class="inline-flex items-center gap-1.5 rounded border border-line px-2 py-1 text-xs text-ink-secondary hover:bg-surface-hover hover:text-ink"
 				>
 					<Reload class="size-3" />

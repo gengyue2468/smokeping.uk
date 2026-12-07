@@ -1,4 +1,4 @@
-import { siteConfig } from './config/index.js';
+import { siteConfig } from '../config/index.js';
 
 export const HKT_TIMEZONE = siteConfig.timezone;
 

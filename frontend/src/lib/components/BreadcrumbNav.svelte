@@ -1,52 +1,19 @@
 <script lang="ts">
-	import type { TransitionConfig } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { NavigationMenu } from 'bits-ui';
 	import { Check, ChevronRight, MagnifyingGlass } from 'svelte-radix';
-	import ChartMetricIcon from '#lib/components/ChartMetricIcon.svelte';
-	import NavIcon from '#lib/components/NavIcon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
-	import { stripLabelPrefix, t, type NavIconKind } from '#lib';
-
-	export interface BreadcrumbRootChild {
-		id: string;
-		label: string;
-		href: string;
-		active?: boolean;
-		chartId?: string;
-	}
-
-	export interface BreadcrumbRootItem {
-		id: string;
-		label: string;
-		href: string;
-		icon: NavIconKind;
-		active?: boolean;
-		children?: BreadcrumbRootChild[];
-	}
-
-	export interface BreadcrumbRoot {
-		label: string;
-		href: string;
-		faviconSrc: string;
-		onNavigateHome?: () => void;
-		items: BreadcrumbRootItem[];
-	}
-
-	export interface BreadcrumbSibling {
-		id: string;
-		label: string;
-		href: string;
-		active: boolean;
-		chartId?: string;
-	}
-
-	export interface BreadcrumbCrumb {
-		label: string;
-		href?: string;
-		chartId?: string;
-		siblings: BreadcrumbSibling[];
-	}
+	import {
+		filterSiblings,
+		type BreadcrumbCrumb,
+		type BreadcrumbRoot,
+		type BreadcrumbRootChild,
+		type BreadcrumbRootItem,
+		type BreadcrumbSibling
+	} from '#lib/components/breadcrumb.js';
+	import { fadeTransition, scaleFadeTransition, slideFadeX } from '#lib/utils/ui.js';
+	import { t } from '#lib';
 
 	interface Props {
 		root: BreadcrumbRoot;
@@ -107,19 +74,6 @@
 		}
 	}
 
-	function filterSiblings(siblings: BreadcrumbSibling[], q: string): BreadcrumbSibling[] {
-		const term = q.trim().toLowerCase();
-		if (!term) return siblings;
-		return siblings.filter((s) => {
-			const plain = stripLabelPrefix(s.label).toLowerCase();
-			return (
-				plain.includes(term) ||
-				s.label.toLowerCase().includes(term) ||
-				s.id.toLowerCase().includes(term)
-			);
-		});
-	}
-
 	function handleInputKeydown(event: KeyboardEvent, filtered: BreadcrumbSibling[]) {
 		if (event.key === 'Escape') {
 			event.preventDefault();
@@ -132,37 +86,16 @@
 		}
 	}
 
-	function easeOutExpo(tVal: number): number {
-		return tVal === 1 ? 1 : 1 - Math.pow(2, -10 * tVal);
+	function viewportTransition(node: Element, params: { duration?: number } = {}) {
+		return scaleFadeTransition(node, { duration: params.duration ?? 140, y: -4, scale: 0.97 });
 	}
 
-	function viewportTransition(
-		_node: Element,
-		params: { duration?: number } = {}
-	): TransitionConfig {
-		return {
-			duration: params.duration ?? 140,
-			easing: easeOutExpo,
-			css: (tVal) =>
-				`opacity: ${tVal}; transform: translateY(${(1 - tVal) * -4}px) scale(${0.97 + 0.03 * tVal});`
-		};
+	function flyoutTransition(node: Element, params: { duration?: number } = {}) {
+		return slideFadeX(node, { duration: params.duration ?? 120, x: -4, scale: 0.98 });
 	}
 
-	function flyoutTransition(_node: Element, params: { duration?: number } = {}): TransitionConfig {
-		return {
-			duration: params.duration ?? 120,
-			easing: easeOutExpo,
-			css: (tVal) =>
-				`opacity: ${tVal}; transform: translateX(${(1 - tVal) * -4}px) scale(${0.98 + 0.02 * tVal});`
-		};
-	}
-
-	function contentSwap(_node: Element): TransitionConfig {
-		return {
-			duration: 120,
-			easing: easeOutExpo,
-			css: (tVal) => `opacity: ${tVal};`
-		};
+	function contentSwap(node: Element) {
+		return fadeTransition(node, { duration: 120 });
 	}
 </script>
 
@@ -227,7 +160,7 @@
 												: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
 									>
 										<span class="inline-flex min-w-0 flex-1 items-center gap-2">
-											<NavIcon icon={item.icon} class="size-3.5 shrink-0 opacity-85" />
+											<Icon nav={item.icon} class="size-3.5 shrink-0 opacity-85" />
 											<span class="truncate">{item.label}</span>
 										</span>
 										{#if hasChildren}
@@ -266,7 +199,7 @@
 												>
 													{#if child.chartId}
 														<span class="inline-flex min-w-0 flex-1 items-center gap-1.5">
-															<ChartMetricIcon chartId={child.chartId} />
+															<Icon metric={child.chartId} />
 															<span class="truncate">{child.label}</span>
 														</span>
 													{:else}
@@ -323,7 +256,7 @@
 						>
 							{#if crumb.chartId}
 								<span class="inline-flex min-w-0 items-center gap-1.5">
-									<ChartMetricIcon chartId={crumb.chartId} />
+									<Icon metric={crumb.chartId} />
 									<span class="truncate">{crumb.label}</span>
 								</span>
 							{:else}
@@ -366,7 +299,7 @@
 											>
 												{#if sib.chartId}
 													<span class="inline-flex min-w-0 flex-1 items-center gap-1.5">
-														<ChartMetricIcon chartId={sib.chartId} />
+														<Icon metric={sib.chartId} />
 														<span class="truncate">{sib.label}</span>
 													</span>
 												{:else}
@@ -388,7 +321,7 @@
 						>
 							{#if crumb.chartId}
 								<span class="inline-flex min-w-0 items-center gap-1.5">
-									<ChartMetricIcon chartId={crumb.chartId} />
+									<Icon metric={crumb.chartId} />
 									<span class="truncate">{crumb.label}</span>
 								</span>
 							{:else}
@@ -401,7 +334,7 @@
 						>
 							{#if crumb.chartId}
 								<span class="inline-flex min-w-0 items-center gap-1.5">
-									<ChartMetricIcon chartId={crumb.chartId} />
+									<Icon metric={crumb.chartId} />
 									<span class="truncate">{crumb.label}</span>
 								</span>
 							{:else}

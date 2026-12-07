@@ -1,4 +1,5 @@
 <script lang="ts">
+	import './legacy.css';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import {
@@ -6,23 +7,24 @@
 		appState,
 		appStore,
 		chartHref,
-		compareChartIds,
 		formatHktDateTime,
 		i18n,
 		pickLocalized,
 		preferences,
 		resolveChartLabel,
 		resolveGroupLabel,
-		resolveNavDisplay,
 		resolveTargetLabel,
 		siteConfig,
 		smokepingStore,
 		stripLabelPrefix,
 		t,
-		targetHref,
-		targetIdFromPathParam,
-		type SidebarGroup
+		targetHref
 	} from '#lib';
+	import {
+		buildLegacyPathCrumbs,
+		buildLegacyTreeSections,
+		type TreeSection
+	} from './shell-tree.js';
 
 	interface Props {
 		children: Snippet;
@@ -45,115 +47,20 @@
 		mobileMenuOpen = false;
 	});
 
-	interface TreeSection {
-		id: string;
-		label: string;
-		href: string;
-		isChart: boolean;
-		subgroups: SidebarGroup[];
-		flat: boolean;
-		containsActive: boolean;
-	}
+	const treeSections = $derived.by<TreeSection[]>(() =>
+		buildLegacyTreeSections(
+			smokepingStore.sidebarGroups,
+			smokepingStore.navItems,
+			smokepingStore.manifest,
+			filter,
+			pathname,
+			i18n.locale
+		)
+	);
 
-	const treeSections = $derived.by<TreeSection[]>(() => {
-		const groups = smokepingStore.sidebarGroups;
-		const navItems = smokepingStore.navItems.filter((n) => n.id !== 'home');
-		const byNav = new Map<string, SidebarGroup[]>();
-
-		for (const g of groups) {
-			const bucket = byNav.get(g.navId) ?? [];
-			bucket.push(g);
-			byNav.set(g.navId, bucket);
-		}
-
-		const term = filter.trim().toLowerCase();
-		const sections: TreeSection[] = [];
-
-		for (const nav of navItems) {
-			const rawSubs = byNav.get(nav.id) ?? [];
-			if (rawSubs.length === 0) continue;
-
-			const display = resolveNavDisplay(nav, i18n.locale);
-			const isChart = nav.id === 'chart';
-			const firstChartId = [...(smokepingStore.manifest?.presentation.charts ?? [])].sort((a, b) =>
-				compareChartIds(a.id, b.id)
-			)[0]?.id;
-
-			const filteredSubs: SidebarGroup[] = [];
-			for (const sub of rawSubs) {
-				const subLabel = resolveGroupLabel(sub.id, sub.label, i18n.locale);
-				const items = term
-					? sub.items.filter((item) => {
-							const itemLabel =
-								item.kind === 'chart' && item.chartId
-									? resolveChartLabel(item.chartId, item.label, i18n.locale)
-									: item.targetId
-										? resolveTargetLabel(item.targetId, item.label, i18n.locale)
-										: item.label;
-							const hay =
-								`${item.label} ${itemLabel} ${sub.label} ${subLabel} ${item.targetId ?? item.chartId ?? ''}`.toLowerCase();
-							return hay.includes(term);
-						})
-					: sub.items;
-
-				if (items.length > 0) {
-					filteredSubs.push({ ...sub, items });
-				}
-			}
-
-			if (filteredSubs.length === 0) continue;
-
-			const sectionHref = isChart ? chartHref(firstChartId ?? 'loss') : targetHref(nav.id);
-			const containsActive = isChart
-				? pathname.startsWith('/charts/')
-				: pathname === sectionHref || pathname.startsWith(`${sectionHref}/`);
-
-			const flat = filteredSubs.length === 1 && filteredSubs[0].id === nav.id;
-			sections.push({
-				id: nav.id,
-				label: display.label,
-				href: sectionHref,
-				isChart,
-				subgroups: filteredSubs,
-				flat,
-				containsActive
-			});
-		}
-
-		return sections;
-	});
-
-	const pathCrumbs = $derived.by<Array<{ label: string; href?: string }>>(() => {
-		const crumbs: Array<{ label: string; href?: string }> = [];
-		if (pathname.startsWith('/targets/')) {
-			const fullId = targetIdFromPathParam(pathname.slice('/targets/'.length));
-			if (!fullId) return crumbs;
-			const segments = fullId.split('.');
-			for (let i = 0; i < segments.length; i++) {
-				const id = segments.slice(0, i + 1).join('.');
-				const node = smokepingStore.targetById.get(id);
-				const isContainer = !node || node.sources.length === 0;
-				const raw = node?.menu ?? segments[i];
-				const label = stripLabelPrefix(
-					isContainer
-						? resolveGroupLabel(id, raw, i18n.locale)
-						: resolveTargetLabel(id, raw, i18n.locale)
-				);
-				crumbs.push({
-					label,
-					href: i === segments.length - 1 ? undefined : targetHref(id)
-				});
-			}
-		} else if (pathname.startsWith('/charts/')) {
-			const chartId = decodeURIComponent(pathname.slice('/charts/'.length).split('/')[0] ?? '');
-			const def = smokepingStore.manifest?.presentation.charts.find((c) => c.id === chartId);
-			crumbs.push({ label: t('sidebar.navChart'), href: chartHref(chartId || 'loss') });
-			crumbs.push({
-				label: resolveChartLabel(chartId, def?.title ?? def?.menu ?? chartId, i18n.locale)
-			});
-		}
-		return crumbs;
-	});
+	const pathCrumbs = $derived.by<Array<{ label: string; href?: string }>>(() =>
+		buildLegacyPathCrumbs(pathname, smokepingStore.manifest, smokepingStore.targetById, i18n.locale)
+	);
 
 	function toggleCollapse(key: string) {
 		appStore.getState().toggleGroupCollapsed(key);

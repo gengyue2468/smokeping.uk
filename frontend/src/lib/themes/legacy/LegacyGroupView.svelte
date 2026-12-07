@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import LegacyRangeChart from '#lib/themes/legacy/LegacyRangeChart.svelte';
+	import { formatMs as fmtMs, formatPercent as fmtPct } from '#lib/utils/ui.js';
 	import {
 		getProbeTerms,
 		i18n,
@@ -57,19 +58,6 @@
 
 	function setSource(id: string | null) {
 		void goto(targetHref(groupId, { source: id }), { replace: true });
-	}
-
-	function fmtMs(val: number | null | undefined): string {
-		if (val === null || val === undefined || Number.isNaN(val)) return '—';
-		if (val < 10) return `${val.toFixed(2)} ms`;
-		if (val < 100) return `${val.toFixed(1)} ms`;
-		return `${Math.round(val)} ms`;
-	}
-
-	function fmtPct(val: number | null | undefined): string {
-		if (val === null || val === undefined || Number.isNaN(val)) return '—';
-		if (val === 0) return '0%';
-		return val >= 10 ? `${Math.round(val)}%` : `${val.toFixed(1)}%`;
 	}
 
 	function cellStyle(sample: SmokepingSample | undefined): string {

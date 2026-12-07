@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import LegacyRangeChart from '#lib/themes/legacy/LegacyRangeChart.svelte';
+	import { resolveActiveSource } from '#lib/themes/modern/target-helpers.js';
+	import { SMOKEPING_RANGES, isValidRange } from '#lib/utils/ui.js';
 	import {
 		appState,
 		appStore,
@@ -23,11 +25,7 @@
 
 	let { targetId }: Props = $props();
 
-	const RANGES: SmokepingRange[] = ['3h', '10h', '30h', '10d', '360d'];
-
-	function isValidRange(val: string | null): val is SmokepingRange {
-		return val === '3h' || val === '10h' || val === '30h' || val === '10d' || val === '360d';
-	}
+	const RANGES: SmokepingRange[] = SMOKEPING_RANGES.map((r) => r.id);
 
 	let viewMode = $state<'stacked' | SmokepingRange>('stacked');
 	let yScale = $state<'zero' | 'auto'>('zero');
@@ -50,23 +48,13 @@
 			.filter((s): s is SmokepingSource => s !== undefined);
 	});
 
-	const activeSource = $derived.by<string>(() => {
-		const urlParam = page.url.searchParams.get('source');
-		if (urlParam === 'all') {
-			return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
-		}
-		if (urlParam && targetSources.some((s) => s.id === urlParam)) {
-			return urlParam;
-		}
-		const preferred = appState.state.preferredSource;
-		if (preferred === 'all') {
-			return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
-		}
-		if (preferred && targetSources.some((s) => s.id === preferred)) {
-			return preferred;
-		}
-		return targetSources.length > 1 ? 'all' : (targetSources[0]?.id ?? 'all');
-	});
+	const activeSource = $derived<string>(
+		resolveActiveSource(
+			page.url.searchParams.get('source'),
+			appState.state.preferredSource,
+			targetSources
+		)
+	);
 
 	const requestedSourceIds = $derived<string[]>(
 		activeSource === 'all' ? targetSources.map((s) => s.id) : [activeSource]
@@ -84,42 +72,6 @@
 			{ range: '10d', title: 'Last 10 Days' },
 			{ range: '360d', title: 'Last 360 Days' }
 		];
-	});
-
-	$effect(() => {
-		const id = targetId;
-		const mode = viewMode;
-		const requested = page.url.searchParams.get('source');
-		const preferred = appState.state.preferredSource;
-		return smokepingStore.registerHistoryPlan((manifest) => {
-			const target = manifest.targets.find((item) => item.id === id);
-			if (!target) return [];
-			const available = target.sources.filter((source) =>
-				manifest.sources.some((item) => item.id === source)
-			);
-			const choice =
-				requested === 'all'
-					? 'all'
-					: requested && available.includes(requested)
-						? requested
-						: preferred === 'all'
-							? 'all'
-							: available.includes(preferred)
-								? preferred
-								: 'all';
-			const sources = choice === 'all' ? available : [choice];
-			if (!sources.length) return [];
-			const configured = manifest.presentation.detailRanges.filter((item) =>
-				isValidRange(item.range)
-			);
-			const ranges: SmokepingRange[] =
-				mode === 'stacked'
-					? configured.length
-						? configured.map((item) => item.range)
-						: ['3h', '30h', '10d', '360d']
-					: [mode];
-			return ranges.map((range) => ({ target: id, sources, range }));
-		});
 	});
 
 	function selectSource(next: string) {

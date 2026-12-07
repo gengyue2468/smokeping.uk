@@ -1,5 +1,5 @@
 <script lang="ts">
-	import BrandIcon from '#lib/components/BrandIcon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { parseLabelPrefix } from '#lib';
 
 	interface Props {
@@ -15,7 +15,7 @@
 
 {#if parsed.icon}
 	<span class="inline-flex min-w-0 items-center gap-1.5 {className}">
-		<BrandIcon id={parsed.icon} class="{iconClass} shrink-0" />
+		<Icon brand={parsed.icon} class="{iconClass} shrink-0" />
 		<span class="truncate">{parsed.text}</span>
 	</span>
 {:else}

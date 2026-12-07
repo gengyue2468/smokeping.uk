@@ -4,7 +4,7 @@ export {
 	APP_STORAGE_KEY,
 	type AppPersistedState,
 	type AppStoreState
-} from './store.svelte.js';
+} from './stores/store.svelte.js';
 export {
 	BRAND_ICON_IDS,
 	CHART_LABELS,
@@ -43,13 +43,18 @@ export {
 	type SiteConfig,
 	type UiTheme
 } from './config/index.js';
-export { i18n, t, LOCALES, type Locale, type MessageKey } from './i18n.svelte.js';
-export { HKT_TIMEZONE, formatHktAxisTicks, formatHktDateTime, formatHktTime } from './time.js';
-export { sidePeek } from './peek.svelte.js';
-export { theme, type ResolvedTheme, type ThemeMode } from './theme.svelte.js';
-export { preferences, type FontStack } from './preferences.svelte.js';
-export { toast, type ToastItem, type ToastTone } from './toast.svelte.js';
-export { smokepingStore, type RefreshInterval } from './smokeping.svelte.js';
+export { i18n, t, LOCALES, type Locale, type MessageKey } from './stores/i18n.svelte.js';
+export {
+	HKT_TIMEZONE,
+	formatHktAxisTicks,
+	formatHktDateTime,
+	formatHktTime
+} from './utils/time.js';
+export { sidePeek } from './stores/peek.svelte.js';
+export { theme, type ResolvedTheme, type ThemeMode } from './stores/theme.svelte.js';
+export { preferences, type FontStack } from './stores/preferences.svelte.js';
+export { toast, type ToastItem, type ToastTone } from './stores/toast.svelte.js';
+export { smokepingStore, type RefreshInterval } from './stores/smokeping.svelte.js';
 export {
 	http,
 	httpClient,
@@ -57,7 +62,7 @@ export {
 	isCancelError,
 	isHttpError,
 	type HttpErrorOptions
-} from './http.js';
+} from './api/http.js';
 export {
 	smokepingApi,
 	type SmokepingArchive,
@@ -78,7 +83,7 @@ export {
 	type SmokepingStatistics,
 	type SmokepingSummary,
 	type SmokepingTarget
-} from './smokeping.js';
+} from './api/smokeping.js';
 export {
 	DEFAULT_NAV_ITEMS,
 	SAMPLE_SIDEBAR_GROUPS,
@@ -94,4 +99,4 @@ export {
 	type NavItem,
 	type SidebarGroup,
 	type SidebarItem
-} from './navigation.js';
+} from './utils/navigation.js';

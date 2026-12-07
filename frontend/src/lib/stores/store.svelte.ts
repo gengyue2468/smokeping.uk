@@ -1,7 +1,7 @@
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
-import { detectBrowserLocale, siteConfig, type Locale, type UiTheme } from './config/index.js';
-import type { SmokepingRange } from './smokeping.js';
+import { detectBrowserLocale, siteConfig, type Locale, type UiTheme } from '../config/index.js';
+import type { SmokepingRange } from '../api/smokeping.js';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type FontStack = 'mono' | 'sans' | 'serif';

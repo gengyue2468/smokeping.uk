@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { TransitionConfig } from 'svelte/transition';
 	import { Dialog as BitsDialog } from 'bits-ui';
 	import { Check, Cross2, ArrowTopRight, Link2 } from 'svelte-radix';
-	import ExpandIcon from '#lib/components/ExpandIcon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { fadeTransition as overlayTransition, scaleFadeTransition } from '#lib/utils/ui.js';
 	import { t, toast } from '#lib';
 
 	interface Props {
@@ -35,25 +35,8 @@
 		size === 'md' ? 'max-w-2xl' : size === 'xl' ? 'max-w-5xl' : 'max-w-4xl'
 	);
 
-	function easeOutExpo(t: number): number {
-		return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-	}
-
-	function overlayTransition(_node: Element, params: { duration?: number } = {}): TransitionConfig {
-		return {
-			duration: params.duration ?? 160,
-			easing: easeOutExpo,
-			css: (t) => `opacity: ${t};`
-		};
-	}
-
-	function panelTransition(_node: Element, params: { duration?: number } = {}): TransitionConfig {
-		return {
-			duration: params.duration ?? 190,
-			easing: easeOutExpo,
-			css: (t) =>
-				`opacity: ${t}; transform: translateY(${(1 - t) * 8}px) scale(${0.97 + 0.03 * t});`
-		};
+	function panelTransition(node: Element, params: { duration?: number } = {}) {
+		return scaleFadeTransition(node, { duration: params.duration ?? 190, y: 8, scale: 0.97 });
 	}
 
 	async function copyLink() {
@@ -128,7 +111,7 @@
 													aria-label={t('common.openAsFullPage')}
 													class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
 												>
-													<ExpandIcon class="size-3.5" />
+													<Icon name="expand" class="size-3.5" />
 												</a>
 											{/snippet}
 										</Tooltip>

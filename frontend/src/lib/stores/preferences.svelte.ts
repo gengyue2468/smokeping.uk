@@ -17,7 +17,6 @@ function applyUiTheme(uiTheme: UiTheme) {
 class PreferencesStore {
 	uiTheme = $derived<UiTheme>(appState.state.uiTheme);
 	uiThemeChosen = $derived<boolean>(appState.state.uiThemeChosen);
-	isLegacy = $derived<boolean>(this.uiTheme === 'legacy');
 	font = $derived<FontStack>(appState.state.font);
 	fullWidth = $derived<boolean>(appState.state.fullWidth);
 	containerClass = $derived(this.fullWidth ? 'max-w-none' : 'max-w-5xl');

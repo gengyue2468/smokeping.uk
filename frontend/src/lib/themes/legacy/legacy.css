@@ -1,0 +1,269 @@
+/* ==========================================================================
+   Legacy Theme (Faithful Official SmokePing 2.8.2 + RRDtool Classic UI)
+   ========================================================================== */
+:root[data-ui='legacy'],
+:root[data-ui='legacy'].dark {
+	color-scheme: light !important;
+	--bg-primary: #eeeeee;
+	--bg-secondary: #f5f5f5;
+	--bg-tertiary: #e6e6e6;
+	--bg-elevated: #f3f3f3;
+	--text-primary: #222222;
+	--text-secondary: #555555;
+	--text-muted: #747474;
+	--border-subtle: #d4d4d4;
+	--border-default: #afafaf;
+	--accent-soft: #cde0f5;
+	--legacy-body-bg: #eeeeee;
+	--legacy-sidebar-bg: #4c4c4c;
+	--legacy-sidebar-border: #373737;
+	--legacy-sidebar-item-bg: #232323;
+	--legacy-sidebar-item-border: #4a4a4a;
+	--legacy-sidebar-sub-bg: #343434;
+	--legacy-sidebar-text: #cccccc;
+	--legacy-sidebar-active: #67c2ef;
+	--legacy-navbar-bg: linear-gradient(#f8f8f8, #eeeeee);
+	--legacy-navbar-border: #afafaf;
+	--legacy-panel-bg: #ffffff;
+	--legacy-panel-border: #d4d4d4;
+	--legacy-panel-heading-bg: #f5f5f5;
+	--legacy-panel-heading-inset: inset 0 0 1px 1px #ffffff;
+	--legacy-text: #222222;
+	--legacy-muted: #747474;
+	--legacy-link: #333333;
+	--legacy-link-hover: #000000;
+	--legacy-row-hover: #f5f5f5;
+	--legacy-warn-bg: #fcf8e3;
+	--legacy-warn-text: #8a6d3b;
+	--legacy-err-bg: #f2dede;
+	--legacy-err-text: #a94442;
+}
+
+.legacy-shell {
+	background: var(--legacy-body-bg);
+	color: var(--legacy-text);
+	font-family:
+		'Twemoji Country Flags', 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei',
+		sans-serif;
+	font-size: 12px;
+	line-height: 1.45;
+}
+
+.legacy-shell .font-mono,
+.legacy-rrd-mono {
+	font-family:
+		'Twemoji Country Flags', 'Courier New', Courier, 'Lucida Console', 'SimSun', monospace !important;
+}
+
+.legacy-shell h1 {
+	font-size: 32px;
+	line-height: 36px;
+	font-weight: 400;
+	color: #000000;
+}
+
+.legacy-shell h2 {
+	font-size: 16px;
+	line-height: 20px;
+	font-weight: 400;
+	color: var(--legacy-text);
+}
+
+.legacy-logo-smoke {
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	font-size: 20px;
+	font-weight: 800;
+	letter-spacing: -0.04em;
+	color: #f0f0f0;
+}
+
+.legacy-logo-ping {
+	font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	font-size: 12px;
+	font-weight: 700;
+	color: #ff8c00;
+	margin-left: -1px;
+}
+
+.legacy-logo-uk {
+	font-family:
+		'Old English Text MT', 'UnifrakturMaguntia', 'Palatino Linotype', Georgia, 'Times New Roman',
+		serif;
+	font-style: italic;
+	font-weight: 900;
+	font-size: 19px;
+	letter-spacing: 0.04em;
+	color: #dcdcdc;
+	margin-left: 1px;
+}
+
+.legacy-link {
+	color: var(--legacy-link);
+	text-decoration: none;
+}
+
+.legacy-link:hover {
+	color: var(--legacy-link-hover);
+	text-decoration: underline;
+}
+
+.legacy-sidebar {
+	background: var(--legacy-sidebar-bg);
+	color: var(--legacy-sidebar-text);
+}
+
+.legacy-sidebar-header {
+	height: 50px;
+	border-bottom: 1px solid var(--legacy-sidebar-border);
+}
+
+.legacy-sidebar-input {
+	width: 100%;
+	box-sizing: border-box;
+	border: 0;
+	padding: 5px 7px;
+	border-radius: 3px;
+	background-color: var(--legacy-sidebar-item-bg);
+	color: var(--legacy-sidebar-text);
+	font-size: 12px;
+	outline: none;
+}
+
+.legacy-sidebar-input::placeholder {
+	color: #888888;
+}
+
+.legacy-sidebar-input:focus {
+	outline: 1px solid #67c2ef;
+}
+
+.legacy-menu {
+	margin: 0;
+	padding: 0 0 10px 0;
+	list-style: none;
+}
+
+.legacy-menu-item {
+	margin: 2px 10px;
+	border: 1px solid transparent;
+}
+
+.legacy-menu-item:hover,
+.legacy-menu-item.is-open,
+.legacy-menu-item.is-active {
+	border: 1px solid var(--legacy-sidebar-item-border);
+	background: var(--legacy-sidebar-item-bg);
+	color: #ffffff;
+}
+
+.legacy-menu-link {
+	color: var(--legacy-sidebar-text);
+	line-height: 2em;
+	display: block;
+	padding: 0 6px;
+	text-decoration: none;
+	font-size: 12px;
+}
+
+.legacy-menu-link:hover {
+	color: #ffffff;
+	text-decoration: none;
+}
+
+.legacy-menu-link.is-active {
+	color: var(--legacy-sidebar-active);
+}
+
+.legacy-submenu {
+	background: var(--legacy-sidebar-sub-bg);
+	padding: 4px 5px;
+	margin: 0;
+	list-style: none;
+}
+
+.legacy-navbar {
+	height: 50px;
+	border-bottom: 1px solid var(--legacy-navbar-border);
+	background: var(--legacy-navbar-bg);
+	box-shadow: 0 3px 1px -1px rgba(0, 0, 0, 0.05);
+	text-shadow: 0 1px 1px rgba(255, 255, 255, 0.9);
+	color: var(--legacy-text);
+}
+
+.legacy-panel {
+	border: 1px solid var(--legacy-panel-border);
+	box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.1);
+	background: var(--legacy-panel-bg);
+}
+
+.legacy-panel-heading {
+	background: var(--legacy-panel-heading-bg);
+	border-bottom: 1px solid var(--legacy-panel-border);
+	box-shadow: var(--legacy-panel-heading-inset);
+	min-height: 30px;
+	padding: 0 10px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.legacy-panel-heading-title {
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 30px;
+	color: var(--legacy-text);
+}
+
+.legacy-panel-body {
+	padding: 5px;
+}
+
+/* Authentic RRDtool / Tobi Oetiker 3D raised bevel graph frame with unified 1x-PNG softness */
+.legacy-rrd-frame {
+	background: #f3f3f3;
+	border-top: 2px solid #ffffff;
+	border-left: 2px solid #ffffff;
+	border-right: 2px solid #9a9a9a;
+	border-bottom: 2px solid #9a9a9a;
+	padding: 6px 8px;
+	color: #111111;
+	-webkit-font-smoothing: none;
+	filter: blur(0.45px) contrast(1.06) saturate(0.92);
+}
+
+.legacy-rrd-watermark {
+	writing-mode: vertical-rl;
+	font-family: 'Courier New', Courier, monospace;
+	font-size: 9px;
+	letter-spacing: 0.08em;
+	color: #9e9e9e;
+	user-select: none;
+}
+
+.legacy-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+	background: var(--legacy-panel-bg);
+	color: var(--legacy-text);
+}
+
+.legacy-table th {
+	background: var(--legacy-panel-heading-bg);
+	border: 1px solid var(--legacy-panel-border);
+	padding: 4px 8px;
+	font-weight: 600;
+	color: var(--legacy-text);
+	white-space: nowrap;
+}
+
+.legacy-table td {
+	border: 1px solid var(--legacy-panel-border);
+	padding: 4px 8px;
+	white-space: nowrap;
+}
+
+.legacy-table tbody tr:hover {
+	background: var(--legacy-row-hover);
+}

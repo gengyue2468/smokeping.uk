@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import LegacyRangeChart from '#lib/themes/legacy/LegacyRangeChart.svelte';
+	import { SMOKEPING_RANGES, formatMs, formatPercent } from '#lib/utils/ui.js';
 	import {
 		appState,
 		appStore,
@@ -21,7 +22,7 @@
 		type SmokepingSource
 	} from '#lib';
 
-	const RANGES: SmokepingRange[] = ['3h', '10h', '30h', '10d', '360d'];
+	const RANGES: SmokepingRange[] = SMOKEPING_RANGES.map((r) => r.id);
 
 	const selectedRange = $derived<SmokepingRange>(appState.state.preferredRange);
 	let yScale = $state<'zero' | 'auto'>('zero');
@@ -51,16 +52,7 @@
 	}
 
 	function fmtVal(entry: SmokepingChartEntry): string {
-		if (currentDef?.unit === 'percent') {
-			return entry.value === 0
-				? '0%'
-				: entry.value >= 10
-					? `${Math.round(entry.value)}%`
-					: `${entry.value.toFixed(1)}%`;
-		}
-		if (entry.value < 10) return `${entry.value.toFixed(2)} ms`;
-		if (entry.value < 100) return `${entry.value.toFixed(1)} ms`;
-		return `${Math.round(entry.value)} ms`;
+		return currentDef?.unit === 'percent' ? formatPercent(entry.value) : formatMs(entry.value);
 	}
 </script>
 

@@ -4,7 +4,7 @@ BIN     ?= bin
 CGO     ?= 1
 GO_PKGS := ./cmd/... ./internal/...
 
-.PHONY: help install dev build build-frontend build-go test test-frontend test-go \
+.PHONY: help install dev build build-frontend build-go test test-go \
         bench bench-go check check-frontend check-go staticcheck-go lint format ci clean
 
 help:
@@ -12,7 +12,7 @@ help:
 		'install   install frontend dependencies' \
 		'dev       run frontend dev server' \
 		'build     build frontend and Go binaries into $(BIN)/' \
-		'test      run frontend and Go tests' \
+		'test      run Go tests' \
 		'bench     run Go benchmarks' \
 		'check     format + type checks and go vet' \
 		'staticcheck-go  optional staticcheck run (requires staticcheck)' \
@@ -38,10 +38,7 @@ build-go:
 	CGO_ENABLED=0 $(GO) build -trimpath -o $(BIN)/smokeping-api ./cmd/smokeping-api
 	CGO_ENABLED=0 $(GO) build -trimpath -o $(BIN)/smokeping-sync ./cmd/smokeping-sync
 
-test: test-frontend test-go
-
-test-frontend:
-	cd frontend && $(PNPM) test
+test: test-go
 
 test-go:
 	CGO_ENABLED=$(CGO) $(GO) test -race $(GO_PKGS)

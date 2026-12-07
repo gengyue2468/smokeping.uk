@@ -16,9 +16,10 @@
 		t,
 		targetHref,
 		type SidebarGroup,
-		type SmokepingSample,
 		type SmokepingSource
 	} from '#lib';
+	import { sampleCellClass } from './home-data.js';
+	import { formatMsNum, formatPercent } from '#lib/utils/ui.js';
 
 	interface Props {
 		groupId: string;
@@ -58,28 +59,6 @@
 
 	function setSource(id: string) {
 		void goto(targetHref(groupId, { source: id === '__all__' ? null : id }), { replace: true });
-	}
-
-	function formatMsNum(value: number | null): string {
-		if (value === null) return '—';
-		if (value < 10) return value.toFixed(2);
-		if (value < 100) return value.toFixed(1);
-		return String(Math.round(value));
-	}
-
-	function formatPercent(value: number | null): string {
-		if (value === null) return '—';
-		if (value === 0) return '0%';
-		if (value >= 10) return `${Math.round(value)}%`;
-		return `${value.toFixed(1)}%`;
-	}
-
-	function sampleCellClass(sample: SmokepingSample | undefined): string {
-		if (!sample || !sample.available || sample.stale) return 'text-ink-muted';
-		const loss = sample.lossPercent ?? 0;
-		if (loss >= 50) return 'bg-status-error-bg/70 text-status-error';
-		if (loss > 0) return 'bg-status-warn-bg/60 text-status-warn';
-		return 'text-ink';
 	}
 </script>
 

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { TransitionConfig } from 'svelte/transition';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { DropdownMenu, Tooltip as BitsTooltip } from 'bits-ui';
@@ -21,13 +20,8 @@
 	} from 'svelte-radix';
 	import faviconLight from '#lib/assets/favicon.ico';
 	import faviconDark from '#lib/assets/favicon-dark.ico';
-	import BreadcrumbNav, {
-		type BreadcrumbCrumb,
-		type BreadcrumbRoot,
-		type BreadcrumbRootChild,
-		type BreadcrumbRootItem,
-		type BreadcrumbSibling
-	} from '#lib/components/BreadcrumbNav.svelte';
+	import type { BreadcrumbCrumb, BreadcrumbRoot } from '#lib/components/breadcrumb.js';
+	import BreadcrumbNav from '#lib/components/BreadcrumbNav.svelte';
 	import CommandPalette from '#lib/components/CommandPalette.svelte';
 	import SharePopover from '#lib/components/SharePopover.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
@@ -39,29 +33,27 @@
 		activeItemIdFromPathname,
 		appState,
 		appStore,
-		chartHref,
-		compareChartIds,
 		formatHktDateTime,
 		formatHktTime,
 		i18n,
 		pickLocalized,
 		preferences,
-		resolveChartLabel,
-		resolveGroupLabel,
-		resolveNavDisplay,
-		resolveTargetLabel,
 		sidePeek,
 		siteConfig,
 		smokepingStore,
 		t,
-		targetHref,
-		targetIdFromPathParam,
 		theme,
-		type FontStack,
 		type NavId,
 		type RefreshInterval,
 		type ThemeMode
 	} from '#lib';
+	import { fadeTransition, scaleFadeTransition } from '#lib/utils/ui.js';
+	import {
+		FONT_OPTIONS,
+		SKULLET_THEME as skulletTheme,
+		buildBreadcrumbRoot,
+		buildBreadcrumbs
+	} from './shell-nav.js';
 	interface Props {
 		children: Snippet;
 	}
@@ -88,230 +80,33 @@
 		{ id: '5m', label: '5m' }
 	]);
 
-	const FONT_OPTIONS: Array<{ id: FontStack; label: string; sampleStyle: string }> = [
-		{
-			id: 'mono',
-			label: 'Mono',
-			sampleStyle: "font-family: 'IBM Plex Mono', ui-monospace, monospace;"
-		},
-		{
-			id: 'sans',
-			label: 'Sans',
-			sampleStyle: "font-family: 'IBM Plex Sans', ui-sans-serif, sans-serif;"
-		},
-		{
-			id: 'serif',
-			label: 'Serif',
-			sampleStyle: "font-family: 'IBM Plex Serif', ui-serif, Georgia, serif;"
-		}
-	];
-
 	const THEME_OPTIONS = $derived<Array<{ id: ThemeMode; label: string }>>([
 		{ id: 'system', label: t('layout.themeAuto') },
 		{ id: 'light', label: t('layout.themeLight') },
 		{ id: 'dark', label: t('layout.themeDark') }
 	]);
 
-	const skulletTheme = {
-		light: {
-			base: 'rgba(55, 53, 47, 0.08)',
-			highlight: 'rgba(55, 53, 47, 0.14)'
-		},
-		dark: {
-			base: 'rgba(255, 255, 255, 0.08)',
-			highlight: 'rgba(255, 255, 255, 0.14)'
-		},
-		animation: 'pulse' as const,
-		speed: 'slow' as const,
-		radius: '4px'
-	};
-
 	const activeItemId = $derived(activeItemIdFromPathname(page.url.pathname));
 
-	function buildTopLevelSiblings(activeId: string): BreadcrumbSibling[] {
-		const manifest = smokepingStore.manifest;
-		const items: BreadcrumbSibling[] = [];
-		if ((manifest?.presentation.charts.length ?? 0) > 0) {
-			items.push({
-				id: 'chart',
-				label: t('sidebar.navChart'),
-				href: chartHref(manifest?.presentation.charts[0]?.id ?? 'loss'),
-				active: activeId === 'chart'
-			});
-		}
-		if (manifest) {
-			for (const node of manifest.targets) {
-				if (node.parent === '' && node.id !== '') {
-					items.push({
-						id: node.id,
-						label: resolveGroupLabel(node.id, node.menu, i18n.locale),
-						href: targetHref(node.id),
-						active: activeId === node.id
-					});
-				}
-			}
-		}
-		return items;
-	}
+	const breadcrumbs = $derived.by<BreadcrumbCrumb[]>(() =>
+		buildBreadcrumbs(
+			page.url.pathname,
+			smokepingStore.manifest,
+			smokepingStore.targetById,
+			i18n.locale
+		)
+	);
 
-	const breadcrumbs = $derived.by<BreadcrumbCrumb[]>(() => {
-		const pathname = page.url.pathname;
-		const manifest = smokepingStore.manifest;
-
-		if (pathname.startsWith('/targets/')) {
-			const fullId = targetIdFromPathParam(pathname.slice('/targets/'.length));
-			if (!fullId) return [];
-			const segments = fullId.split('.');
-			const crumbs: BreadcrumbCrumb[] = [];
-			for (let i = 0; i < segments.length; i++) {
-				const id = segments.slice(0, i + 1).join('.');
-				const targetNode = smokepingStore.targetById.get(id);
-				const isLast = i === segments.length - 1;
-				const isContainer = !targetNode || targetNode.sources.length === 0;
-				const rawLabel = targetNode?.menu ?? segments[i];
-				const label = isContainer
-					? resolveGroupLabel(id, rawLabel, i18n.locale)
-					: resolveTargetLabel(id, rawLabel, i18n.locale);
-				const siblings: BreadcrumbSibling[] =
-					i === 0
-						? buildTopLevelSiblings(id)
-						: manifest
-							? manifest.targets
-									.filter(
-										(n) => n.parent === (targetNode?.parent ?? segments.slice(0, i).join('.'))
-									)
-									.map((n) => ({
-										id: n.id,
-										label:
-											n.sources.length === 0
-												? resolveGroupLabel(n.id, n.menu, i18n.locale)
-												: resolveTargetLabel(n.id, n.menu, i18n.locale),
-										href: targetHref(n.id),
-										active: n.id === id
-									}))
-							: [];
-
-				crumbs.push({
-					label,
-					href: isLast ? undefined : targetHref(id),
-					siblings
-				});
-			}
-			return crumbs;
-		}
-
-		if (pathname.startsWith('/charts/')) {
-			const chartId = decodeURIComponent(pathname.slice('/charts/'.length).split('/')[0] ?? '');
-			const sortedCharts = [...(manifest?.presentation.charts ?? [])].sort((a, b) =>
-				compareChartIds(a.id, b.id)
-			);
-			const def = sortedCharts.find((c) => c.id === chartId);
-			const chartSiblings: BreadcrumbSibling[] = sortedCharts.map((c) => ({
-				id: c.id,
-				label: resolveChartLabel(c.id, c.title ?? c.menu ?? c.id, i18n.locale),
-				href: chartHref(c.id),
-				active: c.id === chartId,
-				chartId: c.id
-			}));
-			return [
-				{
-					label: t('sidebar.navChart'),
-					href: chartHref(chartId || 'loss'),
-					siblings: buildTopLevelSiblings('chart')
-				},
-				{
-					label: resolveChartLabel(chartId, def?.title ?? def?.menu ?? chartId, i18n.locale),
-					chartId,
-					siblings: chartSiblings
-				}
-			];
-		}
-
-		return [];
-	});
-
-	const breadcrumbRoot = $derived.by<BreadcrumbRoot>(() => {
-		const pathname = page.url.pathname;
-		const manifest = smokepingStore.manifest;
-		const items: BreadcrumbRootItem[] = [];
-
-		if (manifest) {
-			const sortedCharts = [...manifest.presentation.charts].sort((a, b) =>
-				compareChartIds(a.id, b.id)
-			);
-
-			for (const nav of smokepingStore.navItems) {
-				const display = resolveNavDisplay(nav, i18n.locale);
-
-				if (nav.id === 'home') {
-					items.push({
-						id: 'home',
-						label: display.label,
-						href: '/',
-						icon: display.icon,
-						active: pathname === '/'
-					});
-					continue;
-				}
-
-				if (nav.id === 'chart') {
-					const firstChartId = sortedCharts[0]?.id ?? 'loss';
-					const children: BreadcrumbRootChild[] = sortedCharts.map((c) => {
-						const href = chartHref(c.id);
-						return {
-							id: c.id,
-							label: resolveChartLabel(c.id, c.title ?? c.menu ?? c.id, i18n.locale),
-							href,
-							active: pathname === href,
-							chartId: c.id
-						};
-					});
-					items.push({
-						id: 'chart',
-						label: display.label,
-						href: chartHref(firstChartId),
-						icon: display.icon,
-						active: pathname.startsWith('/charts/'),
-						children
-					});
-					continue;
-				}
-
-				const sectionHref = targetHref(nav.id);
-				const children: BreadcrumbRootChild[] = manifest.targets
-					.filter((n) => n.parent === nav.id)
-					.map((n) => {
-						const href = targetHref(n.id);
-						return {
-							id: n.id,
-							label:
-								n.sources.length === 0
-									? resolveGroupLabel(n.id, n.menu, i18n.locale)
-									: resolveTargetLabel(n.id, n.menu, i18n.locale),
-							href,
-							active: pathname === href || pathname.startsWith(`${href}/`)
-						};
-					});
-
-				items.push({
-					id: nav.id,
-					label: display.label,
-					href: sectionHref,
-					icon: display.icon,
-					active: pathname === sectionHref || pathname.startsWith(`${sectionHref}/`),
-					children
-				});
-			}
-		}
-
-		return {
-			label: siteConfig.title,
-			href: '/',
-			faviconSrc: theme.isDark ? faviconDark : faviconLight,
-			onNavigateHome: () => smokepingStore.setNav('home'),
-			items
-		};
-	});
+	const breadcrumbRoot = $derived.by<BreadcrumbRoot>(() =>
+		buildBreadcrumbRoot(
+			page.url.pathname,
+			smokepingStore.manifest,
+			smokepingStore.navItems,
+			i18n.locale,
+			theme.isDark ? faviconDark : faviconLight,
+			() => smokepingStore.setNav('home')
+		)
+	);
 
 	const updatedTimeFull = $derived(formatHktTime(smokepingStore.summary?.generatedAt));
 	const syncWarning = $derived(
@@ -363,17 +158,8 @@
 		}
 	}
 
-	function easeOutExpo(t: number): number {
-		return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-	}
-
-	function menuTransition(_node: Element, params: { duration?: number } = {}): TransitionConfig {
-		return {
-			duration: params.duration ?? 140,
-			easing: easeOutExpo,
-			css: (t) =>
-				`opacity: ${t}; transform: translateY(${(1 - t) * -4}px) scale(${0.96 + 0.04 * t});`
-		};
+	function menuTransition(node: Element, params: { duration?: number } = {}) {
+		return scaleFadeTransition(node, { duration: params.duration ?? 140, y: -4, scale: 0.96 });
 	}
 
 	function cancelPeekTimer() {
@@ -398,12 +184,8 @@
 		}, 160);
 	}
 
-	function backdropFade(_node: Element): TransitionConfig {
-		return {
-			duration: 180,
-			easing: easeOutExpo,
-			css: (t) => `opacity: ${t};`
-		};
+	function backdropFade(node: Element) {
+		return fadeTransition(node, { duration: 180 });
 	}
 
 	function toggleSidebar() {

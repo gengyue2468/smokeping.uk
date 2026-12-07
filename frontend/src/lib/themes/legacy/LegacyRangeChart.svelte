@@ -1,15 +1,14 @@
 <script lang="ts">
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
+	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
+	import { formatMs } from '#lib/utils/ui.js';
 	import {
 		formatHktDateTime,
 		getProbeTerms,
 		i18n,
-		isCancelError,
 		resolveSourceLabel,
-		smokepingApi,
 		smokepingStore,
 		t,
-		type SmokepingHistory,
 		type SmokepingRange,
 		type SmokepingSource
 	} from '#lib';
@@ -42,10 +41,10 @@
 		onScaleChange
 	}: Props = $props();
 
-	let history = $state<SmokepingHistory | null>(null);
-	let loading = $state(true);
-	let error = $state<string | null>(null);
-	let reloadNonce = $state(0);
+	const loader = new HistoryLoader();
+	const history = $derived(loader.history);
+	const loading = $derived(loader.loading);
+	const error = $derived(loader.error);
 
 	const target = $derived(smokepingStore.targetById.get(targetId) ?? null);
 	const probeTerms = $derived(getProbeTerms(probe));
@@ -56,50 +55,15 @@
 		return map;
 	});
 
-	$effect(() => {
-		void reloadNonce;
-		void smokepingStore.refreshTick;
-		const currentTarget = targetId;
-		const reqSources = sourceIds;
-		const currentRange = range;
-		if (!currentTarget || reqSources.length === 0) return;
-
-		const controller = new AbortController();
-		const tracked = smokepingStore.trackHistory();
-		loading = true;
-		error = null;
-
-		smokepingApi
-			.getHistory(
-				{ target: currentTarget, sources: reqSources, range: currentRange },
-				{ signal: controller.signal }
-			)
-			.then((data) => {
-				if (controller.signal.aborted) return;
-				tracked.finish(true, () => (history = data));
-			})
-			.catch((err: unknown) => {
-				if (isCancelError(err) || controller.signal.aborted) return;
-				tracked.finish(false);
-				error = err instanceof Error ? err.message : t('chart.loadFailed');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) {
-					loading = false;
-				}
-			});
-
-		return () => {
-			controller.abort();
-			tracked.cancel();
-		};
-	});
+	loader.watch(() => ({
+		target: targetId,
+		sources: sourceIds,
+		range
+	}));
 
 	function fmtMs(val: number | null | undefined): string {
 		if (val === null || val === undefined || Number.isNaN(val)) return '  —  ';
-		if (val < 10) return `${val.toFixed(2)} ms`;
-		if (val < 100) return `${val.toFixed(1)} ms`;
-		return `${Math.round(val)} ms`;
+		return formatMs(val);
 	}
 
 	function fmtPct(val: number | null | undefined): string {
@@ -161,7 +125,7 @@
 						]
 					</span>
 				{/if}
-				<button type="button" onclick={() => (reloadNonce += 1)} class="legacy-link cursor-pointer">
+				<button type="button" onclick={() => loader.reload()} class="legacy-link cursor-pointer">
 					[{t('layout.refreshNow')}]
 				</button>
 			</div>
@@ -177,7 +141,7 @@
 						<span>{error}</span>
 						<button
 							type="button"
-							onclick={() => (reloadNonce += 1)}
+							onclick={() => loader.reload()}
 							class="legacy-link cursor-pointer"
 						>
 							[{t('common.retry')}]

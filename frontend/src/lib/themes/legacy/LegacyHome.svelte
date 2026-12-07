@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 	import {
 		chartHref,
-		compareChartIds,
 		getProbeTerms,
 		groupHref,
 		i18n,
@@ -19,6 +18,8 @@
 		type SmokepingSample,
 		type SmokepingSource
 	} from '#lib';
+	import { computeHomeKpi, computeRankings } from '#lib/themes/modern/home-data.js';
+	import { formatMs as fmtMs, formatPercent as fmtPct } from '#lib/utils/ui.js';
 
 	const selectedSourceId = $derived(page.url.searchParams.get('source'));
 
@@ -31,62 +32,33 @@
 	const targetGroups = $derived(smokepingStore.sidebarGroups.filter((g) => g.navId !== 'chart'));
 
 	const stats = $derived.by(() => {
-		const manifest = smokepingStore.manifest;
-		const summary = smokepingStore.summary;
-		if (!manifest || !summary) return null;
-
-		const leafTargets = manifest.targets.filter((tItem) => tItem.sources.length > 0);
-		const scoped = selectedSourceId
-			? summary.samples.filter((s) => s.source === selectedSourceId)
-			: summary.samples;
-		const available = scoped.filter((s) => s.available && !s.stale);
-		const medians = available
-			.map((s) => s.medianMs)
-			.filter((v): v is number => v !== null)
-			.sort((a, b) => a - b);
-		const lossAlerts = available.filter((s) => (s.lossPercent ?? 0) > 0).length;
-
+		const kpi = computeHomeKpi(
+			smokepingStore.manifest,
+			smokepingStore.summary,
+			smokepingStore.navItems,
+			visibleSources.length,
+			selectedSourceId,
+			i18n.locale
+		);
+		if (!kpi) return null;
 		return {
-			targetCount: leafTargets.length,
-			availableCount: available.length,
-			totalChecks: scoped.length,
-			medianMs: medians.length > 0 ? medians[Math.floor(medians.length / 2)] : null,
-			lossAlerts
+			targetCount: kpi.targetCount,
+			availableCount: kpi.activeProbes,
+			totalChecks: kpi.totalProbes,
+			medianMs: kpi.globalMedianMs,
+			lossAlerts: kpi.lossAlertCount
 		};
 	});
 
-	const rankings = $derived.by(() => {
-		const manifest = smokepingStore.manifest;
-		const summary = smokepingStore.summary;
-		if (!manifest || !summary) return [];
-
-		return [...manifest.presentation.charts]
-			.sort((a, b) => compareChartIds(a.id, b.id))
-			.map((def) => {
-				const list = summary.charts[def.id] ?? [];
-				const entries = selectedSourceId ? list.filter((e) => e.source === selectedSourceId) : list;
-				return { def, entries };
-			});
-	});
+	const rankings = $derived(
+		computeRankings(smokepingStore.manifest, smokepingStore.summary, selectedSourceId) ?? []
+	);
 
 	function setSource(id: string | null) {
 		const url = new URL(page.url.href);
 		if (id) url.searchParams.set('source', id);
 		else url.searchParams.delete('source');
 		void goto(`${url.pathname}${url.search}`, { replace: true });
-	}
-
-	function fmtMs(val: number | null | undefined): string {
-		if (val === null || val === undefined || Number.isNaN(val)) return '—';
-		if (val < 10) return `${val.toFixed(2)} ms`;
-		if (val < 100) return `${val.toFixed(1)} ms`;
-		return `${Math.round(val)} ms`;
-	}
-
-	function fmtPct(val: number | null | undefined): string {
-		if (val === null || val === undefined || Number.isNaN(val)) return '—';
-		if (val === 0) return '0%';
-		return val >= 10 ? `${Math.round(val)}%` : `${val.toFixed(1)}%`;
 	}
 
 	function cellStyle(sample: SmokepingSample | undefined): string {

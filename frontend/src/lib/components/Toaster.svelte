@@ -1,20 +1,10 @@
 <script lang="ts">
-	import type { TransitionConfig } from 'svelte/transition';
 	import { CheckCircled, Cross2, ExclamationTriangle, InfoCircled } from 'svelte-radix';
+	import { scaleFadeTransition } from '#lib/utils/ui.js';
 	import { toast } from '#lib';
 
-	function easeOutExpo(t: number): number {
-		return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-	}
-
-	function toastTransition(_node: Element, params: { duration?: number } = {}): TransitionConfig {
-		const duration = params.duration ?? 200;
-		return {
-			duration,
-			easing: easeOutExpo,
-			css: (t) =>
-				`opacity: ${t}; transform: translateY(${(1 - t) * 12}px) scale(${0.96 + 0.04 * t});`
-		};
+	function toastTransition(node: Element, params: { duration?: number } = {}) {
+		return scaleFadeTransition(node, { duration: params.duration ?? 200, y: 12, scale: 0.96 });
 	}
 </script>
 

@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SkeletonBox } from 'skullet/svelte';
-	import ChartMetricIcon from '#lib/components/ChartMetricIcon.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import RankingChartCard from '#lib/components/RankingChartCard.svelte';
 	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
 	import {
@@ -35,17 +35,6 @@
 
 	const chartId = $derived(decodeURIComponent(page.params.id ?? 'loss'));
 	const selectedSourceId = $derived(page.url.searchParams.get('source'));
-
-	$effect(() => {
-		const id = chartId;
-		const source = selectedSourceId;
-		const range = selectedRange;
-		return smokepingStore.registerHistoryPlan((_manifest, summary) =>
-			(summary.charts[id] ?? [])
-				.filter((entry) => !source || entry.source === source)
-				.map((entry) => ({ target: entry.target, sources: [entry.source], range }))
-		);
-	});
 
 	const chartDefs = $derived.by<SmokepingChartDef[]>(() => {
 		const defs = smokepingStore.manifest?.presentation.charts ?? [];
@@ -86,7 +75,7 @@
 <div class="mx-auto {preferences.containerClass} space-y-5 pb-10">
 	<section class="flex flex-wrap items-baseline justify-between gap-2">
 		<h1 class="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
-			<ChartMetricIcon {chartId} class="size-4" />
+			<Icon metric={chartId} class="size-4" />
 			<span>{currentTitle}</span>
 		</h1>
 		<div class="flex items-center gap-3">

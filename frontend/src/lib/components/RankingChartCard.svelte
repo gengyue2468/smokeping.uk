@@ -5,18 +5,18 @@
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
+	import { rankingBadgeClass as valueBadgeClass } from '#lib/themes/modern/home-data.js';
+	import { formatMsNum, formatPercent, sourceBadgeStyle } from '#lib/utils/ui.js';
 	import {
 		i18n,
-		isCancelError,
 		resolveSourceLabel,
 		resolveTargetLabel,
-		smokepingApi,
 		smokepingStore,
 		t,
 		targetHref,
 		type SmokepingChartDef,
 		type SmokepingChartEntry,
-		type SmokepingHistory,
 		type SmokepingRange,
 		type SmokepingSource
 	} from '#lib';
@@ -31,10 +31,10 @@
 
 	let { rank, entry, chartDef, range, yScale }: Props = $props();
 
-	let history = $state<SmokepingHistory | null>(null);
-	let loading = $state(true);
-	let error = $state<string | null>(null);
-	let reloadNonce = $state(0);
+	const loader = new HistoryLoader();
+	const history = $derived(loader.history);
+	const loading = $derived(loader.loading);
+	const error = $derived(loader.error);
 
 	const target = $derived(smokepingStore.targetById.get(entry.target) ?? null);
 	const source = $derived<SmokepingSource | null>(
@@ -43,67 +43,11 @@
 	const chartSources = $derived<SmokepingSource[]>(source ? [source] : []);
 	const href = $derived(targetHref(entry.target, { source: entry.source, range }));
 
-	$effect(() => {
-		void reloadNonce;
-		void smokepingStore.refreshTick;
-		const targetId = entry.target;
-		const sourceId = entry.source;
-		const currentRange = range;
-
-		const controller = new AbortController();
-		const tracked = smokepingStore.trackHistory();
-		loading = true;
-		error = null;
-
-		smokepingApi
-			.getHistory(
-				{ target: targetId, sources: [sourceId], range: currentRange },
-				{ signal: controller.signal }
-			)
-			.then((data) => {
-				if (controller.signal.aborted) return;
-				tracked.finish(true, () => (history = data));
-			})
-			.catch((err: unknown) => {
-				if (isCancelError(err) || controller.signal.aborted) return;
-				tracked.finish(false);
-				error = err instanceof Error ? err.message : t('chart.loadFailed');
-			})
-			.finally(() => {
-				if (!controller.signal.aborted) {
-					loading = false;
-				}
-			});
-
-		return () => {
-			controller.abort();
-			tracked.cancel();
-		};
-	});
-
-	function formatMsNum(value: number): string {
-		if (value < 10) return value.toFixed(2);
-		if (value < 100) return value.toFixed(1);
-		return String(Math.round(value));
-	}
-
-	function formatPercent(value: number): string {
-		if (value === 0) return '0%';
-		return value >= 10 ? `${Math.round(value)}%` : `${value.toFixed(1)}%`;
-	}
-
-	function sourceBadgeStyle(color: string | null | undefined): string {
-		if (!color) {
-			return 'color: var(--text-secondary); background-color: var(--bg-tertiary);';
-		}
-		return `color: color-mix(in srgb, ${color} 38%, var(--text-primary)); background-color: color-mix(in srgb, ${color} 12%, var(--bg-tertiary));`;
-	}
-
-	function valueBadgeClass(metric: SmokepingChartDef['metric'] | undefined, value: number): string {
-		if (metric === 'loss' && value >= 50) return 'bg-status-error-bg/70 text-status-error';
-		if (metric === 'loss' && value > 0) return 'bg-status-warn-bg/60 text-status-warn';
-		return 'bg-surface-tertiary text-ink-secondary';
-	}
+	loader.watch(() => ({
+		target: entry.target,
+		sources: [entry.source],
+		range
+	}));
 </script>
 
 <article class="overflow-hidden rounded-md border border-line-subtle bg-surface-secondary/25">
@@ -174,7 +118,7 @@
 				<p class="text-xs text-status-error">{error}</p>
 				<button
 					type="button"
-					onclick={() => (reloadNonce += 1)}
+					onclick={() => loader.reload()}
 					class="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1 text-xs text-ink-secondary hover:bg-surface-hover hover:text-ink"
 				>
 					<Reload class="size-3" />

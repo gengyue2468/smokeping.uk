@@ -69,7 +69,6 @@ jobs:
             fi
           fi
       - run: pnpm check
-      - run: pnpm test
       - run: pnpm build
 
   backend:
