@@ -19,6 +19,7 @@ export interface ThemeBundle {
 	GroupView: Component<{ groupId: string }>;
 	ChartView: Component;
 	TargetFallback: Component<{ mode: 'loading' | 'not-found'; targetId?: string }>;
+	ErrorView: Component<{ status: number; pathname: string; message?: string }>;
 	Preview: Component;
 }
 

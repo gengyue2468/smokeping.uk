@@ -1,7 +1,11 @@
 import uPlot from 'uplot';
 import type { Locale } from '../config/index.js';
 import { resolveSourceLabel } from '../config/index.js';
-import type { SmokepingHistory, SmokepingHistorySeries, SmokepingSource } from '../api/smokeping.js';
+import type {
+	SmokepingHistory,
+	SmokepingHistorySeries,
+	SmokepingSource
+} from '../api/smokeping.js';
 import type { FontStack } from '../stores/store.svelte.js';
 import { HKT_TIMEZONE, formatHktAxisTicks } from '../utils/time.js';
 
@@ -314,15 +318,19 @@ export function buildSmokepingChart(params: BuildChartParams): {
 		padding: [12, 22, 0, 0],
 		tzDate: (ts) => uPlot.tzDate(new Date(ts * 1e3), HKT_TIMEZONE),
 		legend: { show: false },
-		cursor: {
-			drag: { x: true, y: false, uni: 50 },
-			points: {
-				size: 6,
-				width: 1.5,
-				fill: isDark ? '#191919' : '#ffffff'
-			},
-			y: false
-		},
+		cursor: palette.showTooltip
+			? {
+					drag: { x: true, y: false, uni: 50 },
+					points: {
+						size: 6,
+						width: 1.5,
+						fill: isDark ? '#191919' : '#ffffff'
+					},
+					y: false
+				}
+			: {
+					show: false
+				},
 		scales: {
 			x: { time: true },
 			y: {

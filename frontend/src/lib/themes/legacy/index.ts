@@ -1,6 +1,7 @@
 import type { ThemeBundle } from '../index.js';
 import { LEGACY_CHART_THEME } from './chart-theme.js';
 import LegacyChartView from './LegacyChartView.svelte';
+import LegacyErrorView from './LegacyErrorView.svelte';
 import LegacyGroupView from './LegacyGroupView.svelte';
 import LegacyHome from './LegacyHome.svelte';
 import LegacyPreview from './LegacyPreview.svelte';
@@ -23,5 +24,6 @@ export const legacyTheme: ThemeBundle = {
 	GroupView: LegacyGroupView,
 	ChartView: LegacyChartView,
 	TargetFallback: LegacyTargetFallback,
+	ErrorView: LegacyErrorView,
 	Preview: LegacyPreview
 };

@@ -1,6 +1,7 @@
 import type { ThemeBundle } from '../index.js';
 import { MODERN_CHART_THEME } from './chart-theme.js';
 import ModernChartView from './ModernChartView.svelte';
+import ModernErrorView from './ModernErrorView.svelte';
 import ModernGroupView from './ModernGroupView.svelte';
 import ModernHome from './ModernHome.svelte';
 import ModernPreview from './ModernPreview.svelte';
@@ -23,5 +24,6 @@ export const modernTheme: ThemeBundle = {
 	GroupView: ModernGroupView,
 	ChartView: ModernChartView,
 	TargetFallback: ModernTargetFallback,
+	ErrorView: ModernErrorView,
 	Preview: ModernPreview
 };

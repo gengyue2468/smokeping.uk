@@ -30,7 +30,7 @@
 		type="button"
 		onclick={handleClick}
 		aria-label={t('common.openInSidePeek')}
-		class="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-line bg-surface-elevated px-1.5 text-[10px] font-medium tracking-wide whitespace-nowrap text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink active:scale-[0.97] {className}"
+		class="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-line bg-surface-elevated px-1.5 text-[10px] font-medium tracking-wide whitespace-nowrap text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-tertiary hover:text-ink active:scale-[0.97] {className}"
 		style="box-shadow: var(--shadow-sm);"
 	>
 		<Icon name="sidePeek" class="size-3" />
