@@ -392,11 +392,18 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	generation = '6'.repeat(32);
 	failHistory = true;
 	await refresh(true);
-	if (await page.getByText('New ten hours', { exact: true }).count())
+	if (await page.getByText('New ten hours (10h)', { exact: true }).count())
 		throw Error('legacy candidate published after failure');
 	failHistory = false;
+	const beforeLegacyRetry = history.length;
 	await refresh(true);
-	if (!(await page.getByText('New ten hours', { exact: true }).count()))
+	if (
+		!history
+			.slice(beforeLegacyRetry)
+			.some((query) => new URLSearchParams(query).get('range') === '10h')
+	)
+		throw Error('legacy candidate history was not retried');
+	if (!(await page.getByText('New ten hours (10h)', { exact: true }).count()))
 		throw Error('legacy candidate did not recover');
 	console.log('legacy topology recovery passed');
 	await browser.close();
