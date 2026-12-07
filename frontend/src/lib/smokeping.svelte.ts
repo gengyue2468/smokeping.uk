@@ -36,6 +36,16 @@ const syncFreshnessSeconds = parseSyncFreshnessSeconds(
 	import.meta.env.VITE_SYNC_FRESHNESS_SECONDS as string | undefined
 );
 
+// Refuse to publish an unprepared chart topology: those components only mount
+// after their manifest or ranking inputs become visible.
+function sameChartTopology(a: SmokepingSummary, b: SmokepingSummary): boolean {
+	const keys = (summary: SmokepingSummary) =>
+		Object.entries(summary.charts)
+			.map(([chart, entries]) => [chart, entries.map((entry) => [entry.target, entry.source])])
+			.sort(([left], [right]) => String(left).localeCompare(String(right)));
+	return JSON.stringify(keys(a)) === JSON.stringify(keys(b));
+}
+
 class SmokepingStore {
 	manifest = $state<SmokepingManifest | null>(null);
 	summary = $state<SmokepingSummary | null>(null);
@@ -117,6 +127,7 @@ class SmokepingStore {
 		this.refreshing = true;
 		let transaction: ReturnType<HistoryTracker['begin']> | null = null;
 		let fetchingSync = false;
+		let requireSync = false;
 		try {
 			for (let attempt = 0; attempt < 3; attempt++) {
 				let sync: SmokepingSync | null = null;
@@ -127,7 +138,7 @@ class SmokepingStore {
 					this.syncError = false;
 				} catch (error) {
 					if (signal.aborted || isCancelError(error)) return;
-					if (attempt > 0) throw error;
+					if (requireSync) throw error;
 					this.syncError = true;
 				}
 				if (signal.aborted) return;
@@ -144,12 +155,19 @@ class SmokepingStore {
 				}
 				this.loadingManifest = !this.manifest;
 				this.loadingSummary = !this.summary;
+				const firstView = !this.summary;
 				const startedAt = Date.now();
 				const [manifest, summary] = await Promise.all([
 					smokepingApi.getTargets({ signal }),
 					smokepingApi.getSummary({ signal })
 				]);
 				if (signal.aborted) return;
+				if (
+					(this.manifest && JSON.stringify(this.manifest) !== JSON.stringify(manifest)) ||
+					(this.summary && !sameChartTopology(this.summary, summary))
+				) {
+					throw new Error('Changed chart topology requires a fresh page load');
+				}
 				// Initial render needs the navigation tree to mount the visible charts.
 				if (!this.manifest) this.manifest = manifest;
 				transaction = this.historyTracker.begin();
@@ -169,6 +187,7 @@ class SmokepingStore {
 					if (signal.aborted) return;
 					if (!isValidSync(current) || current.generation !== sync.generation) {
 						this.historyTracker.discard(transaction);
+						requireSync = true;
 						transaction = null;
 						fetchingSync = false;
 						if (historyVersion !== this.historyTracker.version)
@@ -189,6 +208,15 @@ class SmokepingStore {
 				this.summaryError = null;
 				this.loadingManifest = false;
 				this.loadingSummary = false;
+				if (firstView) {
+					// Summary-dependent charts mount only after the initial render.
+					// Confirm them in a second pass before declaring the view complete.
+					this.loadedGeneration = null;
+					await tick();
+					if (signal.aborted) return;
+					if (attempt < 2) continue;
+					throw new Error('Initial view could not be confirmed');
+				}
 				this.loadedGeneration = sync?.generation ?? null;
 				this.loadedUntil = refreshDeadline(manifest, summary, startedAt);
 				if (manual) toast.success(t('toast.updated'));

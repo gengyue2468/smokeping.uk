@@ -16,7 +16,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		syncRequests = 0,
 		failSummary = false,
 		failSync = false,
-		flipSync = 0;
+		flipSync = 0,
+		retryMode = false;
+	const retriedRanges = new Set();
 	const manifest = {
 		version: 1,
 		step: 300,
@@ -72,6 +74,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 			};
 		} else {
 			history.push(u.search);
+			if (retryMode && !retriedRanges.has(u.searchParams.get('range'))) {
+				retriedRanges.add(u.searchParams.get('range'));
+				return route.fulfill({
+					status: 503,
+					headers: { 'Retry-After': '0' },
+					json: { error: 'busy' }
+				});
+			}
 			if (holdHistory) {
 				const pending = holdHistory;
 				holdHistory = null;
@@ -106,7 +116,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		{ waitUntil: 'networkidle' }
 	);
 	await page.waitForTimeout(3000);
-	if (history.length !== 1) throw Error('initial history count: ' + history.length);
+	if (history.length < 1) throw Error('initial history count: ' + history.length);
+	const initialCount = history.length;
 	console.log('initial', history);
 	const refresh = (manual = false) =>
 		page.evaluate(async (manual) => {
@@ -115,7 +126,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		}, manual);
 	await refresh();
 	await page.waitForTimeout(1000);
-	if (history.length !== 1) throw Error('same generation refetched history');
+	if (history.length !== initialCount) throw Error('same generation refetched history');
 
 	console.log('same', history);
 	await page.evaluate(() => {
@@ -126,12 +137,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	await page.evaluate(() => {
 		Date.now = window.__realNow;
 	});
-	if (history.length !== 2) throw Error('same generation did not refresh after time window');
+	if (history.length !== initialCount + 1)
+		throw Error('same generation did not refresh after time window');
 	console.log('same generation time window passed');
 	generation = 'b'.repeat(32);
 	await refresh();
 	await page.waitForTimeout(1000);
-	if (history.length !== 3) throw Error('new generation history count: ' + history.length);
+	if (history.length !== initialCount + 2)
+		throw Error('new generation history count: ' + history.length);
 	console.log('new', history);
 	await page.evaluate(async () => {
 		let m = await import('/src/lib/store.svelte.ts');
@@ -240,6 +253,28 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	console.log('generation retry checks passed');
 	generation = '2'.repeat(32);
 	await refresh();
+	const previousTargets = await page.evaluate(
+		async () =>
+			(await import('/src/lib/smokeping.svelte.ts')).smokepingStore.manifest.targets.length
+	);
+	manifest.targets.push({ ...manifest.targets[0], id: 'group.new' });
+	generation = '4'.repeat(32);
+	failHistory = true;
+	await refresh(true);
+	const retained = await page.evaluate(async () => {
+		const store = (await import('/src/lib/smokeping.svelte.ts')).smokepingStore;
+		return { count: store.manifest.targets.length, loaded: store.loadedGeneration };
+	});
+	if (
+		retained.count !== previousTargets ||
+		retained.loaded === generation ||
+		!(await page.getByText('Failed to refresh', { exact: true }).count())
+	)
+		throw Error('changed topology did not preserve the prior view');
+	manifest.targets.pop();
+	failHistory = false;
+	generation = '2'.repeat(32);
+	await refresh();
 	failSync = true;
 	const beforeFallback = history.length;
 	await refresh();
@@ -308,7 +343,48 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 		summary.generatedAt = 1190;
 		if (refreshDeadline(manifest, summary, 1199000) !== 1200000) throw Error('history boundary');
 	});
+
 	console.log('refresh window checks passed');
+	failSync = false;
+	retryMode = true;
+	await page.evaluate(async () =>
+		(await import('/src/lib/store.svelte.ts')).appStore.getState().setUiTheme('legacy')
+	);
+	await page.goto(
+		(process.env.TEST_BASE_URL || 'http://127.0.0.1:43811') + '/targets/group/target',
+		{ waitUntil: 'networkidle' }
+	);
+	await page.waitForTimeout(2000);
+	if (retriedRanges.size < 4) throw Error('legacy stacked view did not retry all chart ranges');
+	for (const range of retriedRanges) {
+		if (history.filter((query) => new URLSearchParams(query).get('range') === range).length < 2)
+			throw Error('503 did not retry ' + range);
+	}
+
+	console.log('legacy stacked 503 recovery passed');
+	retryMode = false;
+	generation = '5'.repeat(32);
+	let releaseLegacy;
+	const legacyHeld = new Promise((resolve) => (heldHistory = resolve));
+	holdHistory = new Promise((resolve) => (releaseLegacy = resolve));
+	const legacyRefresh = refresh();
+	await legacyHeld;
+	const beforeSwitch = history.length;
+	await page.evaluate(async () =>
+		(await import('/src/lib/store.svelte.ts')).appStore.getState().setPreferredSource('agent')
+	);
+	await page.waitForTimeout(500);
+	releaseLegacy();
+	await legacyRefresh;
+	await page.waitForTimeout(500);
+	const agentRanges = new Set(
+		history
+			.slice(beforeSwitch)
+			.filter((query) => query.includes('sources=agent&'))
+			.map((query) => new URLSearchParams(query).get('range'))
+	);
+	if (agentRanges.size < 4) throw Error('legacy source switch did not replace all chart requests');
+	console.log('legacy stacked cancellation passed');
 	await browser.close();
 })().catch((err) => {
 	console.error(err);
