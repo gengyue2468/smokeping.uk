@@ -86,6 +86,42 @@
 		];
 	});
 
+	$effect(() => {
+		const id = targetId;
+		const mode = viewMode;
+		const requested = page.url.searchParams.get('source');
+		const preferred = appState.state.preferredSource;
+		return smokepingStore.registerHistoryPlan((manifest) => {
+			const target = manifest.targets.find((item) => item.id === id);
+			if (!target) return [];
+			const available = target.sources.filter((source) =>
+				manifest.sources.some((item) => item.id === source)
+			);
+			const choice =
+				requested === 'all'
+					? 'all'
+					: requested && available.includes(requested)
+						? requested
+						: preferred === 'all'
+							? 'all'
+							: available.includes(preferred)
+								? preferred
+								: 'all';
+			const sources = choice === 'all' ? available : [choice];
+			if (!sources.length) return [];
+			const configured = manifest.presentation.detailRanges.filter((item) =>
+				isValidRange(item.range)
+			);
+			const ranges: SmokepingRange[] =
+				mode === 'stacked'
+					? configured.length
+						? configured.map((item) => item.range)
+						: ['3h', '30h', '10d', '360d']
+					: [mode];
+			return ranges.map((range) => ({ target: id, sources, range }));
+		});
+	});
+
 	function selectSource(next: string) {
 		appStore.getState().setPreferredSource(next);
 		const rangeParam = viewMode === 'stacked' ? null : viewMode;
