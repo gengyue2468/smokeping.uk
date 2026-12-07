@@ -51,6 +51,7 @@
 		const currentRange = range;
 
 		const controller = new AbortController();
+		const tracked = smokepingStore.trackHistory();
 		loading = true;
 		error = null;
 
@@ -60,10 +61,13 @@
 				{ signal: controller.signal }
 			)
 			.then((data) => {
+				if (controller.signal.aborted) return;
 				history = data;
+				tracked.finish(true);
 			})
 			.catch((err: unknown) => {
-				if (isCancelError(err)) return;
+				if (isCancelError(err) || controller.signal.aborted) return;
+				tracked.finish(false);
 				error = err instanceof Error ? err.message : t('chart.loadFailed');
 			})
 			.finally(() => {
@@ -72,7 +76,10 @@
 				}
 			});
 
-		return () => controller.abort();
+		return () => {
+			controller.abort();
+			tracked.cancel();
+		};
 	});
 
 	function formatMsNum(value: number): string {

@@ -7,6 +7,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	const page = await browser.newPage();
 	let generation = 'a'.repeat(32),
 		history = [];
+	let completedAt = Math.floor(Date.now() / 1000);
+	let holdSync = null,
+		heldSync = null;
+	let holdHistory = null,
+		heldHistory = null;
+	let failHistory = false,
+		syncRequests = 0,
+		failSummary = false;
 	const manifest = {
 		version: 1,
 		step: 300,
@@ -36,12 +44,28 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	await page.route('**/api/smokeping/**', async (route) => {
 		const u = new URL(route.request().url());
 		let data;
-		if (u.pathname.endsWith('/sync')) data = { version: 1, completedAt: 123, generation };
-		else if (u.pathname.endsWith('/targets')) data = manifest;
-		else if (u.pathname.endsWith('/summary'))
+		if (u.pathname.endsWith('/sync')) {
+			syncRequests++;
+			data = { version: 1, completedAt, generation };
+			if (holdSync) {
+				const pending = holdSync;
+				holdSync = null;
+				heldSync();
+				await pending;
+			}
+		} else if (u.pathname.endsWith('/targets')) data = manifest;
+		else if (u.pathname.endsWith('/summary')) {
+			if (failSummary) return route.fulfill({ status: 500, json: { error: 'unavailable' } });
 			data = { version: 1, generatedAt: 123, samples: [], charts: {} };
-		else {
+		} else {
 			history.push(u.search);
+			if (holdHistory) {
+				const pending = holdHistory;
+				holdHistory = null;
+				heldHistory();
+				await pending;
+			}
+			if (failHistory) return route.fulfill({ status: 500, json: { error: 'unavailable' } });
 			data = {
 				version: 1,
 				target: 'group.target',
@@ -53,18 +77,29 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 				series: []
 			};
 		}
-		await route.fulfill({ json: data });
+		try {
+			await route.fulfill({ json: data });
+		} catch (error) {
+			if (
+				!String(error).includes('Target closed') &&
+				!String(error).includes('Request is already handled')
+			)
+				throw error;
+		}
 	});
 	page.on('pageerror', (err) => console.log('pageerror', err.message));
-	await page.goto('http://127.0.0.1:43811/targets/group/target', { waitUntil: 'networkidle' });
+	await page.goto(
+		(process.env.TEST_BASE_URL || 'http://127.0.0.1:43811') + '/targets/group/target',
+		{ waitUntil: 'networkidle' }
+	);
 	await page.waitForTimeout(3000);
 	if (history.length !== 1) throw Error('initial history count: ' + history.length);
 	console.log('initial', history);
-	const refresh = () =>
-		page.evaluate(async () => {
+	const refresh = (manual = false) =>
+		page.evaluate(async (manual) => {
 			const m = await import('/src/lib/smokeping.svelte.ts');
-			m.smokepingStore.refreshAll(false);
-		});
+			await m.smokepingStore.refreshAll(manual);
+		}, manual);
 	await refresh();
 	await page.waitForTimeout(1000);
 	if (history.length !== 1) throw Error('same generation refetched history');
@@ -82,6 +117,80 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	if (!history.at(-1).includes('sources=agent&'))
 		throw Error('source change did not refresh history');
 	console.log('source', history);
+	await refresh(false);
+	const count = history.length;
+	const beforeSync = syncRequests;
+	await refresh(true);
+	if (history.length !== count || syncRequests !== beforeSync + 1)
+		throw Error('manual same-generation refresh did not stay lightweight');
+	if (!(await page.getByText('Already up to date', { exact: true }).count()))
+		throw Error('missing up-to-date toast');
+	completedAt = 123;
+	await refresh(true);
+	if (!(await page.getByText('Sync is overdue', { exact: true }).count()))
+		throw Error('missing overdue toast');
+	completedAt = Math.floor(Date.now() / 1000);
+	generation = 'c'.repeat(32);
+	failHistory = true;
+	await refresh(true);
+	if (!(await page.getByText('Failed to refresh', { exact: true }).count()))
+		throw Error('history failure not reported');
+	const failedCount = history.length;
+	failHistory = false;
+	await refresh(false);
+	if (history.length <= failedCount) throw Error('same generation history failure was not retried');
+	await refresh(true);
+	if (!(await page.getByText('Already up to date', { exact: true }).count()))
+		throw Error('successful retry not acknowledged');
+	generation = 'd'.repeat(32);
+	failSummary = true;
+	await refresh(true);
+	if (!(await page.getByText('Failed to refresh', { exact: true }).count()))
+		throw Error('summary failure not reported');
+	failSummary = false;
+	await refresh(true);
+	if (!(await page.getByText('Updated', { exact: true }).count()))
+		throw Error('retry did not report updated');
+	generation = '1'.repeat(32);
+	let releaseHistory;
+	const historyHeld = new Promise((resolve) => (heldHistory = resolve));
+	holdHistory = new Promise((resolve) => (releaseHistory = resolve));
+	const activeRefresh = refresh(true);
+	await historyHeld;
+	const loaded = await page.evaluate(
+		async () => (await import('/src/lib/smokeping.svelte.ts')).smokepingStore.loadedGeneration
+	);
+	if (loaded === generation) throw Error('generation confirmed before history completed');
+	await page.evaluate(async () =>
+		(await import('/src/lib/store.svelte.ts')).appStore.getState().setPreferredSource('master')
+	);
+	await page.waitForTimeout(500);
+	releaseHistory();
+	await activeRefresh;
+	if (!history.at(-1).includes('sources=master&'))
+		throw Error('source change not reflected in history');
+	generation = 'e'.repeat(32);
+	let release;
+	const held = new Promise((resolve) => (heldSync = resolve));
+	holdSync = new Promise((resolve) => (release = resolve));
+	const oldRefresh = refresh(true);
+	await held;
+	generation = 'f'.repeat(32);
+	await refresh(false);
+	release();
+	await oldRefresh;
+	const currentGeneration = await page.evaluate(
+		async () => (await import('/src/lib/smokeping.svelte.ts')).smokepingStore.sync?.generation
+	);
+	if (currentGeneration !== generation)
+		throw Error('overlapping response replaced newer generation');
+	generation = undefined;
+	const legacyCount = history.length;
+	await refresh(true);
+	await refresh(true);
+	if (history.length < legacyCount + 2)
+		throw Error('legacy server did not refresh on each request');
+
 	await browser.close();
 })().catch((err) => {
 	console.error(err);
