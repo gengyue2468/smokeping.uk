@@ -47,4 +47,4 @@
 
 每次采集尝试在标准错误输出 `snapshot transfer` 记录。`baseline_bytes` 是写入 SSH 子进程标准输入的基线字节，`application_bytes` 是从其标准输出读取的应用数据流字节，`tar_bytes` 是解压后的 tar 字节，`compression_ratio` 是前者除以后者。`rrd_bytes` 是本次已接收文件的逻辑大小，`reused_bytes` 是整文件复用字节，`delta_reused_bytes` 是块差量中从基底复制的字节，`delta_hit_ratio` 是块差量复用字节除以所有已接收 RRD 逻辑字节。文件计数分为全量、整文件复用和差量。失败时统计代表失败前已处理的部分，`capture_success` 只代表采集结果，发布仍需验证。应用层计数不包含 SSH 握手、协议、加密及网络开销，不能作为线上字节数。
 
-如果本地测量显示块签名与差量导致净开销，可给 `pull` 加 `--no-delta`，保留 gzip 和整文件复用。可复现实验与限制见 [SSH benchmark](ssh-benchmark.md)。
+如果本地测量显示块签名与差量导致净开销，可给 `pull` 加 `--no-delta`，保留 gzip 和整文件复用。相关历史测量见 PR #1。

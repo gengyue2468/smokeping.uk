@@ -8,6 +8,7 @@ import axios, {
 export interface HttpErrorOptions {
 	message: string;
 	status?: number;
+	retryAfter?: string;
 	code?: string;
 	data?: unknown;
 	isCanceled?: boolean;
@@ -16,6 +17,7 @@ export interface HttpErrorOptions {
 
 export class HttpError extends Error {
 	readonly status?: number;
+	readonly retryAfter?: string;
 	readonly code?: string;
 	readonly data?: unknown;
 	readonly isCanceled: boolean;
@@ -24,6 +26,7 @@ export class HttpError extends Error {
 		super(options.message, { cause: options.cause });
 		this.name = 'HttpError';
 		this.status = options.status;
+		this.retryAfter = options.retryAfter;
 		this.code = options.code;
 		this.data = options.data;
 		this.isCanceled = options.isCanceled ?? false;
@@ -67,11 +70,13 @@ function normalizeError(error: unknown): HttpError {
 		const axiosError = error as AxiosError;
 		const status = axiosError.response?.status;
 		const data = axiosError.response?.data;
+		const retryAfter: unknown = axiosError.response?.headers?.['retry-after'];
 		const fallback = status ? `Request failed with status ${status}` : axiosError.message;
 
 		return new HttpError({
 			message: extractErrorMessage(data, fallback || 'Network error'),
 			status,
+			retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined,
 			code: axiosError.code,
 			data,
 			isCanceled: axiosError.code === 'ERR_CANCELED',

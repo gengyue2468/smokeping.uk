@@ -1,3 +1,4 @@
+import { historyRequest } from './history-requests.js';
 import type { AxiosRequestConfig } from 'axios';
 import { http } from './http.js';
 
@@ -142,6 +143,24 @@ export interface SmokepingHistoryParams {
 	cf?: SmokepingCf;
 }
 
+const preparedHistory = new Map<string, SmokepingHistory>();
+
+function historyKey(params: SmokepingHistoryParams) {
+	return JSON.stringify({
+		...params,
+		sources: Array.isArray(params.sources) ? params.sources.join(',') : params.sources
+	});
+}
+
+export function installPreparedHistory(entries: Array<[SmokepingHistoryParams, SmokepingHistory]>) {
+	preparedHistory.clear();
+	for (const [params, data] of entries) preparedHistory.set(historyKey(params), data);
+}
+
+export function clearPreparedHistory() {
+	preparedHistory.clear();
+}
+
 export const smokepingApi = {
 	getSync(config?: AxiosRequestConfig) {
 		return http.get<SmokepingSync>('/smokeping/sync', config);
@@ -156,6 +175,12 @@ export const smokepingApi = {
 	},
 
 	getHistory(params: SmokepingHistoryParams, config?: AxiosRequestConfig) {
+		const key = historyKey(params);
+		const prepared = preparedHistory.get(key);
+		if (prepared && !config?.signal?.aborted) {
+			preparedHistory.delete(key);
+			return Promise.resolve(prepared);
+		}
 		const query: Record<string, string | number> = {
 			target: params.target,
 			sources: Array.isArray(params.sources) ? params.sources.join(',') : params.sources
@@ -166,9 +191,9 @@ export const smokepingApi = {
 		if (params.points !== undefined) query.points = params.points;
 		if (params.cf !== undefined) query.cf = params.cf;
 
-		return http.get<SmokepingHistory>('/smokeping/history', {
-			...config,
-			params: query
-		});
+		return historyRequest(
+			() => http.get<SmokepingHistory>('/smokeping/history', { ...config, params: query }),
+			config?.signal as AbortSignal | undefined
+		);
 	}
 };

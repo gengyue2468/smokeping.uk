@@ -117,6 +117,11 @@ func (e *reader) history(q url.Values) (any, error) {
 	series := []M{}
 	cells := 0
 	for _, source := range selected {
+		if e.ctx != nil {
+			if err := e.ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		var file string
 		_, file, err = e.path(target, source)
 		if err != nil {
@@ -141,32 +146,42 @@ func (e *reader) history(q url.Values) (any, error) {
 		for i, name := range names {
 			index[name] = i
 		}
+		columnIndex := make([]int, 3+node.Pings)
+		columnScale := make([]float64, len(columnIndex))
+		for col := range columnIndex {
+			name, scale := "", 1.0
+			switch col {
+			case 0:
+				name, scale = "median", 1000
+			case 1:
+				name, scale = "loss", 100/float64(node.Pings)
+			case 2:
+				name = "uptime"
+			default:
+				name, scale = fmt.Sprintf("ping%d", col-2), 1000
+			}
+			columnIndex[col] = -1
+			if idx, ok := index[name]; ok {
+				columnIndex[col] = idx
+			}
+			columnScale[col] = scale
+		}
 		rows := [][]any{}
 		timestamps := []int64{}
 		for i, raw := range values {
+			if i%256 == 0 && e.ctx != nil {
+				if err := e.ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
 			stamp := first + int64(i+1)*actual
 			if stamp <= start || stamp > end {
 				continue
 			}
-			row := make([]any, 3+node.Pings)
-			for col := range row {
-				name := ""
-				scale := 1.0
-				switch col {
-				case 0:
-					name = "median"
-					scale = 1000
-				case 1:
-					name = "loss"
-					scale = 100 / float64(node.Pings)
-				case 2:
-					name = "uptime"
-				default:
-					name = fmt.Sprintf("ping%d", col-2)
-					scale = 1000
-				}
-				if idx, ok := index[name]; ok && idx < len(raw) && valid(raw[idx]) {
-					row[col] = math.RoundToEven(raw[idx]*scale*1e6) / 1e6
+			row := make([]any, len(columnIndex))
+			for col, idx := range columnIndex {
+				if idx >= 0 && idx < len(raw) && valid(raw[idx]) {
+					row[col] = math.RoundToEven(raw[idx]*columnScale[col]*1e6) / 1e6
 				}
 			}
 			rows = append(rows, row)
@@ -180,6 +195,11 @@ func (e *reader) history(q url.Values) (any, error) {
 			alignedEnd := end / output * output
 			buckets := map[int64][][]any{}
 			for i, stamp := range timestamps {
+				if i%256 == 0 && e.ctx != nil {
+					if err := e.ctx.Err(); err != nil {
+						return nil, err
+					}
+				}
 				bucket := (stamp + output - 1) / output * output
 				if alignedStart < bucket && bucket <= alignedEnd {
 					buckets[bucket] = append(buckets[bucket], rows[i])
@@ -188,6 +208,11 @@ func (e *reader) history(q url.Values) (any, error) {
 			rows = [][]any{}
 			timestamps = []int64{}
 			for stamp := alignedStart + output; stamp <= alignedEnd; stamp += output {
+				if e.ctx != nil {
+					if err := e.ctx.Err(); err != nil {
+						return nil, err
+					}
+				}
 				row := make([]any, 3+node.Pings)
 				for col := range row {
 					n := 0

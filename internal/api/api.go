@@ -35,7 +35,21 @@ func New(upstream string) (http.Handler, error) {
 		Proxy: nil, ForceAttemptHTTP2: false, MaxIdleConns: 8, MaxIdleConnsPerHost: 8,
 		IdleConnTimeout: 30 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
 	}, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	heavy := make(chan struct{}, 8)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, valid := validRequest(r)
+		if valid && r.Method == http.MethodGet && (r.URL.Path == "/api/smokeping/history" || r.URL.Path == "/api/smokeping/summary") {
+			select {
+			case heavy <- struct{}{}:
+				defer func() { <-heavy }()
+			case <-r.Context().Done():
+				return
+			default:
+				w.Header().Set("Retry-After", "1")
+				fail(w, http.StatusServiceUnavailable)
+				return
+			}
+		}
 		serve(w, r, u, basePath, baseRawPath, client)
 	}), nil
 }
@@ -142,6 +156,11 @@ func copyResponse(w http.ResponseWriter, resp *http.Response) {
 		copyValidators(w, resp)
 		w.Header().Set("Cache-Control", "private, no-cache")
 		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	if resp.StatusCode == http.StatusServiceUnavailable && resp.Header.Get("Retry-After") == "1" {
+		w.Header().Set("Retry-After", "1")
+		fail(w, http.StatusServiceUnavailable)
 		return
 	}
 	if resp.StatusCode >= 500 {

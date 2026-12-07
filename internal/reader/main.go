@@ -20,11 +20,18 @@ import (
 func handler(e *reader) http.Handler {
 	workers := make(chan struct{}, 4)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case workers <- struct{}{}:
-			defer func() { <-workers }()
-		case <-r.Context().Done():
-			return
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/summary" {
+			select {
+			case workers <- struct{}{}:
+				defer func() { <-workers }()
+			case <-r.Context().Done():
+				return
+			default:
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Retry-After", "1")
+				http.Error(w, "reader busy", http.StatusServiceUnavailable)
+				return
+			}
 		}
 		if r.Method != "GET" {
 			w.Header().Set("Allow", "GET")
@@ -32,7 +39,10 @@ func handler(e *reader) http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		body, etag, err := e.respond(r.RequestURI)
+		body, etag, err := e.respondContext(r.Context(), r.RequestURI)
+		if r.Context().Err() != nil {
+			return
+		}
 		status := 200
 		if err != nil {
 			status = 503
@@ -43,6 +53,9 @@ func handler(e *reader) http.Handler {
 				code = re.code
 			} else {
 				log.Print("SmokePing reader read failed")
+			}
+			if status == http.StatusServiceUnavailable {
+				w.Header().Set("Retry-After", "1")
 			}
 			body, _ = json.Marshal(map[string]string{"error": code})
 			w.Header().Set("Cache-Control", "no-store")
