@@ -7,7 +7,7 @@
 - **样式与组件**：Tailwind CSS v4、bits-ui、motion、svelte-radix
 - **图表**：uPlot
 - **状态与请求**：Zustand、Axios
-- **工具链**：Vite、pnpm、Bun（测试）
+- **工具链**：Vite、pnpm、Node.js 24+
 
 ## 目录结构
 
@@ -32,5 +32,5 @@ src/
 ## 环境变量
 
 - `SMOKEPING_API_PROXY_TARGET`：开发/预览时 `/api` 代理地址，默认 `http://127.0.0.1:9108`
-- `VITE_API_BASE_URL`：构建时指定 API 基地址，默认走同源 `/api`
+- `VITE_API_BASE_URL`：生产构建的 API 基地址，留空走同源 `/api`；可设置 `https://api.smokeping.uk`，请求将使用 `/smokeping/*`。开发模式始终走同源 `/api`。
 - `VITE_SYNC_FRESHNESS_SECONDS`：可选，同步过期提示阈值（秒）

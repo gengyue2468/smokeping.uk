@@ -17,11 +17,17 @@ import (
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9108", "listen address")
 	upstream := flag.String("upstream", "http://127.0.0.1:9109", "fixed reader upstream URL")
+	corsOrigins := flag.String("cors-origins", os.Getenv("SMOKEPING_CORS_ORIGINS"), "comma-separated allowed browser origins (default SMOKEPING_CORS_ORIGINS)")
 	flag.Parse()
 	h, err := api.New(*upstream)
 	if err != nil {
 		log.Fatal(err)
 	}
+	origins, err := api.ParseAllowedOrigins(*corsOrigins)
+	if err != nil {
+		log.Fatalf("invalid CORS origins: %v", err)
+	}
+	h = api.WithCORS(h, origins)
 	s := &http.Server{
 		Addr:              *listen,
 		Handler:           h,

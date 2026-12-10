@@ -4,6 +4,7 @@ import axios, {
 	type AxiosRequestConfig,
 	type AxiosResponse
 } from 'axios';
+import { resolveApiBase } from './api-base.js';
 
 export interface HttpErrorOptions {
 	message: string;
@@ -90,7 +91,7 @@ function normalizeError(error: unknown): HttpError {
 	});
 }
 
-const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
+const baseURL = resolveApiBase(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
 
 export const httpClient: AxiosInstance = axios.create({
 	baseURL,

@@ -21,3 +21,6 @@
 
 - `-listen`：监听地址（默认 `127.0.0.1:9108`）
 - `-upstream`：reader 基地址（默认 `http://127.0.0.1:9109`，支持 HTTP/HTTPS）
+- `-cors-origins`：允许跨域读取的前端来源，逗号分隔；默认读取 `SMOKEPING_CORS_ORIGINS`。例如 `https://smokeping.uk`，不带路径或末尾斜杠；默认不启用 CORS。
+
+CORS 只影响浏览器，不是鉴权。响应会对允许的来源暴露 `ETag`、`Last-Modified` 和 `Retry-After`；不允许跨域凭据。
