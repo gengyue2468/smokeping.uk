@@ -95,7 +95,7 @@
 					>
 						<div
 							{...props}
-							in:popoverTransition={{ duration: 150 }}
+							in:popoverTransition|global={{ duration: 150 }}
 							out:popoverTransition={{ duration: 100 }}
 							class="w-72 rounded-lg border border-line bg-surface-elevated text-xs text-ink outline-none"
 							style="box-shadow: var(--shadow-popover);"

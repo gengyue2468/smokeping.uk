@@ -81,7 +81,7 @@
 	></button>
 
 	<aside
-		in:slideRight={{ duration: 220 }}
+		in:slideRight|global={{ duration: 220 }}
 		out:slideRight={{ duration: 170 }}
 		aria-label={t('common.openInSidePeek')}
 		class="fixed top-0 right-0 bottom-0 z-50 flex w-full max-w-[540px] flex-col border-l border-line bg-surface text-ink"

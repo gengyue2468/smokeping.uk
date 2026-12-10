@@ -53,7 +53,7 @@
 				{#if isOpen}
 					<div
 						{...props}
-						in:overlayTransition={{ duration: 160 }}
+						in:overlayTransition|global={{ duration: 160 }}
 						out:overlayTransition={{ duration: 130 }}
 						class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px]"
 					></div>
@@ -69,7 +69,7 @@
 						class="fixed top-1/2 left-1/2 z-50 w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 outline-none sm:w-[calc(100vw-2rem)] {sizeClass}"
 					>
 						<div
-							in:panelTransition={{ duration: 190 }}
+							in:panelTransition|global={{ duration: 190 }}
 							out:panelTransition={{ duration: 140 }}
 							class="flex max-h-[88svh] flex-col overflow-hidden rounded-md border border-line bg-surface text-ink sm:max-h-[82svh]"
 							style="box-shadow: var(--shadow-popover);"

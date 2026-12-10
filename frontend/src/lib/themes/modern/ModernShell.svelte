@@ -42,6 +42,7 @@
 		smokepingStore,
 		t,
 		theme,
+		toast,
 		type NavId,
 		type RefreshInterval,
 		type ThemeMode
@@ -361,7 +362,7 @@
 											>
 												<div
 													{...props}
-													in:menuTransition={{ duration: 140 }}
+													in:menuTransition|global={{ duration: 140 }}
 													out:menuTransition={{ duration: 110 }}
 													class="w-60 rounded-md border border-line bg-surface-elevated p-2 text-xs text-ink outline-none"
 													style="box-shadow: var(--shadow-popover);"
@@ -474,7 +475,11 @@
 																{@const active = i18n.locale === loc.id}
 																<button
 																	type="button"
-																	onclick={() => i18n.set(loc.id)}
+																	onclick={() => {
+																		if (i18n.locale === loc.id) return;
+																		i18n.set(loc.id);
+																		toast.success(t('toast.languageChanged', { label: loc.label }));
+																	}}
 																	class="flex items-center justify-center rounded py-1 text-[11px] transition-colors {active
 																		? 'bg-accent-soft font-medium text-accent'
 																		: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"

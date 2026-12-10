@@ -255,16 +255,25 @@
 				openMenuId = next ? item.id : null;
 			}}
 		>
-			<DropdownMenu.Trigger
-				type="button"
-				aria-label={t('sidebar.moreActions', { label: item.label })}
-				class="absolute right-1 flex size-5 items-center justify-center rounded text-ink-muted transition-opacity hover:bg-surface-active hover:text-ink {menuOpen ||
-				mobile
-					? 'opacity-100'
-					: 'opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100'}"
+			<Tooltip
+				text={t('sidebar.moreActions', { label: item.label })}
+				side="right"
+				disabled={menuOpen}
 			>
-				<DotsHorizontal class="size-3.5" />
-			</DropdownMenu.Trigger>
+				{#snippet trigger({ props: tipProps })}
+					<DropdownMenu.Trigger
+						{...tipProps}
+						type="button"
+						aria-label={t('sidebar.moreActions', { label: item.label })}
+						class="absolute right-1 flex size-5 items-center justify-center rounded text-ink-muted transition-opacity hover:bg-surface-active hover:text-ink {menuOpen ||
+						mobile
+							? 'opacity-100'
+							: 'opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100'}"
+					>
+						<DotsHorizontal class="size-3.5" />
+					</DropdownMenu.Trigger>
+				{/snippet}
+			</Tooltip>
 
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content forceMount side="right" align="start" sideOffset={8}>
@@ -278,7 +287,7 @@
 							>
 								<div
 									{...props}
-									in:dropdownTransition={{ duration: 140 }}
+									in:dropdownTransition|global={{ duration: 140 }}
 									out:dropdownTransition={{ duration: 110 }}
 									class="min-w-40 rounded-md border border-line bg-surface-elevated p-1 text-xs text-ink outline-none"
 									style="box-shadow: var(--shadow-popover);"
