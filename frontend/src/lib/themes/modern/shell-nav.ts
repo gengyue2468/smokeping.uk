@@ -18,6 +18,7 @@ import {
 	targetIdFromPathParam,
 	type FontStack,
 	type Locale,
+	type NavId,
 	type NavItem,
 	type SmokepingManifest,
 	type SmokepingTarget
@@ -160,6 +161,62 @@ export function buildBreadcrumbs(
 	return [];
 }
 
+function resolveFirstChartId(manifest: SmokepingManifest | null): string {
+	const sortedCharts = [...(manifest?.presentation.charts ?? [])].sort((a, b) =>
+		compareChartIds(a.id, b.id)
+	);
+	return sortedCharts[0]?.id ?? 'loss';
+}
+
+export function resolveNavHref(nav: NavId, manifest: SmokepingManifest | null): string | null {
+	if (nav === 'home') return '/';
+	if (!manifest || nav.startsWith('__placeholder_')) return null;
+	if (nav === 'chart') {
+		return manifest.presentation.charts.length > 0
+			? chartHref(resolveFirstChartId(manifest))
+			: null;
+	}
+	return targetHref(nav);
+}
+
+export function resolveNavIdFromPathname(
+	pathname: string,
+	navItems: NavItem[],
+	targetById: Map<string, SmokepingTarget>
+): NavId {
+	if (pathname === '/') return 'home';
+	if (pathname === '/charts' || pathname.startsWith('/charts/')) {
+		return navItems.some((item) => item.id === 'chart') ? 'chart' : 'home';
+	}
+	if (pathname.startsWith('/targets/')) {
+		const fullId = targetIdFromPathParam(pathname.slice('/targets/'.length));
+		if (!fullId) return 'home';
+
+		let topId = '';
+		let currentId = fullId;
+		const visited = new Set<string>();
+		while (currentId && !visited.has(currentId)) {
+			visited.add(currentId);
+			const node = targetById.get(currentId);
+			if (!node) break;
+			if (node.parent === '') {
+				topId = currentId;
+				break;
+			}
+			if (!node.parent) break;
+			currentId = node.parent;
+		}
+
+		if (!topId) {
+			topId = fullId.split('.')[0] ?? '';
+		}
+		if (topId && navItems.some((item) => item.id === topId)) {
+			return topId;
+		}
+	}
+	return 'home';
+}
+
 export function buildBreadcrumbRoot(
 	pathname: string,
 	manifest: SmokepingManifest | null,
@@ -174,6 +231,7 @@ export function buildBreadcrumbRoot(
 		const sortedCharts = [...manifest.presentation.charts].sort((a, b) =>
 			compareChartIds(a.id, b.id)
 		);
+		const firstChartId = sortedCharts[0]?.id ?? 'loss';
 
 		for (const nav of navItems) {
 			const display = resolveNavDisplay(nav, locale);
@@ -190,7 +248,6 @@ export function buildBreadcrumbRoot(
 			}
 
 			if (nav.id === 'chart') {
-				const firstChartId = sortedCharts[0]?.id ?? 'loss';
 				const children: BreadcrumbRootChild[] = sortedCharts.map((c) => {
 					const href = chartHref(c.id);
 					return {

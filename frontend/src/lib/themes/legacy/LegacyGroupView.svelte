@@ -145,7 +145,7 @@
 						</div>
 					{/if}
 
-					<div class="legacy-panel-body overflow-x-auto">
+					<div class="legacy-panel-body overflow-x-auto overscroll-x-contain">
 						<table class="legacy-table tabular-nums">
 							<thead>
 								<tr>

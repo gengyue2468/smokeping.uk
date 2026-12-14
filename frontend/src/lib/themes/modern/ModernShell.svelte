@@ -52,7 +52,9 @@
 		FONT_OPTIONS,
 		SKULLET_THEME as skulletTheme,
 		buildBreadcrumbRoot,
-		buildBreadcrumbs
+		buildBreadcrumbs,
+		resolveNavHref,
+		resolveNavIdFromPathname
 	} from './shell-nav.js';
 	interface Props {
 		children: Snippet;
@@ -215,10 +217,20 @@
 		sidebarPeeking = false;
 	}
 
+	$effect(() => {
+		const nextNav = resolveNavIdFromPathname(
+			page.url.pathname,
+			smokepingStore.navItems,
+			smokepingStore.targetById
+		);
+		smokepingStore.setNav(nextNav);
+	});
+
 	function handleSelectNav(nav: NavId) {
 		smokepingStore.setNav(nav);
-		if (nav === 'home' && page.url.pathname !== '/') {
-			void goto('/');
+		const href = resolveNavHref(nav, smokepingStore.manifest);
+		if (href && page.url.pathname !== href) {
+			void goto(href);
 		}
 	}
 

@@ -392,7 +392,7 @@
 	<!-- Multi-source comparison table -->
 	{#if activeSource === 'all' && history && history.series.length > 1}
 		<section transition:collapseFade class="overflow-hidden rounded-md border border-line-subtle">
-			<div class="overflow-x-auto">
+			<div class="sidebar-scroll overflow-x-auto overscroll-x-contain">
 				<table class="w-full border-collapse text-xs">
 					<thead>
 						<tr

@@ -148,7 +148,7 @@
 						card.def.title ?? card.def.menu ?? card.def.id,
 						i18n.locale
 					)}
-					<div class="legacy-panel">
+					<div class="legacy-panel min-w-0">
 						<div class="legacy-panel-heading">
 							<a
 								href={chartHref(card.def.id, { source: selectedSourceId })}
@@ -162,32 +162,34 @@
 						{#if card.entries.length === 0}
 							<p class="px-2.5 py-2 text-xs text-[var(--legacy-muted)]">{t('common.noEntries')}</p>
 						{:else}
-							<table class="legacy-table border-0">
-								<tbody class="tabular-nums">
-									{#each card.entries as entry, idx (`${card.def.id}-${entry.target}-${entry.source}`)}
-										<tr>
-											<td class="w-6 text-right text-[var(--legacy-muted)]">{idx + 1}</td>
-											<td class="max-w-52 truncate">
-												<a
-													href={targetHref(entry.target, { source: entry.source })}
-													class="legacy-link"
+							<div class="overflow-x-auto overscroll-x-contain">
+								<table class="legacy-table border-0">
+									<tbody class="tabular-nums">
+										{#each card.entries as entry, idx (`${card.def.id}-${entry.target}-${entry.source}`)}
+											<tr>
+												<td class="w-6 text-right text-[var(--legacy-muted)]">{idx + 1}</td>
+												<td>
+													<a
+														href={targetHref(entry.target, { source: entry.source })}
+														class="legacy-link"
+													>
+														{targetTitle(entry.target)}
+													</a>
+												</td>
+												<td class="text-[var(--legacy-muted)]">{sourceLabel(entry.source)}</td>
+												<td
+													class="text-right font-mono font-semibold"
+													style={card.def.metric === 'loss' && entry.value > 0
+														? 'color: var(--legacy-err-text);'
+														: ''}
 												>
-													{targetTitle(entry.target)}
-												</a>
-											</td>
-											<td class="text-[var(--legacy-muted)]">{sourceLabel(entry.source)}</td>
-											<td
-												class="text-right font-mono font-semibold"
-												style={card.def.metric === 'loss' && entry.value > 0
-													? 'color: var(--legacy-err-text);'
-													: ''}
-											>
-												{card.def.unit === 'ms' ? fmtMs(entry.value) : fmtPct(entry.value)}
-											</td>
-										</tr>
-									{/each}
-								</tbody>
-							</table>
+													{card.def.unit === 'ms' ? fmtMs(entry.value) : fmtPct(entry.value)}
+												</td>
+											</tr>
+										{/each}
+									</tbody>
+								</table>
+							</div>
 						{/if}
 					</div>
 				{/each}
@@ -219,7 +221,7 @@
 						</span>
 					</div>
 
-					<div class="legacy-panel-body overflow-x-auto">
+					<div class="legacy-panel-body overflow-x-auto overscroll-x-contain">
 						<table class="legacy-table tabular-nums">
 							<thead>
 								<tr>

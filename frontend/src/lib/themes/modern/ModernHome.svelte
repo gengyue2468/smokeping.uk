@@ -379,12 +379,12 @@
 									</Tooltip>
 								</div>
 
-								<div class="overflow-x-auto">
+								<div class="sidebar-scroll overflow-x-auto overscroll-x-contain">
 									<table class="w-full border-collapse text-xs">
 										<thead>
 											<tr class="border-b border-line-subtle text-[11px] text-ink-muted">
 												<th
-													class="sticky left-0 z-10 bg-surface px-3.5 py-2 text-left font-medium md:w-64"
+													class="px-3.5 py-2 text-left font-medium whitespace-nowrap md:sticky md:left-0 md:z-10 md:bg-surface"
 												>
 													{t('common.target')}
 												</th>
@@ -399,23 +399,24 @@
 											{#each group.items as item (item.id)}
 												<tr class="group/row transition-colors hover:bg-surface-secondary">
 													<td
-														class="sticky left-0 z-10 max-w-44 bg-surface px-3.5 py-2 transition-colors group-hover/row:bg-surface-secondary sm:max-w-64 md:w-64"
+														class="bg-surface px-3.5 py-2 whitespace-nowrap transition-colors group-hover/row:bg-surface-secondary md:sticky md:left-0 md:z-10"
 													>
 														{#if item.targetId}
 															{@const tid = item.targetId}
 															<div class="relative flex items-center">
 																<a
 																	href={targetHref(tid, { source: selectedSourceId })}
-																	class="flex min-w-0 flex-1 items-center text-left text-ink hover:underline"
+																	class="flex flex-1 items-center text-left whitespace-nowrap text-ink hover:underline"
 																>
 																	<TargetLabel
 																		text={resolveTargetLabel(tid, item.label, i18n.locale)}
+																		truncate={false}
 																	/>
 																</a>
 																<SidePeekButton targetId={tid} source={selectedSourceId} />
 															</div>
 														{:else}
-															<TargetLabel text={item.label} class="w-full text-ink" />
+															<TargetLabel text={item.label} truncate={false} class="text-ink" />
 														{/if}
 													</td>
 													{#each matrix.sources as src (src.id)}
