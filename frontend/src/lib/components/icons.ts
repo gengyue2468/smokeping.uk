@@ -419,6 +419,23 @@ export const BRAND_ICONS: Record<BrandIconId, SvgIconDef> = {
 			{ tag: 'path', stroke: '#0085D0', d: 'M42 32.5S30 45 24 45S8 34 3 28' }
 		]
 	},
+	cernet: {
+		viewBox: '0 0 48 48',
+		fill: 'none',
+		stroke: '#DE4339',
+		strokeWidth: 3.2,
+		strokeLinecap: 'round',
+		strokeLinejoin: 'round',
+		elements: [
+			{ tag: 'path', d: 'M4 24a20 12 0 1 0 40 0a20 12 0 1 0-40 0' },
+			{ tag: 'path', d: 'M13.5 24a10.5 12 0 1 0 21 0a10.5 12 0 1 0-21 0' },
+			{ tag: 'path', d: 'M24 12v24' },
+			{ tag: 'path', d: 'M8 17q16 4.5 32 0' },
+			{ tag: 'path', d: 'M8 31q16-4.5 32 0' },
+			{ tag: 'path', d: 'M18 5.5v7M24 5.5v6.5M30 5.5v7' },
+			{ tag: 'path', d: 'M18 35.5v7M24 36v6.5M30 35.5v7' }
+		]
+	},
 	custom: {
 		viewBox: '0 0 24 24',
 		fill: 'none',

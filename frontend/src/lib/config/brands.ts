@@ -7,6 +7,7 @@ export const BRAND_ICON_IDS = [
 	'telecom',
 	'unicom',
 	'mobile',
+	'cernet',
 	'custom'
 ] as const;
 

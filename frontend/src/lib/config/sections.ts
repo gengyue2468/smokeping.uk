@@ -73,12 +73,23 @@ export const GROUP_LABELS: Record<string, LocalizedText> = {
  * Any `[brand]` prefix in the backend label is preserved automatically so brand icons still render.
  */
 export const TARGET_LABELS: Record<string, LocalizedText> = {
+	'chinanetworks.beijingcernet': {
+		'zh-CN': '北京教育和科研计算机网 (TCP)',
+		'zh-TW': '北京教育和科研計算機網 (TCP)'
+	},
+	'chinanetworks.hubeicernet': {
+		'zh-CN': '湖北教育和科研计算机网 (TCP)',
+		'zh-TW': '湖北教育和科研計算機網 (TCP)'
+	},
 	'chinanetworks.shanghaitelecom': { 'zh-CN': '上海电信 (TCP)', 'zh-TW': '上海電信 (TCP)' },
 	'chinanetworks.shanghaiunicom': { 'zh-CN': '上海联通 (TCP)', 'zh-TW': '上海聯通 (TCP)' },
 	'chinanetworks.shanghaimobile': { 'zh-CN': '上海移动 (TCP)', 'zh-TW': '上海移動 (TCP)' },
 	'chinanetworks.hubeitelecom': { 'zh-CN': '湖北电信 (TCP)', 'zh-TW': '湖北電信 (TCP)' },
 	'chinanetworks.hubeiunicom': { 'zh-CN': '湖北联通 (TCP)', 'zh-TW': '湖北聯通 (TCP)' },
-	'chinanetworks.hubeimobile': { 'zh-CN': '湖北移动 (TCP)', 'zh-TW': '湖北移動 (TCP)' }
+	'chinanetworks.hubeimobile': { 'zh-CN': '湖北移动 (TCP)', 'zh-TW': '湖北移動 (TCP)' },
+	'chinanetworks.shandongtelecom': { 'zh-CN': '山东电信 (TCP)', 'zh-TW': '山東電信 (TCP)' },
+	'chinanetworks.shandongunicom': { 'zh-CN': '山东联通 (TCP)', 'zh-TW': '山東聯通 (TCP)' },
+	'chinanetworks.shandongmobile': { 'zh-CN': '山东移动 (TCP)', 'zh-TW': '山東移動 (TCP)' }
 };
 
 /**
