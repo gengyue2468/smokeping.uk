@@ -20,14 +20,7 @@
 		actions?: Snippet;
 	}
 
-	let {
-		status = 404,
-		pathname = '',
-		message,
-		homeHref = '/',
-		labels,
-		actions
-	}: Props = $props();
+	let { status = 404, pathname = '', message, homeHref = '/', labels, actions }: Props = $props();
 
 	const isNotFound = $derived(status === 404);
 </script>
@@ -35,9 +28,7 @@
 <div class="mx-auto flex max-w-md flex-col items-center py-20 text-center">
 	<p class="font-num text-xs font-medium tracking-widest text-ink-muted uppercase">{status}</p>
 	<h1 class="mt-2 text-base font-semibold text-ink">
-		{isNotFound
-			? (labels?.notFoundTitle ?? '页面不存在')
-			: (labels?.genericTitle ?? '发生错误')}
+		{isNotFound ? (labels?.notFoundTitle ?? '页面不存在') : (labels?.genericTitle ?? '发生错误')}
 	</h1>
 	<p class="mt-1.5 text-xs text-ink-secondary">
 		{#if isNotFound && pathname}
