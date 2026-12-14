@@ -2,7 +2,7 @@
 	import { Skeleton, SkeletonBox } from 'skullet/svelte';
 	import { Reload } from 'svelte-radix';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
-	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import {

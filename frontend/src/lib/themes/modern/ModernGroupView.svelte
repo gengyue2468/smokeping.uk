@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { SkeletonBox } from 'skullet/svelte';
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
-	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import {
 		getProbeTerms,

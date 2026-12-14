@@ -4,7 +4,7 @@
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import { rankingBadgeClass as valueBadgeClass } from '#lib/themes/modern/home-data.js';
 	import { formatMsNum, formatPercent, sourceBadgeStyle } from '#lib/utils/ui.js';

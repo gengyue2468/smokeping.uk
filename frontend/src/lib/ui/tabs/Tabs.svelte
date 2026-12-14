@@ -1,12 +1,14 @@
+<script lang="ts" module>
+	export type { TabItem } from './tabs-motion.js';
+</script>
+
 <script lang="ts">
 	import { ChevronLeft, ChevronRight } from 'svelte-radix';
-	import { createTabsMotion } from '#lib/components/tabs-motion.js';
-	import { i18n, preferences, t } from '#lib';
+	import { createTabsMotion, type TabItem } from './tabs-motion.js';
 
-	export interface TabItem {
-		id: string;
-		label: string;
-		count?: number;
+	export interface TabsLabels {
+		scrollLeft?: string;
+		scrollRight?: string;
 	}
 
 	interface Props {
@@ -17,6 +19,7 @@
 		bordered?: boolean;
 		compact?: boolean;
 		surface?: 'default' | 'elevated';
+		labels?: TabsLabels;
 	}
 
 	let {
@@ -26,7 +29,8 @@
 		ariaLabel = 'Tabs',
 		bordered = true,
 		compact = false,
-		surface = 'default'
+		surface = 'default',
+		labels
 	}: Props = $props();
 
 	let scrollEl = $state<HTMLDivElement | null>(null);
@@ -72,7 +76,7 @@
 			<button
 				type="button"
 				onclick={() => scrollTabs(-1)}
-				aria-label={t('common.scrollTabsLeft')}
+				aria-label={labels?.scrollLeft ?? 'Scroll tabs left'}
 				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 {surface ===
 				'elevated'
 					? 'bg-surface-elevated'
@@ -91,9 +95,7 @@
 		<div
 			use:tabsMotion={{
 				value,
-				signature: itemsSignature,
-				font: preferences.font,
-				locale: i18n.locale
+				signature: itemsSignature
 			}}
 			role="tablist"
 			aria-label={ariaLabel}
@@ -126,7 +128,9 @@
 				>
 					<span>{item.label}</span>
 					{#if item.count !== undefined}
-						<span class="ml-1.5 text-[11px] text-ink-muted tabular-nums">{item.count}</span>
+						<span class="ml-1.5 font-num text-[11px] text-ink-muted tabular-nums">
+							{item.count}
+						</span>
 					{/if}
 				</button>
 			{/each}
@@ -143,7 +147,7 @@
 			<button
 				type="button"
 				onclick={() => scrollTabs(1)}
-				aria-label={t('common.scrollTabsRight')}
+				aria-label={labels?.scrollRight ?? 'Scroll tabs right'}
 				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 {surface ===
 				'elevated'
 					? 'bg-surface-elevated'

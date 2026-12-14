@@ -6,9 +6,10 @@ export interface ToastItem {
 	tone: ToastTone;
 }
 
-class ToastStore {
+export class ToastStore {
 	items = $state<ToastItem[]>([]);
 	private nextId = 1;
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 	show(message: string, tone: ToastTone = 'info', duration = 2400) {
@@ -44,6 +45,14 @@ class ToastStore {
 			this.timers.delete(id);
 		}
 		this.items = this.items.filter((item) => item.id !== id);
+	}
+
+	clear() {
+		for (const timer of this.timers.values()) {
+			clearTimeout(timer);
+		}
+		this.timers.clear();
+		this.items = [];
 	}
 }
 

@@ -4,9 +4,9 @@
 	import { Skeleton, SkeletonBox } from 'skullet/svelte';
 	import { Check, ArrowTopRight, Link2, Reload } from 'svelte-radix';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
-	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import {
@@ -72,7 +72,7 @@
 			targetHref(targetId, { source: activeSource, range: selectedRange }),
 			window.location.origin
 		).href;
-		void clipboard.copy(url);
+		void clipboard.copy(url, t('toast.linkCopied'), t('toast.copyFailed'));
 	}
 
 	const target = $derived(smokepingStore.targetById.get(targetId) ?? null);
@@ -125,7 +125,7 @@
 	}
 
 	function sourceColor(sourceId: string): string {
-		return smokepingStore.sourceById.get(sourceId)?.color ?? 'var(--text-muted)';
+		return smokepingStore.sourceById.get(sourceId)?.color ?? 'var(--ink-muted)';
 	}
 
 	function sourceBadgeStyle(sourceId: string): string {
@@ -345,7 +345,7 @@
 								<span class="inline-flex items-center gap-1.5">
 									<span
 										class="inline-block h-0.5 w-3 rounded-full"
-										style="background-color: {src.color ?? 'var(--text-muted)'};"
+										style="background-color: {src.color ?? 'var(--ink-muted)'};"
 									></span>
 									{resolveSourceLabel(src, i18n.locale)}
 								</span>

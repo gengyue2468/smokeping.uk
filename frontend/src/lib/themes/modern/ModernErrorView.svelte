@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorView from '#lib/patterns/error-view/ErrorView.svelte';
 	import { t } from '#lib';
 
 	interface Props {
@@ -10,24 +11,16 @@
 	let { status, pathname, message }: Props = $props();
 </script>
 
-<div class="mx-auto flex max-w-md flex-col items-center py-20 text-center">
-	<p class="text-xs font-medium tracking-widest text-ink-muted uppercase">{status}</p>
-	<h1 class="mt-2 text-base font-semibold text-ink">
-		{status === 404 ? t('error.notFound') : t('error.generic')}
-	</h1>
-	<p class="mt-1.5 text-xs text-ink-secondary">
-		{#if status === 404}
-			{t('error.pathMissingPrefix')}
-			<code class="rounded bg-surface-tertiary px-1.5 py-0.5 text-ink">{pathname}</code>
-			{t('error.pathMissingSuffix')}
-		{:else}
-			{message ?? t('error.unexpected')}
-		{/if}
-	</p>
-	<a
-		href="/"
-		class="mt-5 inline-flex h-7 items-center rounded bg-accent px-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover"
-	>
-		{t('error.backHome')}
-	</a>
-</div>
+<ErrorView
+	{status}
+	{pathname}
+	{message}
+	labels={{
+		notFoundTitle: t('error.notFound'),
+		genericTitle: t('error.generic'),
+		notFoundPrefix: t('error.pathMissingPrefix'),
+		notFoundSuffix: t('error.pathMissingSuffix'),
+		unexpected: t('error.unexpected'),
+		backHome: t('error.backHome')
+	}}
+/>

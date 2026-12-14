@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { CheckCircled, Cross2, ExclamationTriangle, InfoCircled } from 'svelte-radix';
-	import { scaleFadeTransition } from '#lib/utils/ui.js';
-	import { toast } from '#lib';
+	import { scaleFadeTransition } from '../../utils/motion.js';
+	import { toast } from '../../stores/toast.svelte.js';
+
+	interface Props {
+		dismissLabel?: string;
+	}
+
+	let { dismissLabel = 'Dismiss' }: Props = $props();
 
 	function toastTransition(node: Element, params: { duration?: number } = {}) {
 		return scaleFadeTransition(node, { duration: params.duration ?? 200, y: 12, scale: 0.96 });
@@ -34,7 +40,7 @@
 			<button
 				type="button"
 				onclick={() => toast.dismiss(item.id)}
-				aria-label="Dismiss notification"
+				aria-label={dismissLabel}
 				class="flex size-5 shrink-0 items-center justify-center rounded text-white/55 transition-colors hover:bg-white/10 hover:text-white"
 			>
 				<Cross2 class="size-3.5" />

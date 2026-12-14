@@ -279,5 +279,5 @@ export function rankingBadgeClass(
 ): string {
 	if (metric === 'loss' && value >= 50) return 'bg-status-error-bg/70 text-status-error';
 	if (metric === 'loss' && value > 0) return 'bg-status-warn-bg/60 text-status-warn';
-	return 'bg-surface-tertiary text-ink-secondary';
+	return 'bg-surface-hover text-ink-secondary';
 }

@@ -3,7 +3,7 @@
 	import { Popover } from 'bits-ui';
 	import { Check, Link2 } from 'svelte-radix';
 	import Icon from '#lib/components/Icon.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import type { UiIconName } from '#lib/components/icons.js';
 	import { CopyState } from '#lib/utils/clipboard.svelte.js';
 	import { scaleFadeTransition } from '#lib/utils/ui.js';
@@ -28,7 +28,7 @@
 	}
 
 	function copyUrl() {
-		void clipboard.copy(shareUrl);
+		void clipboard.copy(shareUrl, t('toast.linkCopied'), t('toast.copyFailed'));
 	}
 
 	const socialLinks = $derived<Array<{ id: UiIconName; label: string; href: string }>>([

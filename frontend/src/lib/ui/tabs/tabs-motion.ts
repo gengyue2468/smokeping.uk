@@ -1,11 +1,12 @@
-import type { Locale } from '../config/index.js';
-import type { FontStack } from '../stores/store.svelte.js';
+export interface TabItem {
+	id: string;
+	label: string;
+	count?: number;
+}
 
 export interface TabsMotionParams {
 	value: string;
 	signature: string;
-	font: FontStack;
-	locale: Locale;
 }
 
 const TRANSITION =
@@ -19,13 +20,13 @@ export function createTabsMotion(
 		let rafId: number | null = null;
 		let currentVal = params.value;
 		let prevSignature = params.signature;
-		let prevFont = params.font;
-		let prevLocale = params.locale;
 
 		function sync(currentId: string, immediate: boolean, ensureVisible = false) {
 			const pill = container.querySelector<HTMLDivElement>('[data-tab-pill]');
 			const bar = container.querySelector<HTMLDivElement>('[data-tab-bar]');
-			const activeBtn = container.querySelector<HTMLButtonElement>(`[data-tab-id="${currentId}"]`);
+			const activeBtn = container.querySelector<HTMLButtonElement>(
+				`[data-tab-id="${CSS.escape(currentId)}"]`
+			);
 			updateScrollButtons();
 			if (!activeBtn) return;
 
@@ -77,12 +78,9 @@ export function createTabsMotion(
 
 		return {
 			update(next: TabsMotionParams) {
-				const layoutChanged =
-					next.signature !== prevSignature || next.font !== prevFont || next.locale !== prevLocale;
+				const layoutChanged = next.signature !== prevSignature;
 				const valueChanged = next.value !== currentVal;
 				prevSignature = next.signature;
-				prevFont = next.font;
-				prevLocale = next.locale;
 				currentVal = next.value;
 
 				if (layoutChanged) {

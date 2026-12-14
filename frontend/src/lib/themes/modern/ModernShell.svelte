@@ -25,8 +25,8 @@
 	import SharePopover from '#lib/components/SharePopover.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import SyncPopover from '#lib/components/SyncPopover.svelte';
-	import Toaster from '#lib/components/Toaster.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Toaster from '#lib/ui/toaster/Toaster.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import {
 		LOCALES,
 		activeItemIdFromPathname,
@@ -659,6 +659,6 @@
 		{#if SidePeekComp}
 			<SidePeekComp />
 		{/if}
-		<Toaster />
+		<Toaster dismissLabel={t('common.close')} />
 	</BitsTooltip.Provider>
 </SkulletProvider>

@@ -4,7 +4,7 @@
 	import { SkeletonBox } from 'skullet/svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RankingChartCard from '#lib/components/RankingChartCard.svelte';
-	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
 	import {
 		appState,
 		appStore,

@@ -62,7 +62,7 @@
 		<h1 class="mt-2 text-base font-semibold text-ink">{t('error.targetNotFound')}</h1>
 		<p class="mt-1.5 text-xs text-ink-secondary">
 			{t('error.targetMissingPrefix')}
-			<code class="rounded bg-surface-tertiary px-1.5 py-0.5 text-ink">{targetId}</code>
+			<code class="rounded bg-surface-hover px-1.5 py-0.5 text-ink">{targetId}</code>
 		</p>
 		<a
 			href="/"

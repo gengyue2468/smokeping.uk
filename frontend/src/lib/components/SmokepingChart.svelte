@@ -259,7 +259,7 @@
 	}
 
 	.smokeping-uplot :global(.u-cursor-x) {
-		border-right: 1px dashed var(--uplot-cursor, var(--border-strong));
+		border-right: 1px dashed var(--uplot-cursor, var(--line-strong));
 	}
 
 	.smokeping-uplot :global(.u-select) {

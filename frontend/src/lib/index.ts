@@ -50,7 +50,7 @@ export {
 	formatHktDateTime,
 	formatHktTime
 } from './utils/time.js';
-export { sidePeek } from './stores/peek.svelte.js';
+export { sidePeek, type TargetPeekPayload } from './stores/target-peek.svelte.js';
 export { theme, type ResolvedTheme, type ThemeMode } from './stores/theme.svelte.js';
 export { preferences, type FontStack } from './stores/preferences.svelte.js';
 export { uiThemeLoader } from './stores/ui-theme.svelte.js';

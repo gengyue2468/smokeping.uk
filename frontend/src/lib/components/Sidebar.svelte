@@ -14,7 +14,7 @@
 	} from 'svelte-radix';
 	import Icon from '#lib/components/Icon.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import {
 		EASE_OUT_EXPO,
 		SIDEBAR_WIDTH,
@@ -394,7 +394,7 @@
 				type="button"
 				onclick={() => onOpenSearch?.()}
 				aria-label={t('sidebar.openQuickSearch')}
-				class="skullet-block flex w-full items-center justify-between gap-2 rounded-md border border-line bg-surface-tertiary/60 px-2.5 py-1 text-left transition-colors hover:border-line-strong hover:bg-surface"
+				class="skullet-block flex w-full items-center justify-between gap-2 rounded-md border border-line bg-surface-hover/60 px-2.5 py-1 text-left transition-colors hover:border-line-strong hover:bg-surface"
 			>
 				<span class="truncate text-[13px] text-ink-muted">{t('sidebar.searchPlaceholder')}</span>
 				<kbd

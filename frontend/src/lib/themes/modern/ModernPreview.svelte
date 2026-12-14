@@ -14,7 +14,7 @@
 			class="flex w-[145px] shrink-0 flex-col border-r border-line-subtle bg-surface-secondary p-2 text-[10px]"
 		>
 			<div
-				class="mb-2 flex items-center justify-between rounded border border-line bg-surface-tertiary/60 px-2 py-1 text-ink-muted"
+				class="mb-2 flex items-center justify-between rounded border border-line bg-surface-hover/60 px-2 py-1 text-ink-muted"
 			>
 				<span>Search...</span>
 				<span class="rounded-xs bg-surface-hover px-1 text-[9px]">Ctrl+K</span>

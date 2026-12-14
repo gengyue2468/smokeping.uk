@@ -133,7 +133,7 @@
 									<div class="flex items-center justify-between gap-3">
 										<span class="text-ink-muted">{t('layout.syncGeneration')}</span>
 										<code
-											class="rounded bg-surface-tertiary px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
+											class="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary"
 										>
 											{smokepingStore.sync.generation.slice(0, 8)}
 										</code>

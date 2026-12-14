@@ -1,11 +1,7 @@
 <script lang="ts">
-	import type { TransitionConfig } from 'svelte/transition';
-	import { Check, DoubleArrowRight, ArrowTopRight, Link2 } from 'svelte-radix';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
-	import Icon from '#lib/components/Icon.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { CopyState } from '#lib/utils/clipboard.svelte.js';
-	import { easeOutExpo, fadeTransition as fadeBackdrop, formatStep } from '#lib/utils/ui.js';
+	import BaseSidePeek from '#lib/ui/side-peek/SidePeek.svelte';
+	import { formatStep } from '#lib/utils/ui.js';
 	import {
 		formatHktDateTime,
 		getProbeTerms,
@@ -18,8 +14,6 @@
 
 	let activeSource = $state<string | null>(null);
 	let activeRange = $state<SmokepingRange>('3h');
-	const clipboard = new CopyState();
-	const copied = $derived(clipboard.copied);
 
 	const target = $derived(
 		sidePeek.targetId ? (smokepingStore.targetById.get(sidePeek.targetId) ?? null) : null
@@ -48,121 +42,28 @@
 		}
 		return latest;
 	});
-
-	function slideRight(_node: Element, params: { duration?: number } = {}): TransitionConfig {
-		return {
-			duration: params.duration ?? 220,
-			easing: easeOutExpo,
-			css: (tVal) => `transform: translateX(${(1 - tVal) * 100}%);`
-		};
-	}
-
-	function copyLink() {
-		void clipboard.copy(new URL(fullPageHref, window.location.origin).href);
-	}
-
-	function handleWindowKeydown(event: KeyboardEvent) {
-		if (sidePeek.open && event.key === 'Escape') {
-			sidePeek.close();
-		}
-	}
 </script>
 
-<svelte:window onkeydown={handleWindowKeydown} />
-
-{#if sidePeek.open && sidePeek.targetId}
-	<!-- Mobile backdrop (desktop stays interactive so users can click another table row) -->
-	<button
-		type="button"
-		transition:fadeBackdrop
-		onclick={() => sidePeek.close()}
-		aria-label={t('common.closeSidePeek')}
-		class="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] md:hidden"
-	></button>
-
-	<aside
-		in:slideRight|global={{ duration: 220 }}
-		out:slideRight={{ duration: 170 }}
-		aria-label={t('common.openInSidePeek')}
-		class="fixed top-0 right-0 bottom-0 z-50 flex w-full max-w-[540px] flex-col border-l border-line bg-surface text-ink"
-		style="box-shadow: var(--shadow-popover);"
-	>
-		<!-- Notion Side Peek header -->
-		<div
-			class="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-line-subtle px-3"
-		>
-			<div class="flex items-center gap-0.5">
-				<Tooltip text={t('common.closeSidePeek')} side="bottom">
-					{#snippet trigger({ props })}
-						<button
-							{...props}
-							type="button"
-							onclick={() => sidePeek.close()}
-							aria-label={t('common.closeSidePeek')}
-							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
-						>
-							<DoubleArrowRight class="size-3.5" />
-						</button>
-					{/snippet}
-				</Tooltip>
-
-				<Tooltip text={t('common.openAsFullPage')} side="bottom">
-					{#snippet trigger({ props })}
-						<a
-							{...props}
-							href={fullPageHref}
-							onclick={() => sidePeek.close()}
-							aria-label={t('common.openAsFullPage')}
-							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
-						>
-							<Icon name="expand" class="size-3.5" />
-						</a>
-					{/snippet}
-				</Tooltip>
-			</div>
-
-			<div class="flex items-center gap-0.5">
-				<Tooltip text={copied ? t('common.copied') : t('common.copyLink')} side="bottom">
-					{#snippet trigger({ props })}
-						<button
-							{...props}
-							type="button"
-							onclick={copyLink}
-							aria-label={t('common.copyLink')}
-							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
-						>
-							{#if copied}
-								<Check class="size-3.5 text-status-ok" />
-							{:else}
-								<Link2 class="size-3.5" />
-							{/if}
-						</button>
-					{/snippet}
-				</Tooltip>
-
-				<Tooltip text={t('common.openInNewTab')} side="bottom">
-					{#snippet trigger({ props })}
-						<a
-							{...props}
-							href={fullPageHref}
-							target="_blank"
-							rel="noopener noreferrer"
-							aria-label={t('common.openInNewTab')}
-							class="flex size-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95"
-						>
-							<ArrowTopRight class="size-3.5" />
-						</a>
-					{/snippet}
-				</Tooltip>
-			</div>
-		</div>
-
-		<!-- Body -->
-		<div class="sidebar-scroll flex-1 space-y-5 overflow-y-auto p-5">
+<BaseSidePeek
+	bind:open={sidePeek.open}
+	{fullPageHref}
+	labels={{
+		title: t('common.openInSidePeek'),
+		close: t('common.closeSidePeek'),
+		openAsFullPage: t('common.openAsFullPage'),
+		openInNewTab: t('common.openInNewTab'),
+		copyLink: t('common.copyLink'),
+		copied: t('common.copied'),
+		toastCopied: t('toast.linkCopied'),
+		toastCopyFailed: t('toast.copyFailed')
+	}}
+>
+	{#if sidePeek.targetId}
+		<div class="space-y-5">
 			<ChartPreview
 				targetId={sidePeek.targetId}
 				initialSource={sidePeek.initialSource}
-				onMetaChange={({ source, range }) => {
+				onMetaChange={({ source, range }: { source: string | null; range: SmokepingRange }) => {
 					activeSource = source;
 					activeRange = range;
 				}}
@@ -204,5 +105,5 @@
 				</dl>
 			{/if}
 		</div>
-	</aside>
-{/if}
+	{/if}
+</BaseSidePeek>

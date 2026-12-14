@@ -10,9 +10,9 @@
 		PanelRight
 	} from 'svelte-radix';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
-	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import {
 		buildPaletteItems,
 		filterPaletteItems,
@@ -97,7 +97,11 @@
 
 	function copyActiveLink() {
 		if (!activeItem?.href) return;
-		void clipboard.copy(new URL(activeItem.href, window.location.origin).href);
+		void clipboard.copy(
+			new URL(activeItem.href, window.location.origin).href,
+			t('toast.linkCopied'),
+			t('toast.copyFailed')
+		);
 	}
 
 	function handleInputKeydown(event: KeyboardEvent) {

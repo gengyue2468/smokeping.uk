@@ -78,9 +78,9 @@ export function formatPercent(value: number | null): string {
 
 export function sourceBadgeStyle(color: string | null | undefined): string {
 	if (!color) {
-		return 'color: var(--text-secondary); background-color: var(--bg-tertiary);';
+		return 'color: var(--ink-secondary); background-color: var(--surface-hover);';
 	}
-	return `color: color-mix(in srgb, ${color} 38%, var(--text-primary)); background-color: color-mix(in srgb, ${color} 12%, var(--bg-tertiary));`;
+	return `color: color-mix(in srgb, ${color} 38%, var(--ink)); background-color: color-mix(in srgb, ${color} 12%, var(--surface-hover));`;
 }
 
 function hexToRgb(hex: string): [number, number, number] | null {

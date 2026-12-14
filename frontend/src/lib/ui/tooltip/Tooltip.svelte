@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { Tooltip as BitsTooltip } from 'bits-ui';
 	import { animate } from 'motion';
+	import { EASE_OUT_EXPO } from '../../utils/motion.js';
 
 	type Side = 'top' | 'right' | 'bottom' | 'left';
 
@@ -32,7 +33,7 @@
 				x: [offset.x, 0],
 				y: [offset.y, 0]
 			},
-			{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }
+			{ duration: 0.14, ease: EASE_OUT_EXPO }
 		);
 
 		return {

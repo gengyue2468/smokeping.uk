@@ -4,12 +4,12 @@
 	import { Skeleton } from 'skullet/svelte';
 	import { Reload } from 'svelte-radix';
 	import ChartPreview from '#lib/components/ChartPreview.svelte';
-	import Dialog from '#lib/components/Dialog.svelte';
+	import Dialog from '#lib/ui/dialog/Dialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
-	import Tabs, { type TabItem } from '#lib/components/Tabs.svelte';
+	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Tooltip from '#lib/ui/tooltip/Tooltip.svelte';
 	import {
 		chartHref,
 		getProbeTerms,
@@ -497,6 +497,15 @@
 				: groupHref(peekModal.group.id, { source: selectedSourceId })}
 		size="xl"
 		flush
+		labels={{
+			openAsFullPage: t('common.openAsFullPage'),
+			openInNewTab: t('common.openInNewTab'),
+			copyLink: t('common.copyLink'),
+			copied: t('common.copied'),
+			toastCopied: t('toast.linkCopied'),
+			toastCopyFailed: t('toast.copyFailed'),
+			close: t('common.close')
+		}}
 	>
 		<div class="grid max-h-[calc(82svh-2.25rem)] grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)]">
 			<!-- Left selector list -->

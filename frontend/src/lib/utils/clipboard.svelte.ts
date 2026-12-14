@@ -1,22 +1,50 @@
-import { t } from '../stores/i18n.svelte.js';
 import { toast } from '../stores/toast.svelte.js';
 
+export interface CopyStateOptions {
+	resetDelay?: number;
+	successMessage?: string;
+	errorMessage?: string;
+	notify?: boolean;
+}
+
+/** Tracks a short-lived "copied" state for copy buttons and popovers. */
 export class CopyState {
 	copied = $state(false);
 	private timer: ReturnType<typeof setTimeout> | null = null;
+	private options: Required<CopyStateOptions>;
 
-	async copy(text: string, message = t('toast.linkCopied')) {
+	constructor(options: CopyStateOptions = {}) {
+		this.options = {
+			resetDelay: options.resetDelay ?? 1500,
+			successMessage: options.successMessage ?? 'Copied to clipboard',
+			errorMessage: options.errorMessage ?? 'Failed to copy',
+			notify: options.notify ?? true
+		};
+	}
+
+	async copy(text: string, message?: string, errorMessage?: string) {
 		try {
 			await navigator.clipboard.writeText(text);
 			this.copied = true;
-			toast.success(message);
+			if (this.options.notify) {
+				toast.success(message ?? this.options.successMessage);
+			}
 			if (this.timer) clearTimeout(this.timer);
 			this.timer = setTimeout(() => {
 				this.copied = false;
 				this.timer = null;
-			}, 1500);
+			}, this.options.resetDelay);
+			return true;
 		} catch {
-			toast.error(t('toast.copyFailed'));
+			if (this.options.notify) {
+				toast.error(errorMessage ?? this.options.errorMessage);
+			}
+			return false;
 		}
+	}
+
+	destroy() {
+		if (this.timer) clearTimeout(this.timer);
+		this.timer = null;
 	}
 }
