@@ -1,0 +1,4 @@
+# Vendored design system primitives & styles
+frontend/src/lib/ui/** linguist-vendored
+frontend/src/lib/patterns/** linguist-vendored
+frontend/src/lib/styles/** linguist-vendored

@@ -3,12 +3,7 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 
 	export type ButtonVariant =
-		| 'default'
-		| 'secondary'
-		| 'outline'
-		| 'ghost'
-		| 'accent'
-		| 'destructive';
+		'default' | 'secondary' | 'outline' | 'ghost' | 'accent' | 'destructive';
 	export type ButtonSize = 'xs' | 'sm' | 'md' | 'icon' | 'icon-sm';
 
 	type BaseProps = {
