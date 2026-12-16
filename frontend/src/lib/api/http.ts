@@ -1,9 +1,3 @@
-import axios, {
-	type AxiosError,
-	type AxiosInstance,
-	type AxiosRequestConfig,
-	type AxiosResponse
-} from 'axios';
 import { resolveApiBase } from './api-base.js';
 
 export interface HttpErrorOptions {
@@ -14,6 +8,16 @@ export interface HttpErrorOptions {
 	data?: unknown;
 	isCanceled?: boolean;
 	cause?: unknown;
+}
+
+export interface HttpRequestConfig {
+	method?: string;
+	url?: string;
+	params?: Record<string, string | number | boolean | undefined>;
+	headers?: Record<string, string>;
+	body?: unknown;
+	signal?: AbortSignal;
+	timeout?: number;
 }
 
 export class HttpError extends Error {
@@ -39,7 +43,10 @@ export function isHttpError(error: unknown): error is HttpError {
 }
 
 export function isCancelError(error: unknown): boolean {
-	return (error instanceof HttpError && error.isCanceled) || axios.isCancel(error);
+	return (
+		(error instanceof HttpError && error.isCanceled) ||
+		(error instanceof DOMException && error.name === 'AbortError')
+	);
 }
 
 function extractErrorMessage(data: unknown, fallback: string): string {
@@ -55,90 +62,142 @@ function extractErrorMessage(data: unknown, fallback: string): string {
 	return fallback;
 }
 
-function normalizeError(error: unknown): HttpError {
-	if (error instanceof HttpError) return error;
+const baseURL = resolveApiBase(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
+const DEFAULT_TIMEOUT_MS = 15_000;
 
-	if (axios.isCancel(error)) {
-		return new HttpError({
-			message: 'Request canceled',
-			code: 'ERR_CANCELED',
-			isCanceled: true,
-			cause: error
-		});
+function buildUrl(path: string, params?: HttpRequestConfig['params']): string {
+	const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+	let full = `${baseURL}${normalizedPath}`;
+	if (params) {
+		const search = new URLSearchParams();
+		for (const [key, value] of Object.entries(params)) {
+			if (value !== undefined) search.set(key, String(value));
+		}
+		const qs = search.toString();
+		if (qs) full += (full.includes('?') ? '&' : '?') + qs;
 	}
-
-	if (axios.isAxiosError(error)) {
-		const axiosError = error as AxiosError;
-		const status = axiosError.response?.status;
-		const data = axiosError.response?.data;
-		const retryAfter: unknown = axiosError.response?.headers?.['retry-after'];
-		const fallback = status ? `Request failed with status ${status}` : axiosError.message;
-
-		return new HttpError({
-			message: extractErrorMessage(data, fallback || 'Network error'),
-			status,
-			retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined,
-			code: axiosError.code,
-			data,
-			isCanceled: axiosError.code === 'ERR_CANCELED',
-			cause: error
-		});
-	}
-
-	return new HttpError({
-		message: error instanceof Error ? error.message : 'Unknown request error',
-		cause: error
-	});
+	return full;
 }
 
-const baseURL = resolveApiBase(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
-
-export const httpClient: AxiosInstance = axios.create({
-	baseURL,
-	timeout: 15_000,
-	headers: {
-		Accept: 'application/json'
+async function parseResponseBody(response: Response): Promise<unknown> {
+	const contentType = response.headers.get('content-type') ?? '';
+	if (contentType.includes('application/json')) {
+		return response.json();
 	}
-});
+	const text = await response.text();
+	if (!text) return undefined;
+	try {
+		return JSON.parse(text);
+	} catch {
+		return text;
+	}
+}
 
-httpClient.interceptors.request.use(
-	(config) => config,
-	(error) => Promise.reject(normalizeError(error))
-);
+async function fetchJson<T>(url: string, config: HttpRequestConfig = {}): Promise<T> {
+	const timeoutMs = config.timeout ?? DEFAULT_TIMEOUT_MS;
+	const controller = new AbortController();
+	let timedOut = false;
 
-httpClient.interceptors.response.use(
-	(response: AxiosResponse) => response,
-	(error) => Promise.reject(normalizeError(error))
-);
+	const onAbort = () => controller.abort(config.signal?.reason);
+	if (config.signal) {
+		if (config.signal.aborted) {
+			throw new HttpError({
+				message: 'Request canceled',
+				code: 'ERR_CANCELED',
+				isCanceled: true
+			});
+		}
+		config.signal.addEventListener('abort', onAbort, { once: true });
+	}
+
+	const timer =
+		timeoutMs > 0
+			? setTimeout(() => {
+					timedOut = true;
+					controller.abort();
+				}, timeoutMs)
+			: null;
+
+	try {
+		const headers: Record<string, string> = {
+			Accept: 'application/json',
+			...config.headers
+		};
+		const init: RequestInit = {
+			method: config.method ?? 'GET',
+			headers,
+			signal: controller.signal
+		};
+		if (config.body !== undefined) {
+			headers['Content-Type'] ??= 'application/json';
+			init.body = typeof config.body === 'string' ? config.body : JSON.stringify(config.body);
+		}
+
+		const response = await fetch(buildUrl(url, config.params), init);
+		const data = await parseResponseBody(response);
+
+		if (!response.ok) {
+			const retryAfter = response.headers.get('retry-after') ?? undefined;
+			const fallback = `Request failed with status ${response.status}`;
+			throw new HttpError({
+				message: extractErrorMessage(data, fallback),
+				status: response.status,
+				retryAfter,
+				data
+			});
+		}
+
+		return data as T;
+	} catch (error: unknown) {
+		if (error instanceof HttpError) throw error;
+		if (timedOut) {
+			throw new HttpError({
+				message: `Request timed out after ${timeoutMs}ms`,
+				code: 'ECONNABORTED',
+				isCanceled: false,
+				cause: error
+			});
+		}
+		if (config.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+			throw new HttpError({
+				message: 'Request canceled',
+				code: 'ERR_CANCELED',
+				isCanceled: true,
+				cause: error
+			});
+		}
+		throw new HttpError({
+			message: error instanceof Error ? error.message : 'Network error',
+			cause: error
+		});
+	} finally {
+		if (timer !== null) clearTimeout(timer);
+		config.signal?.removeEventListener('abort', onAbort);
+	}
+}
 
 export const http = {
-	async request<T>(config: AxiosRequestConfig): Promise<T> {
-		const response = await httpClient.request<T>(config);
-		return response.data;
+	request<T>(config: HttpRequestConfig): Promise<T> {
+		return fetchJson<T>(config.url ?? '', config);
 	},
 
-	async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
-		const response = await httpClient.get<T>(url, config);
-		return response.data;
+	get<T>(url: string, config?: HttpRequestConfig): Promise<T> {
+		return fetchJson<T>(url, { ...config, method: 'GET' });
 	},
 
-	async post<T, D = unknown>(url: string, data?: D, config?: AxiosRequestConfig): Promise<T> {
-		const response = await httpClient.post<T>(url, data, config);
-		return response.data;
+	post<T, D = unknown>(url: string, data?: D, config?: HttpRequestConfig): Promise<T> {
+		return fetchJson<T>(url, { ...config, method: 'POST', body: data });
 	},
 
-	async put<T, D = unknown>(url: string, data?: D, config?: AxiosRequestConfig): Promise<T> {
-		const response = await httpClient.put<T>(url, data, config);
-		return response.data;
+	put<T, D = unknown>(url: string, data?: D, config?: HttpRequestConfig): Promise<T> {
+		return fetchJson<T>(url, { ...config, method: 'PUT', body: data });
 	},
 
-	async patch<T, D = unknown>(url: string, data?: D, config?: AxiosRequestConfig): Promise<T> {
-		const response = await httpClient.patch<T>(url, data, config);
-		return response.data;
+	patch<T, D = unknown>(url: string, data?: D, config?: HttpRequestConfig): Promise<T> {
+		return fetchJson<T>(url, { ...config, method: 'PATCH', body: data });
 	},
 
-	async delete<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
-		const response = await httpClient.delete<T>(url, config);
-		return response.data;
+	delete<T>(url: string, config?: HttpRequestConfig): Promise<T> {
+		return fetchJson<T>(url, { ...config, method: 'DELETE' });
 	}
 };

@@ -23,7 +23,9 @@
 	$effect(() => preferences.init());
 	$effect(() => i18n.init());
 	$effect(() => {
-		void uiThemeLoader.ensure(preferences.uiTheme);
+		const path = typeof window !== 'undefined' ? window.location.pathname : '/';
+		const preload = path === '/' ? 'Home' : path.startsWith('/charts/') ? 'ChartView' : undefined;
+		void uiThemeLoader.ensure(preferences.uiTheme, preload);
 	});
 	$effect(() => {
 		if (!preferences.uiThemeChosen && !ThemePicker) {

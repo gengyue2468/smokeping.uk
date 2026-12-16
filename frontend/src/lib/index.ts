@@ -58,11 +58,11 @@ export { toast, type ToastItem, type ToastTone } from './stores/toast.svelte.js'
 export { smokepingStore, type RefreshInterval } from './stores/smokeping.svelte.js';
 export {
 	http,
-	httpClient,
 	HttpError,
 	isCancelError,
 	isHttpError,
-	type HttpErrorOptions
+	type HttpErrorOptions,
+	type HttpRequestConfig
 } from './api/http.js';
 export {
 	smokepingApi,

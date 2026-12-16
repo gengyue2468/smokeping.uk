@@ -2,6 +2,22 @@ import type { Component, Snippet } from 'svelte';
 import type { ChartTheme } from '#lib/components/chart-engine.js';
 import type { MessageKey, UiTheme } from '#lib/config/index.js';
 
+export type ThemeViewKey =
+	'Home' | 'TargetView' | 'GroupView' | 'ChartView' | 'TargetFallback' | 'ErrorView';
+
+export interface ThemeViewPropsMap {
+	Home: Record<string, never>;
+	TargetView: { targetId: string };
+	GroupView: { groupId: string };
+	ChartView: Record<string, never>;
+	TargetFallback: { mode: 'loading' | 'not-found'; targetId?: string };
+	ErrorView: { status: number; pathname: string; message?: string };
+}
+
+export type ThemeViewLoaderMap = {
+	[K in ThemeViewKey]: () => Promise<Component<ThemeViewPropsMap[K]>>;
+};
+
 export interface ThemeMeta {
 	id: UiTheme;
 	labelKey: MessageKey;
@@ -17,15 +33,10 @@ export interface ThemeBundle {
 	id: UiTheme;
 	chartTheme: ChartTheme;
 	Shell: Component<{ children: Snippet }>;
-	Home: Component;
-	TargetView: Component<{ targetId: string }>;
-	GroupView: Component<{ groupId: string }>;
-	ChartView: Component;
-	TargetFallback: Component<{ mode: 'loading' | 'not-found'; targetId?: string }>;
-	ErrorView: Component<{ status: number; pathname: string; message?: string }>;
 }
 
 export interface ThemeDescriptor extends ThemeMeta {
 	load: () => Promise<ThemeBundle>;
 	loadPreview: () => Promise<Component>;
+	views: ThemeViewLoaderMap;
 }

@@ -1,10 +1,9 @@
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Skeleton } from 'skullet/svelte';
 	import { Reload } from 'svelte-radix';
-	import ChartPreview from '#lib/components/ChartPreview.svelte';
-	import Dialog from '#lib/ui/dialog/Dialog.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import SidePeekButton from '#lib/components/SidePeekButton.svelte';
 	import Tabs, { type TabItem } from '#lib/ui/tabs/Tabs.svelte';
@@ -52,6 +51,26 @@
 	let peekInitialSource = $state<string | null>(null);
 	let peekActiveSource = $state<string | null>(null);
 	let peekActiveRange = $state<string>('3h');
+	let DialogComp = $state<Component<any> | null>(null);
+	let ChartPreviewComp = $state<Component<{
+		targetId: string;
+		initialSource?: string | null;
+		onMetaChange?: (meta: { source: string; range: string }) => void;
+	}> | null>(null);
+
+	$effect(() => {
+		if (!peekModal) return;
+		if (!DialogComp) {
+			void import('#lib/ui/dialog/Dialog.svelte').then((m) => {
+				DialogComp = m.default;
+			});
+		}
+		if (!ChartPreviewComp) {
+			void import('#lib/components/ChartPreview.svelte').then((m) => {
+				ChartPreviewComp = m.default;
+			});
+		}
+	});
 
 	function openRankingPeek(card: RankingCardData) {
 		peekModal = { kind: 'ranking', card };
@@ -477,8 +496,8 @@
 </div>
 
 <!-- Notion Center Peek Dialog: master list + live chart preview -->
-{#if peekModal}
-	<Dialog
+{#if peekModal && DialogComp}
+	<DialogComp
 		bind:open={peekOpen}
 		title={peekModal.kind === 'ranking'
 			? resolveChartLabel(
@@ -599,8 +618,8 @@
 
 			<!-- Right live uPlot chart preview -->
 			<div class="sidebar-scroll min-w-0 overflow-y-auto p-4">
-				{#if peekTargetId}
-					<ChartPreview
+				{#if peekTargetId && ChartPreviewComp}
+					<ChartPreviewComp
 						targetId={peekTargetId}
 						initialSource={peekInitialSource}
 						onMetaChange={({ source, range }: { source: string; range: string }) => {
@@ -608,7 +627,7 @@
 							peekActiveRange = range;
 						}}
 					/>
-				{:else}
+				{:else if !peekTargetId}
 					<div
 						class="flex h-[320px] items-center justify-center rounded border border-line-subtle text-xs text-ink-muted"
 					>
@@ -617,5 +636,5 @@
 				{/if}
 			</div>
 		</div>
-	</Dialog>
+	</DialogComp>
 {/if}

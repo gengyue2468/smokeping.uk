@@ -107,49 +107,75 @@ class SmokepingStore {
 
 		this.refreshing = true;
 		try {
-			// Check sync metadata first; skip redundant fetches if generation is unchanged
+			const isInitialLoad = !this.manifest || !this.summary;
 			let sync: SmokepingSync | null = null;
-			try {
-				const metadata = await smokepingApi.getSync({ signal });
-				if (!isValidSync(metadata)) throw new Error('Invalid sync metadata');
-				sync = metadata;
-				this.syncError = false;
-			} catch (err) {
-				if (signal.aborted || isCancelError(err)) return;
-				this.syncError = true;
-			}
-			if (signal.aborted) return;
+			let manifest: SmokepingManifest;
+			let summary: SmokepingSummary;
 
-			this.sync = sync;
-			this.syncNow = Date.now() / 1000;
-			this.lastFetchAt = Date.now();
-
-			const summaryStaleWindow = this.manifest?.step || 300;
-			const summaryExpired =
-				this.summary !== null && this.syncNow - this.summary.generatedAt >= summaryStaleWindow;
-
-			if (
-				sync?.generation &&
-				this.loadedGeneration === sync.generation &&
-				this.manifest &&
-				this.summary &&
-				!summaryExpired
-			) {
-				this.pollTick += 1;
-				if (manual) {
-					toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
+			const fetchSync = async (): Promise<SmokepingSync | null> => {
+				try {
+					const metadata = await smokepingApi.getSync({ signal });
+					if (!isValidSync(metadata)) throw new Error('Invalid sync metadata');
+					this.syncError = false;
+					return metadata;
+				} catch (err) {
+					if (signal.aborted || isCancelError(err)) return null;
+					this.syncError = true;
+					return null;
 				}
-				return;
+			};
+
+			if (isInitialLoad) {
+				this.loadingManifest = !this.manifest;
+				this.loadingSummary = !this.summary;
+
+				// On cold start, fetch sync, targets, and summary in parallel to avoid an extra RTT
+				const [syncResult, manifestResult, summaryResult] = await Promise.all([
+					fetchSync(),
+					smokepingApi.getTargets({ signal }),
+					smokepingApi.getSummary({ signal })
+				]);
+				if (signal.aborted) return;
+
+				sync = syncResult;
+				manifest = manifestResult;
+				summary = summaryResult;
+				this.sync = sync;
+				this.syncNow = Date.now() / 1000;
+				this.lastFetchAt = Date.now();
+			} else {
+				// On subsequent refreshes, check sync metadata first to skip unchanged generations
+				sync = await fetchSync();
+				if (signal.aborted) return;
+
+				this.sync = sync;
+				this.syncNow = Date.now() / 1000;
+				this.lastFetchAt = Date.now();
+
+				const summaryStaleWindow = this.manifest?.step || 300;
+				const summaryExpired =
+					this.summary !== null && this.syncNow - this.summary.generatedAt >= summaryStaleWindow;
+
+				if (
+					sync?.generation &&
+					this.loadedGeneration === sync.generation &&
+					this.manifest &&
+					this.summary &&
+					!summaryExpired
+				) {
+					this.pollTick += 1;
+					if (manual) {
+						toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
+					}
+					return;
+				}
+
+				[manifest, summary] = await Promise.all([
+					smokepingApi.getTargets({ signal }),
+					smokepingApi.getSummary({ signal })
+				]);
+				if (signal.aborted) return;
 			}
-
-			this.loadingManifest = !this.manifest;
-			this.loadingSummary = !this.summary;
-
-			const [manifest, summary] = await Promise.all([
-				smokepingApi.getTargets({ signal }),
-				smokepingApi.getSummary({ signal })
-			]);
-			if (signal.aborted) return;
 
 			if (JSON.stringify(this.manifest) !== JSON.stringify(manifest)) {
 				this.manifest = manifest;

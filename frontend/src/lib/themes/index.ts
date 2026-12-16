@@ -1,12 +1,26 @@
 import type { UiTheme } from '#lib/config/index.js';
-import type { ThemeBundle, ThemeDescriptor, ThemeMeta } from './types.js';
+import type {
+	ThemeBundle,
+	ThemeDescriptor,
+	ThemeMeta,
+	ThemeViewKey,
+	ThemeViewLoaderMap,
+	ThemeViewPropsMap
+} from './types.js';
 
-export type { ThemeBundle, ThemeDescriptor, ThemeMeta };
+export type {
+	ThemeBundle,
+	ThemeDescriptor,
+	ThemeMeta,
+	ThemeViewKey,
+	ThemeViewLoaderMap,
+	ThemeViewPropsMap
+};
 
 /**
  * Lightweight central UI theme registry.
- * Theme code and preview components are dynamically imported on demand so
- * users only download the active theme bundle.
+ * Theme shells, views, and previews are dynamically imported on demand so
+ * users only download the active theme and the current route's view.
  */
 export const THEMES: Record<UiTheme, ThemeDescriptor> = {
 	modern: {
@@ -18,7 +32,15 @@ export const THEMES: Record<UiTheme, ThemeDescriptor> = {
 		toastKey: 'toast.uiModern',
 		pickerOrder: 1,
 		load: () => import('./modern/index.js').then((m) => m.modernTheme),
-		loadPreview: () => import('./modern/ModernPreview.svelte').then((m) => m.default)
+		loadPreview: () => import('./modern/ModernPreview.svelte').then((m) => m.default),
+		views: {
+			Home: () => import('./modern/ModernHome.svelte').then((m) => m.default),
+			TargetView: () => import('./modern/ModernTargetView.svelte').then((m) => m.default),
+			GroupView: () => import('./modern/ModernGroupView.svelte').then((m) => m.default),
+			ChartView: () => import('./modern/ModernChartView.svelte').then((m) => m.default),
+			TargetFallback: () => import('./modern/ModernTargetFallback.svelte').then((m) => m.default),
+			ErrorView: () => import('./modern/ModernErrorView.svelte').then((m) => m.default)
+		}
 	},
 	legacy: {
 		id: 'legacy',
@@ -30,7 +52,15 @@ export const THEMES: Record<UiTheme, ThemeDescriptor> = {
 		pickerOrder: 0,
 		fullPageRefresh: true,
 		load: () => import('./legacy/index.js').then((m) => m.legacyTheme),
-		loadPreview: () => import('./legacy/LegacyPreview.svelte').then((m) => m.default)
+		loadPreview: () => import('./legacy/LegacyPreview.svelte').then((m) => m.default),
+		views: {
+			Home: () => import('./legacy/LegacyHome.svelte').then((m) => m.default),
+			TargetView: () => import('./legacy/LegacyTargetView.svelte').then((m) => m.default),
+			GroupView: () => import('./legacy/LegacyGroupView.svelte').then((m) => m.default),
+			ChartView: () => import('./legacy/LegacyChartView.svelte').then((m) => m.default),
+			TargetFallback: () => import('./legacy/LegacyTargetFallback.svelte').then((m) => m.default),
+			ErrorView: () => import('./legacy/LegacyErrorView.svelte').then((m) => m.default)
+		}
 	}
 };
 

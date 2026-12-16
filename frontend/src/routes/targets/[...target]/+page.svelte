@@ -15,9 +15,21 @@
 	const targetId = $derived(targetIdFromPathParam(page.params.target ?? ''));
 	const target = $derived(targetId ? (smokepingStore.targetById.get(targetId) ?? null) : null);
 	const themeBundle = $derived(uiThemeLoader.bundle);
-	const TargetView = $derived(themeBundle?.TargetView ?? null);
-	const GroupView = $derived(themeBundle?.GroupView ?? null);
-	const TargetFallback = $derived(themeBundle?.TargetFallback ?? null);
+	const TargetView = $derived(uiThemeLoader.getView('TargetView'));
+	const GroupView = $derived(uiThemeLoader.getView('GroupView'));
+	const TargetFallback = $derived(uiThemeLoader.getView('TargetFallback'));
+
+	const neededView = $derived<'TargetView' | 'GroupView' | 'TargetFallback' | null>(
+		!targetId
+			? null
+			: smokepingStore.loadingManifest && !smokepingStore.manifest
+				? 'TargetFallback'
+				: target && target.sources.length > 0
+					? 'TargetView'
+					: target
+						? 'GroupView'
+						: 'TargetFallback'
+	);
 
 	const pageHeading = $derived.by(() => {
 		const raw = target?.title ?? target?.menu ?? (targetId || 'Targets');
@@ -30,6 +42,13 @@
 	$effect(() => {
 		if (!targetId) {
 			void goto('/', { replace: true });
+		}
+	});
+
+	$effect(() => {
+		const themeId = themeBundle?.id;
+		if (themeId && neededView) {
+			void uiThemeLoader.ensureView(neededView, themeId);
 		}
 	});
 </script>

@@ -1,6 +1,5 @@
 import { historyRequest } from './history-requests.js';
-import type { AxiosRequestConfig } from 'axios';
-import { http } from './http.js';
+import { http, type HttpRequestConfig } from './http.js';
 
 export type SmokepingRange = '3h' | '10h' | '30h' | '10d' | '360d';
 export type SmokepingCf = 'AVERAGE' | 'MIN' | 'MAX';
@@ -144,19 +143,19 @@ export interface SmokepingHistoryParams {
 }
 
 export const smokepingApi = {
-	getSync(config?: AxiosRequestConfig) {
+	getSync(config?: HttpRequestConfig) {
 		return http.get<SmokepingSync>('/smokeping/sync', config);
 	},
 
-	getTargets(config?: AxiosRequestConfig) {
+	getTargets(config?: HttpRequestConfig) {
 		return http.get<SmokepingManifest>('/smokeping/targets', config);
 	},
 
-	getSummary(config?: AxiosRequestConfig) {
+	getSummary(config?: HttpRequestConfig) {
 		return http.get<SmokepingSummary>('/smokeping/summary', config);
 	},
 
-	getHistory(params: SmokepingHistoryParams, config?: AxiosRequestConfig) {
+	getHistory(params: SmokepingHistoryParams, config?: HttpRequestConfig) {
 		const query: Record<string, string | number> = {
 			target: params.target,
 			sources: Array.isArray(params.sources) ? params.sources.join(',') : params.sources
@@ -169,7 +168,7 @@ export const smokepingApi = {
 
 		return historyRequest(
 			() => http.get<SmokepingHistory>('/smokeping/history', { ...config, params: query }),
-			config?.signal as AbortSignal | undefined
+			config?.signal
 		);
 	}
 };

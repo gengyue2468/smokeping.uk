@@ -44,7 +44,6 @@
 		"@fontsource/ibm-plex-mono": "^5.3.0",
 		"@fontsource/ibm-plex-sans": "^5.3.0",
 		"@fontsource/ibm-plex-serif": "^5.3.0",
-		"axios": "^1.21.1",
 		"bits-ui": "^2.22.0",
 		"country-flag-emoji-polyfill": "^0.1.10",
 		"motion": "^14.14.0",

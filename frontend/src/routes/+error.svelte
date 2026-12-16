@@ -2,7 +2,12 @@
 	import { page } from '$app/state';
 	import { siteConfig, uiThemeLoader } from '#lib';
 
-	const ErrorView = $derived(uiThemeLoader.bundle?.ErrorView ?? null);
+	const ErrorView = $derived(uiThemeLoader.getView('ErrorView'));
+
+	$effect(() => {
+		const themeId = uiThemeLoader.bundle?.id;
+		if (themeId) void uiThemeLoader.ensureView('ErrorView', themeId);
+	});
 </script>
 
 <svelte:head>

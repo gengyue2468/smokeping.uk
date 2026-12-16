@@ -9,7 +9,12 @@
 	const currentTitle = $derived(
 		resolveChartLabel(chartId, currentDef?.title ?? currentDef?.menu ?? chartId, i18n.locale)
 	);
-	const ChartView = $derived(uiThemeLoader.bundle?.ChartView ?? null);
+	const ChartView = $derived(uiThemeLoader.getView('ChartView'));
+
+	$effect(() => {
+		const themeId = uiThemeLoader.bundle?.id;
+		if (themeId) void uiThemeLoader.ensureView('ChartView', themeId);
+	});
 </script>
 
 <svelte:head>
