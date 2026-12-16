@@ -1,14 +1,20 @@
 <script lang="ts">
+	import ModernHome from '#lib/themes/modern/ModernHome.svelte';
 	import { uiThemeLoader } from '#lib';
 
-	const Home = $derived(uiThemeLoader.getView('Home'));
+	const isModern = $derived(uiThemeLoader.bundle?.id === 'modern');
+	const LazyHome = $derived(isModern ? null : uiThemeLoader.getView('Home'));
 
 	$effect(() => {
 		const themeId = uiThemeLoader.bundle?.id;
-		if (themeId) void uiThemeLoader.ensureView('Home', themeId);
+		if (themeId && themeId !== 'modern') {
+			void uiThemeLoader.ensureView('Home', themeId);
+		}
 	});
 </script>
 
-{#if Home}
-	<Home />
+{#if isModern}
+	<ModernHome />
+{:else if LazyHome}
+	<LazyHome />
 {/if}

@@ -1,4 +1,5 @@
 import type { UiTheme } from '#lib/config/index.js';
+import { modernTheme } from './modern/index.js';
 import type {
 	ThemeBundle,
 	ThemeDescriptor,
@@ -31,7 +32,8 @@ export const THEMES: Record<UiTheme, ThemeDescriptor> = {
 		cmdKeywords: 'ui interface theme modern notion 界面 现代 风格',
 		toastKey: 'toast.uiModern',
 		pickerOrder: 1,
-		load: () => import('./modern/index.js').then((m) => m.modernTheme),
+		eager: modernTheme,
+		load: () => Promise.resolve(modernTheme),
 		loadPreview: () => import('./modern/ModernPreview.svelte').then((m) => m.default),
 		views: {
 			Home: () => import('./modern/ModernHome.svelte').then((m) => m.default),

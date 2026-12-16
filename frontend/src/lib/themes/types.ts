@@ -36,6 +36,7 @@ export interface ThemeBundle {
 }
 
 export interface ThemeDescriptor extends ThemeMeta {
+	eager?: ThemeBundle;
 	load: () => Promise<ThemeBundle>;
 	loadPreview: () => Promise<Component>;
 	views: ThemeViewLoaderMap;

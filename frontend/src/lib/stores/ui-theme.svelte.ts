@@ -6,6 +6,7 @@ import {
 	type ThemeViewKey,
 	type ThemeViewPropsMap
 } from '../themes/index.js';
+import { appState } from './store.svelte.js';
 import { toast } from './toast.svelte.js';
 
 type AnyViewComponent = Component<ThemeViewPropsMap[ThemeViewKey]>;
@@ -20,15 +21,15 @@ const ALL_VIEW_KEYS: ThemeViewKey[] = [
 ];
 
 class UiThemeLoader {
-	bundle = $state<ThemeBundle | null>(null);
+	bundle = $state<ThemeBundle | null>(getThemeDescriptor(appState.state.uiTheme).eager ?? null);
 	views = $state<Partial<Record<ThemeViewKey, AnyViewComponent>>>({});
 	error = $state<string | null>(null);
-	private cache = new Map<UiTheme, ThemeBundle>();
+	private cache = new Map<UiTheme, ThemeBundle>(this.bundle ? [[this.bundle.id, this.bundle]] : []);
 	private inFlight = new Map<UiTheme, Promise<ThemeBundle>>();
 	private viewCache = new Map<string, AnyViewComponent>();
 	private viewInFlight = new Map<string, Promise<AnyViewComponent>>();
 	private activeRequest = 0;
-	private requestedTheme: UiTheme = siteConfig.defaults.uiTheme;
+	private requestedTheme: UiTheme = appState.state.uiTheme ?? siteConfig.defaults.uiTheme;
 
 	private loadOnce(uiTheme: UiTheme): Promise<ThemeBundle> {
 		const existing = this.inFlight.get(uiTheme);
