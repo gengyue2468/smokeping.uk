@@ -2,10 +2,10 @@
 
 无 CGO 的只读 HTTP 转发服务，暴露 4 个 `GET` 路由并映射到 `smokeping-reader` 的 `/v1/*`：
 
-- `GET /api/smokeping/targets`
-- `GET /api/smokeping/summary`
-- `GET /api/smokeping/history`
-- `GET /api/smokeping/sync`
+- `GET /api/targets`
+- `GET /api/summary`
+- `GET /api/history`
+- `GET /api/sync`
 
 ## 行为
 

@@ -44,7 +44,7 @@ func TestRoutesAreFixedAndHistoryIsCanonical(t *testing.T) {
 		w.Header().Set("ETag", `"reader"`)
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	})
-	w := request(h, "GET", "/api/smokeping/history?target=x&sources=z,m,a")
+	w := request(h, "GET", "/api/history?target=x&sources=z,m,a")
 	if w.Code != http.StatusOK || w.Header().Get("ETag") != `"reader"` {
 		t.Fatalf("status=%d headers=%v", w.Code, w.Header())
 	}
@@ -63,12 +63,12 @@ func TestTargetsPassThroughAndForwardETag(t *testing.T) {
 		w.Header().Set("ETag", `"reader"`)
 		_, _ = io.WriteString(w, `{"targets":[{"host":"foo.example"},{"host":"other.example"}]}`)
 	})
-	w := request(h, "GET", "/api/smokeping/targets")
+	w := request(h, "GET", "/api/targets")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"host":"foo.example"`) {
 		t.Fatalf("unexpected body: %s", w.Body.String())
 	}
 	tag := w.Header().Get("ETag")
-	r := httptest.NewRequest("GET", "/api/smokeping/targets", nil)
+	r := httptest.NewRequest("GET", "/api/targets", nil)
 	r.Header.Set("If-None-Match", tag)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -84,10 +84,10 @@ func TestStrictValidation(t *testing.T) {
 		method, uri string
 		status      int
 	}{
-		{"POST", "/api/smokeping/targets", 405}, {"GET", "/api/smokeping/nope", 400},
-		{"GET", "/api/smokeping/targets?a=1", 400}, {"GET", "/api/smokeping/history?target=a&target=b", 400},
-		{"GET", "/api/smokeping/summary?" + strings.Repeat("a=1&", 11), 400},
-		{"GET", "/api/smokeping/targets?" + strings.Repeat("a", maxURI), 400},
+		{"POST", "/api/targets", 405}, {"GET", "/api/nope", 400},
+		{"GET", "/api/targets?a=1", 400}, {"GET", "/api/history?target=a&target=b", 400},
+		{"GET", "/api/summary?" + strings.Repeat("a=1&", 11), 400},
+		{"GET", "/api/targets?" + strings.Repeat("a", maxURI), 400},
 	} {
 		w := request(h, tc.method, tc.uri)
 		if w.Code != tc.status || w.Header().Get("Cache-Control") != noStore {
@@ -103,12 +103,12 @@ func TestUpstreamFailuresAreOpaqueAndNoStore(t *testing.T) {
 	h, upstream := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "database /private/path", http.StatusInternalServerError)
 	})
-	w := request(h, "GET", "/api/smokeping/summary")
+	w := request(h, "GET", "/api/summary")
 	if w.Code != 502 || w.Body.String() != `{"error":"upstream_unavailable"}` || w.Header().Get("Cache-Control") != noStore {
 		t.Fatalf("response = %d %q %v", w.Code, w.Body.String(), w.Header())
 	}
 	upstream.Close()
-	w = request(h, "GET", "/api/smokeping/sync")
+	w = request(h, "GET", "/api/sync")
 	if w.Code != 502 || strings.Contains(w.Body.String(), "connect") {
 		t.Fatalf("network error leaked: %d %q", w.Code, w.Body.String())
 	}
@@ -122,7 +122,7 @@ func TestReaderClientErrorAnd304(t *testing.T) {
 		w.Header().Set("ETag", `"old"`)
 		w.WriteHeader(http.StatusNotModified)
 	})
-	r := httptest.NewRequest("GET", "/api/smokeping/summary", nil)
+	r := httptest.NewRequest("GET", "/api/summary", nil)
 	r.Header.Set("If-None-Match", `"old"`)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -135,7 +135,7 @@ func TestTargetsPreserveNumericPrecision(t *testing.T) {
 	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"targets":[{"host":"foo.example","rows":9007199254740993}]}`)
 	})
-	w := request(h, "GET", "/api/smokeping/targets")
+	w := request(h, "GET", "/api/targets")
 	if !strings.Contains(w.Body.String(), `"rows":9007199254740993`) {
 		t.Fatalf("numeric literal changed: %s", w.Body.String())
 	}
@@ -163,7 +163,7 @@ func TestRedirectIsNotFollowed(t *testing.T) {
 		w.Header().Set("Location", "/next")
 		w.WriteHeader(http.StatusFound)
 	})
-	w := request(h, "GET", "/api/smokeping/summary")
+	w := request(h, "GET", "/api/summary")
 	if w.Code != http.StatusBadGateway || redirected.Load() {
 		t.Fatalf("status=%d followed=%v", w.Code, redirected.Load())
 	}
@@ -184,7 +184,7 @@ func TestUpstreamBasePath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request(h, "GET", "/api/smokeping/sync")
+	request(h, "GET", "/api/sync")
 	if got != "/reader/v1/sync" {
 		t.Fatalf("path = %q", got)
 	}
@@ -202,7 +202,7 @@ func TestUpstreamEscapedBasePathIsNotDoubleEscaped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request(h, "GET", "/api/smokeping/sync")
+	request(h, "GET", "/api/sync")
 	if got != "/reader%20dir/v1/sync" {
 		t.Fatalf("escaped path = %q", got)
 	}
@@ -212,7 +212,7 @@ func TestOversizedUpstreamBodyIsRejected(t *testing.T) {
 	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, strings.Repeat("x", maxResponseLen+1))
 	})
-	w := request(h, "GET", "/api/smokeping/summary")
+	w := request(h, "GET", "/api/summary")
 	if w.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusBadGateway)
 	}
@@ -229,8 +229,8 @@ func TestValidationErrorCodes(t *testing.T) {
 		method, uri, body string
 		status            int
 	}{
-		{"POST", "/api/smokeping/targets", `{"error":"method_not_allowed"}`, 405},
-		{"GET", "/api/smokeping/nope", `{"error":"invalid_request"}`, 400},
+		{"POST", "/api/targets", `{"error":"method_not_allowed"}`, 405},
+		{"GET", "/api/nope", `{"error":"invalid_request"}`, 400},
 	} {
 		w := request(h, tc.method, tc.uri)
 		if w.Code != tc.status || w.Body.String() != tc.body {
@@ -251,7 +251,7 @@ func TestOverloadKeepsSyncAvailable(t *testing.T) {
 	})
 	done := make(chan int, 8)
 	for i := 0; i < 8; i++ {
-		go func() { done <- request(h, "GET", "/api/smokeping/summary").Code }()
+		go func() { done <- request(h, "GET", "/api/summary").Code }()
 	}
 	for i := 0; i < 8; i++ {
 		select {
@@ -260,11 +260,11 @@ func TestOverloadKeepsSyncAvailable(t *testing.T) {
 			t.Fatal("request did not reach upstream")
 		}
 	}
-	w := request(h, "GET", "/api/smokeping/summary")
+	w := request(h, "GET", "/api/summary")
 	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Cache-Control") != noStore {
 		t.Fatalf("overload: %d %v", w.Code, w.Header())
 	}
-	w = request(h, "GET", "/api/smokeping/sync")
+	w = request(h, "GET", "/api/sync")
 	if w.Code != http.StatusOK {
 		t.Fatalf("sync: %d", w.Code)
 	}
@@ -281,7 +281,7 @@ func TestReaderOverloadIsPreserved(t *testing.T) {
 		w.Header().Set("Retry-After", "1")
 		http.Error(w, "internal reader detail", http.StatusServiceUnavailable)
 	})
-	w := request(h, "GET", "/api/smokeping/history?target=x&sources=master")
+	w := request(h, "GET", "/api/history?target=x&sources=master")
 	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "1" || w.Header().Get("Cache-Control") != noStore || strings.Contains(w.Body.String(), "internal reader") {
 		t.Fatalf("overload response: %d %v %s", w.Code, w.Header(), w.Body.String())
 	}
@@ -292,7 +292,7 @@ func TestGatewayCancelsUpstream(t *testing.T) {
 	cancelled := make(chan struct{})
 	h, _ := testGateway(t, func(w http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done(); close(cancelled) })
 	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest("GET", "/api/smokeping/history?target=x&sources=master", nil).WithContext(ctx)
+	req := httptest.NewRequest("GET", "/api/history?target=x&sources=master", nil).WithContext(ctx)
 	done := make(chan struct{})
 	go func() { h.ServeHTTP(httptest.NewRecorder(), req); close(done) }()
 	<-started

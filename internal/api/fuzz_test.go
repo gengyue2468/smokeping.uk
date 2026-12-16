@@ -7,11 +7,11 @@ import (
 
 func FuzzValidRequest(f *testing.F) {
 	for _, s := range []string{
-		"/api/smokeping/targets",
-		"/api/smokeping/summary",
-		"/api/smokeping/sync",
-		"/api/smokeping/history?target=a&sources=b,c&range=10h&points=200&cf=AVERAGE",
-		"/api/smokeping/summary?x=1",
+		"/api/targets",
+		"/api/summary",
+		"/api/sync",
+		"/api/history?target=a&sources=b,c&range=10h&points=200&cf=AVERAGE",
+		"/api/summary?x=1",
 		"/nope",
 	} {
 		f.Add(s)

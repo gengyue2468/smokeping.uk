@@ -144,15 +144,15 @@ export interface SmokepingHistoryParams {
 
 export const smokepingApi = {
 	getSync(config?: HttpRequestConfig) {
-		return http.get<SmokepingSync>('/smokeping/sync', config);
+		return http.get<SmokepingSync>('/sync', config);
 	},
 
 	getTargets(config?: HttpRequestConfig) {
-		return http.get<SmokepingManifest>('/smokeping/targets', config);
+		return http.get<SmokepingManifest>('/targets', config);
 	},
 
 	getSummary(config?: HttpRequestConfig) {
-		return http.get<SmokepingSummary>('/smokeping/summary', config);
+		return http.get<SmokepingSummary>('/summary', config);
 	},
 
 	getHistory(params: SmokepingHistoryParams, config?: HttpRequestConfig) {
@@ -167,7 +167,7 @@ export const smokepingApi = {
 		if (params.cf !== undefined) query.cf = params.cf;
 
 		return historyRequest(
-			() => http.get<SmokepingHistory>('/smokeping/history', { ...config, params: query }),
+			() => http.get<SmokepingHistory>('/history', { ...config, params: query }),
 			config?.signal
 		);
 	}

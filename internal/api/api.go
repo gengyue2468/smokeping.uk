@@ -38,7 +38,7 @@ func New(upstream string) (http.Handler, error) {
 	heavy := make(chan struct{}, 8)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, valid := validRequest(r)
-		if valid && r.Method == http.MethodGet && (r.URL.Path == "/api/smokeping/history" || r.URL.Path == "/api/smokeping/summary") {
+		if valid && r.Method == http.MethodGet && (r.URL.Path == "/api/history" || r.URL.Path == "/api/summary") {
 			select {
 			case heavy <- struct{}{}:
 				defer func() { <-heavy }()
@@ -119,8 +119,8 @@ func validRequest(r *http.Request) (string, bool) {
 		return "", false
 	}
 	paths := map[string]string{
-		"/api/smokeping/targets": "targets", "/api/smokeping/summary": "summary",
-		"/api/smokeping/history": "history", "/api/smokeping/sync": "sync",
+		"/api/targets": "targets", "/api/summary": "summary",
+		"/api/history": "history", "/api/sync": "sync",
 	}
 	name, ok := paths[r.URL.Path]
 	if !ok {
