@@ -175,3 +175,15 @@ class UiThemeLoader {
 }
 
 export const uiThemeLoader = new UiThemeLoader();
+
+// Non-eager themes (e.g. legacy) used to wait for the layout's mount effect
+// before their chunks were requested. Start at module evaluation instead, with
+// the current route's view in parallel; the layout effect later de-duplicates
+// against these in-flight loads.
+if (typeof window !== 'undefined' && !uiThemeLoader.bundle) {
+	const path = window.location.pathname;
+	void uiThemeLoader.ensure(
+		appState.state.uiTheme,
+		path === '/' ? 'Home' : path.startsWith('/charts/') ? 'ChartView' : undefined
+	);
+}

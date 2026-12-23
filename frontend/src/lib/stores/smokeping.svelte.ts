@@ -30,6 +30,30 @@ const REFRESH_MS: Record<RefreshInterval, number> = {
 	'5m': 300_000
 };
 const isBrowser = typeof window !== 'undefined';
+const CACHE_KEY = 'smokeping:cache:v1';
+const CACHE_MAX_AGE_SECONDS = 30 * 60;
+
+function readCache(): { manifest: SmokepingManifest; summary: SmokepingSummary } | null {
+	if (!isBrowser) return null;
+	try {
+		const raw = localStorage.getItem(CACHE_KEY);
+		if (!raw) return null;
+		const data = JSON.parse(raw) as { manifest?: SmokepingManifest; summary?: SmokepingSummary };
+		if (!data.manifest || !data.summary || !Array.isArray(data.manifest.targets)) return null;
+		if (Date.now() / 1000 - data.summary.generatedAt > CACHE_MAX_AGE_SECONDS) return null;
+		return { manifest: data.manifest, summary: data.summary };
+	} catch {
+		return null;
+	}
+}
+
+function writeCache(manifest: SmokepingManifest, summary: SmokepingSummary) {
+	try {
+		localStorage.setItem(CACHE_KEY, JSON.stringify({ manifest, summary }));
+	} catch {
+		// Best effort: quota or privacy mode.
+	}
+}
 const syncFreshnessSeconds = parseSyncFreshnessSeconds(
 	import.meta.env.VITE_SYNC_FRESHNESS_SECONDS as string | undefined
 );
@@ -96,6 +120,17 @@ class SmokepingStore {
 	private autoTimer: ReturnType<typeof setInterval> | null = null;
 	private lastFetchAt = 0;
 	private syncClock: ReturnType<typeof setInterval> | null = null;
+
+	constructor() {
+		// Paint the last known data right away; refreshAll() then revalidates it.
+		const cached = readCache();
+		if (cached) {
+			this.manifest = cached.manifest;
+			this.summary = cached.summary;
+			this.loadingManifest = false;
+			this.loadingSummary = false;
+		}
+	}
 
 	async refreshAll(manual = false) {
 		this.refreshController?.abort();
@@ -181,6 +216,7 @@ class SmokepingStore {
 				this.manifest = manifest;
 			}
 			this.summary = summary;
+			writeCache(manifest, summary);
 			this.manifestError = null;
 			this.summaryError = null;
 			this.loadedGeneration = sync?.generation ?? null;

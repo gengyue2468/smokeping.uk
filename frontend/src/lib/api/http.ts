@@ -65,6 +65,22 @@ function extractErrorMessage(data: unknown, fallback: string): string {
 const baseURL = resolveApiBase(import.meta.env.VITE_API_BASE_URL, import.meta.env.DEV);
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+interface EarlyRequests {
+	base: string;
+	p: Record<string, Promise<unknown> | undefined>;
+}
+
+// app.html starts the first-load GETs before the bundle is parsed; each is
+// consumed at most once, and a failure falls back to a normal request.
+function takeEarlyResponse<T>(path: string): Promise<T> | null {
+	if (typeof window === 'undefined') return null;
+	const early = (window as unknown as { __spEarly?: EarlyRequests }).__spEarly;
+	const pending = early?.p[path];
+	if (!early || !pending || early.base !== baseURL) return null;
+	early.p[path] = undefined;
+	return pending as Promise<T>;
+}
+
 function buildUrl(path: string, params?: HttpRequestConfig['params']): string {
 	const normalizedPath = path.startsWith('/') ? path : `/${path}`;
 	let full = `${baseURL}${normalizedPath}`;
@@ -182,6 +198,12 @@ export const http = {
 	},
 
 	get<T>(url: string, config?: HttpRequestConfig): Promise<T> {
+		if (!config?.params && !config?.headers) {
+			const early = takeEarlyResponse<T>(url);
+			if (early) {
+				return early.catch(() => fetchJson<T>(url, { ...config, method: 'GET' }));
+			}
+		}
 		return fetchJson<T>(url, { ...config, method: 'GET' });
 	},
 
