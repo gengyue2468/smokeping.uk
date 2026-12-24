@@ -119,7 +119,8 @@ export const SOURCE_LABELS: Record<string, LocalizedText> = {
 	montreal: { 'zh-CN': '蒙特利尔', 'zh-TW': '蒙特婁' },
 	frankfurt: { 'zh-CN': '法兰克福', 'zh-TW': '法蘭克福' },
 	'frankfurt premium': { 'zh-CN': '法兰克福优化', 'zh-TW': '法蘭克福優化' },
-	nuremberg: { 'zh-CN': '纽伦堡', 'zh-TW': '紐倫堡' }
+	nuremberg: { 'zh-CN': '纽伦堡', 'zh-TW': '紐倫堡' },
+	stockholm: { 'zh-CN': '斯德哥尔摩', 'zh-TW': '斯德哥爾摩' }
 };
 
 /**
