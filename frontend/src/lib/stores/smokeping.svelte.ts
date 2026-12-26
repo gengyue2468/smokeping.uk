@@ -1,13 +1,12 @@
-import { isCancelError } from '../api/http.js';
-import { t } from './i18n.svelte.js';
+import { extractErrorCode, formatError, isCancelError } from '../api/http.js';
 import {
 	buildNavItems,
 	buildSidebarGroups,
-	type NavId,
 	type NavItem,
 	type SidebarGroup
 } from '../utils/navigation.js';
 import {
+	isValidSync,
 	smokepingApi,
 	type SmokepingManifest,
 	type SmokepingSample,
@@ -16,12 +15,7 @@ import {
 	type SmokepingSync,
 	type SmokepingTarget
 } from '../api/smokeping.js';
-import { appState, appStore, type RefreshInterval } from './store.svelte.js';
-import { getThemeDescriptor } from '../themes/index.js';
-import { toast } from './toast.svelte.js';
-import { isSyncStale, isValidSync, parseSyncFreshnessSeconds } from '../api/sync.js';
-
-export type { RefreshInterval };
+import { appState, type RefreshInterval } from './store.svelte.js';
 
 const REFRESH_MS: Record<RefreshInterval, number> = {
 	off: 0,
@@ -54,28 +48,18 @@ function writeCache(manifest: SmokepingManifest, summary: SmokepingSummary) {
 		// Best effort: quota or privacy mode.
 	}
 }
-const syncFreshnessSeconds = parseSyncFreshnessSeconds(
-	import.meta.env.VITE_SYNC_FRESHNESS_SECONDS as string | undefined
-);
 
 class SmokepingStore {
 	manifest = $state<SmokepingManifest | null>(null);
 	summary = $state<SmokepingSummary | null>(null);
-	sync = $state<SmokepingSync | null>(null);
-	syncError = $state(false);
-	syncNow = $state(Date.now() / 1000);
-	syncFreshnessConfigured = syncFreshnessSeconds !== null;
-	syncFuture = $derived(this.sync !== null && this.sync.completedAt > this.syncNow);
-	syncStale = $derived(
-		this.sync !== null && isSyncStale(this.sync.completedAt, this.syncNow, syncFreshnessSeconds)
-	);
 	loadingManifest = $state(true);
 	loadingSummary = $state(true);
-	refreshing = $state(false);
 	manifestError = $state<string | null>(null);
 	summaryError = $state<string | null>(null);
+	errorCode = $state<string | null>(null);
+	errorMessage = $derived(this.manifestError ?? this.summaryError);
+	lastUpdatedAt = $state<number | null>(null);
 
-	activeNav = $state<NavId>('home');
 	refreshInterval = $derived<RefreshInterval>(appState.state.refreshInterval);
 	refreshTick = $state(0);
 	pollTick = $state(0);
@@ -119,7 +103,6 @@ class SmokepingStore {
 	private summaryController: AbortController | null = null;
 	private autoTimer: ReturnType<typeof setInterval> | null = null;
 	private lastFetchAt = 0;
-	private syncClock: ReturnType<typeof setInterval> | null = null;
 
 	constructor() {
 		// Paint the last known data right away; refreshAll() then revalidates it.
@@ -127,12 +110,13 @@ class SmokepingStore {
 		if (cached) {
 			this.manifest = cached.manifest;
 			this.summary = cached.summary;
+			this.lastUpdatedAt = cached.summary.generatedAt;
 			this.loadingManifest = false;
 			this.loadingSummary = false;
 		}
 	}
 
-	async refreshAll(manual = false) {
+	async refreshAll() {
 		this.refreshController?.abort();
 		this.manifestController?.abort();
 		this.summaryController?.abort();
@@ -140,7 +124,6 @@ class SmokepingStore {
 		this.refreshController = controller;
 		const { signal } = controller;
 
-		this.refreshing = true;
 		try {
 			const isInitialLoad = !this.manifest || !this.summary;
 			let sync: SmokepingSync | null = null;
@@ -150,12 +133,8 @@ class SmokepingStore {
 			const fetchSync = async (): Promise<SmokepingSync | null> => {
 				try {
 					const metadata = await smokepingApi.getSync({ signal });
-					if (!isValidSync(metadata)) throw new Error('Invalid sync metadata');
-					this.syncError = false;
-					return metadata;
-				} catch (err) {
-					if (signal.aborted || isCancelError(err)) return null;
-					this.syncError = true;
+					return isValidSync(metadata) ? metadata : null;
+				} catch {
 					return null;
 				}
 			};
@@ -175,21 +154,17 @@ class SmokepingStore {
 				sync = syncResult;
 				manifest = manifestResult;
 				summary = summaryResult;
-				this.sync = sync;
-				this.syncNow = Date.now() / 1000;
 				this.lastFetchAt = Date.now();
 			} else {
 				// On subsequent refreshes, check sync metadata first to skip unchanged generations
 				sync = await fetchSync();
 				if (signal.aborted) return;
 
-				this.sync = sync;
-				this.syncNow = Date.now() / 1000;
 				this.lastFetchAt = Date.now();
-
+				const now = Date.now() / 1000;
 				const summaryStaleWindow = this.manifest?.step || 300;
 				const summaryExpired =
-					this.summary !== null && this.syncNow - this.summary.generatedAt >= summaryStaleWindow;
+					this.summary !== null && now - this.summary.generatedAt >= summaryStaleWindow;
 
 				if (
 					sync?.generation &&
@@ -199,9 +174,6 @@ class SmokepingStore {
 					!summaryExpired
 				) {
 					this.pollTick += 1;
-					if (manual) {
-						toast.info(t(this.syncStale ? 'toast.syncOverdue' : 'toast.upToDate'));
-					}
 					return;
 				}
 
@@ -216,26 +188,22 @@ class SmokepingStore {
 				this.manifest = manifest;
 			}
 			this.summary = summary;
+			this.lastUpdatedAt = summary.generatedAt;
 			writeCache(manifest, summary);
 			this.manifestError = null;
 			this.summaryError = null;
 			this.loadedGeneration = sync?.generation ?? null;
 			this.refreshTick += 1;
 			this.pollTick += 1;
-
-			if (manual) {
-				toast.success(t('toast.updated'));
-			}
 		} catch (err: unknown) {
 			if (signal.aborted || isCancelError(err)) return;
 			this.loadedGeneration = null;
-			const msg = err instanceof Error ? err.message : t('toast.refreshFailed');
+			const msg = formatError(err, 'Failed to refresh');
+			this.errorCode = extractErrorCode(err);
 			if (!this.manifest) this.manifestError = msg;
 			if (!this.summary) this.summaryError = msg;
-			if (manual) toast.error(t('toast.refreshFailed'));
 		} finally {
 			if (!signal.aborted) {
-				this.refreshing = false;
 				this.loadingManifest = false;
 				this.loadingSummary = false;
 			}
@@ -262,7 +230,8 @@ class SmokepingStore {
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
-				this.manifestError = err instanceof Error ? err.message : 'Failed to load targets';
+				this.errorCode = extractErrorCode(err);
+				this.manifestError = formatError(err, 'Failed to load targets');
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) {
@@ -271,18 +240,14 @@ class SmokepingStore {
 			});
 	}
 
-	loadSummary(isRefresh = false, notify = false) {
+	loadSummary() {
 		this.refreshController?.abort();
 		this.summaryController?.abort();
 		this.loadedGeneration = null;
 		const controller = new AbortController();
 		this.summaryController = controller;
 
-		if (isRefresh && this.summary) {
-			this.refreshing = true;
-		} else {
-			this.loadingSummary = true;
-		}
+		this.loadingSummary = true;
 		this.summaryError = null;
 
 		smokepingApi
@@ -290,26 +255,19 @@ class SmokepingStore {
 			.then((data) => {
 				if (controller.signal.aborted) return;
 				this.summary = data;
+				this.lastUpdatedAt = data.generatedAt;
 				this.lastFetchAt = Date.now();
-				if (notify) toast.success(t('toast.updated'));
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
-				const msg = err instanceof Error ? err.message : 'Failed to load summary';
-				this.summaryError = msg;
-				if (notify) toast.error(msg);
+				this.errorCode = extractErrorCode(err);
+				this.summaryError = formatError(err, 'Failed to load summary');
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) {
 					this.loadingSummary = false;
-					this.refreshing = false;
 				}
 			});
-	}
-
-	setRefreshInterval(next: RefreshInterval) {
-		appStore.getState().setRefreshInterval(next);
-		this.scheduleAutoRefresh();
 	}
 
 	private stopAutoRefresh() {
@@ -328,11 +286,7 @@ class SmokepingStore {
 
 		this.autoTimer = setInterval(() => {
 			if (document.visibilityState === 'visible') {
-				if (getThemeDescriptor(appState.state.uiTheme).fullPageRefresh) {
-					window.location.reload();
-					return;
-				}
-				void this.refreshAll(false);
+				void this.refreshAll();
 			}
 		}, ms);
 	}
@@ -340,17 +294,12 @@ class SmokepingStore {
 	init() {
 		void this.refreshAll();
 		this.scheduleAutoRefresh();
-		if (isBrowser) this.syncClock = setInterval(() => (this.syncNow = Date.now() / 1000), 1000);
 
 		const handleVisibility = () => {
 			if (!isBrowser || document.visibilityState !== 'visible') return;
 			const ms = REFRESH_MS[this.refreshInterval];
 			if (ms > 0 && Date.now() - this.lastFetchAt >= ms) {
-				if (getThemeDescriptor(appState.state.uiTheme).fullPageRefresh) {
-					window.location.reload();
-					return;
-				}
-				void this.refreshAll(false);
+				void this.refreshAll();
 			}
 		};
 
@@ -363,15 +312,19 @@ class SmokepingStore {
 			this.refreshController?.abort();
 			this.manifestController?.abort();
 			this.summaryController?.abort();
-			if (this.syncClock !== null) clearInterval(this.syncClock);
 			if (isBrowser) {
 				document.removeEventListener('visibilitychange', handleVisibility);
 			}
 		};
 	}
 
-	setNav(nav: NavId) {
-		this.activeNav = nav;
+	retry() {
+		this.manifestError = null;
+		this.summaryError = null;
+		this.errorCode = null;
+		this.loadingManifest = !this.manifest;
+		this.loadingSummary = !this.summary;
+		void this.refreshAll();
 	}
 }
 

@@ -1,44 +1,32 @@
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
-import { detectBrowserLocale, siteConfig, type Locale, type UiTheme } from '../config/index.js';
+import { detectBrowserLocale, siteConfig, type Locale } from '../config/index.js';
 import type { SmokepingRange } from '../api/smokeping.js';
+import type { YScale } from '../utils/ui.js';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
-export type FontStack = 'mono' | 'sans' | 'serif';
-export type { Locale, UiTheme };
 export type RefreshInterval = 'off' | '30s' | '1m' | '5m';
 
-export interface AppPersistedState {
-	uiTheme: UiTheme;
-	uiThemeChosen: boolean;
+interface AppPersistedState {
 	theme: ThemeMode;
-	font: FontStack;
-	fullWidth: boolean;
 	locale: Locale;
 	refreshInterval: RefreshInterval;
 	sidebarOpen: boolean;
-	collapsedGroups: Record<string, boolean>;
 	preferredSource: string;
 	preferredRange: SmokepingRange;
+	preferredYScale: YScale;
 }
 
-export interface AppStoreState extends AppPersistedState {
-	setUiTheme: (next: UiTheme) => void;
-	confirmUiTheme: (next: UiTheme) => void;
+interface AppStoreState extends AppPersistedState {
 	setTheme: (next: ThemeMode) => void;
-	setFont: (next: FontStack) => void;
-	setFullWidth: (next: boolean) => void;
-	toggleFullWidth: () => void;
 	setLocale: (next: Locale) => void;
-	setRefreshInterval: (next: RefreshInterval) => void;
-	setSidebarOpen: (next: boolean) => void;
 	toggleSidebarOpen: () => void;
-	toggleGroupCollapsed: (groupId: string) => void;
 	setPreferredSource: (next: string) => void;
 	setPreferredRange: (next: SmokepingRange) => void;
+	setPreferredYScale: (next: YScale) => void;
 }
 
-export const APP_STORAGE_KEY = 'smokeping:state';
+const APP_STORAGE_KEY = 'smokeping:state';
 
 const memoryStorage: Storage = {
 	length: 0,
@@ -56,37 +44,20 @@ const memoryStorage: Storage = {
 export const appStore = createStore<AppStoreState>()(
 	persist(
 		(set) => ({
-			uiTheme: siteConfig.defaults.uiTheme,
-			uiThemeChosen: false,
 			theme: siteConfig.defaults.theme,
-			font: siteConfig.defaults.font,
-			fullWidth: siteConfig.defaults.fullWidth,
 			locale: detectBrowserLocale(siteConfig.defaults.locale),
 			refreshInterval: siteConfig.defaults.refreshInterval,
 			sidebarOpen: true,
-			collapsedGroups: {},
 			preferredSource: siteConfig.defaults.preferredSource,
 			preferredRange: siteConfig.defaults.preferredRange,
+			preferredYScale: 'zero',
 
-			setUiTheme: (next) => set({ uiTheme: next, uiThemeChosen: true }),
-			confirmUiTheme: (next) => set({ uiTheme: next, uiThemeChosen: true }),
 			setTheme: (next) => set({ theme: next }),
-			setFont: (next) => set({ font: next }),
-			setFullWidth: (next) => set({ fullWidth: next }),
-			toggleFullWidth: () => set((s) => ({ fullWidth: !s.fullWidth })),
 			setLocale: (next) => set({ locale: next }),
-			setRefreshInterval: (next) => set({ refreshInterval: next }),
-			setSidebarOpen: (next) => set({ sidebarOpen: next }),
 			toggleSidebarOpen: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-			toggleGroupCollapsed: (groupId) =>
-				set((s) => ({
-					collapsedGroups: {
-						...s.collapsedGroups,
-						[groupId]: !s.collapsedGroups[groupId]
-					}
-				})),
 			setPreferredSource: (next) => set({ preferredSource: next }),
-			setPreferredRange: (next) => set({ preferredRange: next })
+			setPreferredRange: (next) => set({ preferredRange: next }),
+			setPreferredYScale: (next) => set({ preferredYScale: next })
 		}),
 		{
 			name: APP_STORAGE_KEY,
@@ -95,17 +66,13 @@ export const appStore = createStore<AppStoreState>()(
 				typeof window !== 'undefined' ? window.localStorage : memoryStorage
 			),
 			partialize: (state): AppPersistedState => ({
-				uiTheme: state.uiTheme,
-				uiThemeChosen: state.uiThemeChosen,
 				theme: state.theme,
-				font: state.font,
-				fullWidth: state.fullWidth,
 				locale: state.locale,
 				refreshInterval: state.refreshInterval,
 				sidebarOpen: state.sidebarOpen,
-				collapsedGroups: state.collapsedGroups,
 				preferredSource: state.preferredSource,
-				preferredRange: state.preferredRange
+				preferredRange: state.preferredRange,
+				preferredYScale: state.preferredYScale
 			})
 		}
 	)

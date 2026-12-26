@@ -1,15 +1,14 @@
-export type ToastTone = 'info' | 'success' | 'error';
+type ToastTone = 'info' | 'success' | 'error';
 
-export interface ToastItem {
+interface ToastItem {
 	id: number;
 	message: string;
 	tone: ToastTone;
 }
 
-export class ToastStore {
+class ToastStore {
 	items = $state<ToastItem[]>([]);
 	private nextId = 1;
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 	show(message: string, tone: ToastTone = 'info', duration = 2400) {

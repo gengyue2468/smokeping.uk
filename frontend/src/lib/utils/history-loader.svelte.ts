@@ -4,7 +4,7 @@ import { smokepingApi, type SmokepingHistory, type SmokepingRange } from '../api
 import { t } from '../stores/i18n.svelte.js';
 import { smokepingStore } from '../stores/smokeping.svelte.js';
 
-export interface HistoryQuery {
+interface HistoryQuery {
 	target: string;
 	sources: string[];
 	range: SmokepingRange;

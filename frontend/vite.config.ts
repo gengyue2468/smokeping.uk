@@ -1,4 +1,3 @@
-import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
@@ -19,6 +18,24 @@ export default defineConfig(({ mode }) => {
 	};
 
 	return {
+		define: {
+			__BUILD_TIME__: JSON.stringify(new Date().toISOString())
+		},
+		css: {
+			preprocessorOptions: {
+				scss: {
+					paths: { relative: false },
+					silenceDeprecations: [
+						'import',
+						'global-builtin',
+						'mixed-decls',
+						'color-functions',
+						'legacy-js-api',
+						'if-function'
+					]
+				}
+			}
+		},
 		server: {
 			proxy: apiProxy
 		},
@@ -26,7 +43,6 @@ export default defineConfig(({ mode }) => {
 			proxy: apiProxy
 		},
 		plugins: [
-			tailwindcss(),
 			sveltekit({
 				compilerOptions: {
 					// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

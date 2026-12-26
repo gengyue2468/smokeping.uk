@@ -9,7 +9,7 @@
 			content="Real-time network latency and packet loss monitor powered by SmokePing."
 		/>
 		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-		<meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#262626" media="(prefers-color-scheme: dark)" />
 		<link rel="preconnect" href="https://api.smokeping.uk" crossorigin />
 		<link rel="dns-prefetch" href="https://api.smokeping.uk" />
 		<script
@@ -28,13 +28,7 @@
 					var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 					var isDark = storedTheme === 'dark' || (storedTheme !== 'light' && prefersDark);
 					document.documentElement.classList.toggle('dark', isDark);
-					var font = persisted.font;
-					if (font === 'mono' || font === 'sans' || font === 'serif') {
-						document.documentElement.dataset.font = font;
-					}
-					var uiTheme = persisted.uiTheme;
-					document.documentElement.dataset.ui =
-						typeof uiTheme === 'string' && uiTheme ? uiTheme : 'modern';
+					document.documentElement.classList.toggle('is-dark', isDark);
 					var locale = persisted.locale;
 					if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') {
 						var langs =
@@ -88,6 +82,13 @@
 				} catch (e) {}
 			})();
 		</script>
+		<link
+			rel="preload"
+			as="font"
+			type="font/woff2"
+			crossorigin
+			href="%sveltekit.assets%/fonts/UbuntuSans.woff2"
+		/>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

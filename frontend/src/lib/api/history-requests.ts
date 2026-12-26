@@ -49,7 +49,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-export function retryDelay(value: string | undefined, attempt: number, now = Date.now()): number {
+function retryDelay(value: string | undefined, attempt: number, now = Date.now()): number {
 	if (value) {
 		const trimmed = value.trim();
 		if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;

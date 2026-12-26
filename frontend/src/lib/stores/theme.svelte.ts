@@ -1,7 +1,6 @@
 import { appState, appStore, type ThemeMode } from './store.svelte.js';
 
-export type { ThemeMode };
-export type ResolvedTheme = 'light' | 'dark';
+type ResolvedTheme = 'light' | 'dark';
 
 const isBrowser = typeof window !== 'undefined';
 
@@ -12,7 +11,9 @@ function getSystemTheme(): ResolvedTheme {
 
 function applyTheme(resolved: ResolvedTheme) {
 	if (!isBrowser) return;
-	document.documentElement.classList.toggle('dark', resolved === 'dark');
+	const isDark = resolved === 'dark';
+	document.documentElement.classList.toggle('dark', isDark);
+	document.documentElement.classList.toggle('is-dark', isDark);
 }
 
 class ThemeState {
@@ -43,10 +44,6 @@ class ThemeState {
 	set(next: ThemeMode) {
 		appStore.getState().setTheme(next);
 		applyTheme(next === 'system' ? this.system : next);
-	}
-
-	toggle() {
-		this.set(this.resolved === 'dark' ? 'light' : 'dark');
 	}
 }
 

@@ -1,42 +1,34 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import TargetFallback from '#lib/components/TargetFallback.svelte';
+	import GroupView from '#lib/views/GroupView.svelte';
+	import TargetView from '#lib/views/TargetView.svelte';
 	import {
 		i18n,
 		resolveGroupLabel,
 		resolveTargetLabel,
 		siteConfig,
 		smokepingStore,
-		stripLabelPrefix,
-		targetIdFromPathParam,
-		uiThemeLoader
+		targetIdFromPathParam
 	} from '#lib';
 
 	const targetId = $derived(targetIdFromPathParam(page.params.target ?? ''));
 	const target = $derived(targetId ? (smokepingStore.targetById.get(targetId) ?? null) : null);
-	const themeBundle = $derived(uiThemeLoader.bundle);
-	const TargetView = $derived(uiThemeLoader.getView('TargetView'));
-	const GroupView = $derived(uiThemeLoader.getView('GroupView'));
-	const TargetFallback = $derived(uiThemeLoader.getView('TargetFallback'));
 
-	const neededView = $derived<'TargetView' | 'GroupView' | 'TargetFallback' | null>(
-		!targetId
-			? null
-			: smokepingStore.loadingManifest && !smokepingStore.manifest
-				? 'TargetFallback'
-				: target && target.sources.length > 0
-					? 'TargetView'
-					: target
-						? 'GroupView'
-						: 'TargetFallback'
-	);
+	const isTarget = $derived(Boolean(target && target.sources.length > 0));
+	const isGroup = $derived(Boolean(target && target.sources.length === 0));
+	const isLoadingManifest = $derived(smokepingStore.loadingManifest && !smokepingStore.manifest);
 
-	const pageHeading = $derived.by(() => {
-		const raw = target?.title ?? target?.menu ?? (targetId || 'Targets');
-		if (!target || target.sources.length === 0) {
-			return resolveGroupLabel(targetId, raw, i18n.locale);
+	const title = $derived.by(() => {
+		if (!targetId) return siteConfig.title;
+		if (isTarget) {
+			return `${resolveTargetLabel(targetId, target?.title ?? targetId, i18n.locale)} / ${siteConfig.title}`;
 		}
-		return stripLabelPrefix(resolveTargetLabel(targetId, raw, i18n.locale));
+		if (isGroup) {
+			return `${resolveGroupLabel(targetId, target?.title ?? target?.menu ?? targetId, i18n.locale)} / ${siteConfig.title}`;
+		}
+		return siteConfig.title;
 	});
 
 	$effect(() => {
@@ -44,33 +36,20 @@
 			void goto('/', { replace: true });
 		}
 	});
-
-	$effect(() => {
-		const themeId = themeBundle?.id;
-		if (themeId && neededView) {
-			void uiThemeLoader.ensureView(neededView, themeId);
-		}
-	});
 </script>
 
 <svelte:head>
-	<title>{pageHeading} / {siteConfig.title}</title>
+	<title>{title}</title>
 </svelte:head>
 
-{#if !targetId || !themeBundle}
-	<!-- Redirecting or loading theme bundle -->
-{:else if smokepingStore.loadingManifest && !smokepingStore.manifest}
-	{#if TargetFallback}
-		<TargetFallback mode="loading" />
-	{/if}
-{:else if target && target.sources.length > 0}
-	{#if TargetView}
-		<TargetView {targetId} />
-	{/if}
-{:else if target}
-	{#if GroupView}
-		<GroupView groupId={targetId} />
-	{/if}
-{:else if TargetFallback}
+{#if !targetId}
+	<TargetFallback mode="loading" {targetId} />
+{:else if isLoadingManifest}
+	<TargetFallback mode="loading" {targetId} />
+{:else if isTarget}
+	<TargetView {targetId} />
+{:else if isGroup}
+	<GroupView groupId={targetId} />
+{:else}
 	<TargetFallback mode="not-found" {targetId} />
 {/if}

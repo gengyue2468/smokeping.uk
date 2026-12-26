@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Button from '../../ui/button/Button.svelte';
+	import CanonicalIcon from '#lib/ui/icon/CanonicalIcon.svelte';
 
 	export interface ErrorViewLabels {
 		notFoundTitle?: string;
@@ -13,6 +13,7 @@
 
 	interface Props {
 		status?: number;
+		code?: string;
 		pathname?: string;
 		message?: string;
 		homeHref?: string;
@@ -20,32 +21,54 @@
 		actions?: Snippet;
 	}
 
-	let { status = 404, pathname = '', message, homeHref = '/', labels, actions }: Props = $props();
+	let {
+		status = 404,
+		code,
+		pathname = '',
+		message,
+		homeHref = '/',
+		labels,
+		actions
+	}: Props = $props();
 
 	const isNotFound = $derived(status === 404);
+	const errorLabel = $derived(
+		code && code !== `HTTP ${status}` && code !== String(status)
+			? `${status} / ${code}`
+			: `HTTP ${status}`
+	);
 </script>
 
-<div class="mx-auto flex max-w-md flex-col items-center py-20 text-center">
-	<p class="font-num text-xs font-medium tracking-widest text-ink-muted uppercase">{status}</p>
-	<h1 class="mt-2 text-base font-semibold text-ink">
-		{isNotFound ? (labels?.notFoundTitle ?? '页面不存在') : (labels?.genericTitle ?? '发生错误')}
-	</h1>
-	<p class="mt-1.5 text-xs text-ink-secondary">
+<div class="dashboard">
+	<section class="dashboard-card error-card" aria-labelledby="error-title">
+		<div class="error-card__heading">
+			<CanonicalIcon name={isNotFound ? 'information' : 'error-fill'} size={24} />
+			<h1 id="error-title">
+				{isNotFound
+					? (labels?.notFoundTitle ?? 'Page not found')
+					: (labels?.genericTitle ?? 'Something went wrong')}
+			</h1>
+		</div>
+		<p class="error-card__code">{errorLabel}</p>
+
 		{#if isNotFound && pathname}
-			{labels?.notFoundPrefix ?? '找不到路径 '}
-			<code class="rounded bg-surface-hover px-1.5 py-0.5 font-mono text-ink">{pathname}</code>
-			{labels?.notFoundSuffix ?? ''}
+			<p class="error-card__message">
+				{labels?.notFoundPrefix ?? 'The page '}
+				<code>{pathname}</code>
+				{labels?.notFoundSuffix ?? ' could not be found.'}
+			</p>
 		{:else}
-			{message ?? labels?.unexpected ?? '请稍后重试或返回首页。'}
+			<p class="error-card__message">
+				{message ?? labels?.unexpected ?? 'An unexpected error occurred.'}
+			</p>
 		{/if}
-	</p>
-	<div class="mt-5 flex items-center gap-2">
-		{#if actions}
-			{@render actions()}
-		{:else}
-			<Button variant="accent" size="sm" href={homeHref}>
-				{labels?.backHome ?? '返回首页'}
-			</Button>
-		{/if}
-	</div>
+
+		<div class="error-card__actions">
+			{#if actions}
+				{@render actions()}
+			{:else}
+				<a class="p-button" href={homeHref}>{labels?.backHome ?? 'Back to Home'}</a>
+			{/if}
+		</div>
+	</section>
 </div>

@@ -1,8 +1,8 @@
 import type { MessageKey } from './locales/index.js';
 
-export type ProbeCategory = 'icmp' | 'dns' | 'http' | 'tcp';
+type ProbeCategory = 'icmp' | 'dns' | 'http' | 'tcp';
 
-export interface ProbeTerminology {
+interface ProbeTerminology {
 	category: ProbeCategory;
 	avgLossHeaderKey: MessageKey;
 	shortLossHeaderKey: MessageKey;
@@ -13,14 +13,14 @@ export interface ProbeTerminology {
 	fullLossKey: MessageKey;
 }
 
-export const PROBE_MATCHERS: Array<{ category: ProbeCategory; pattern: RegExp }> = [
+const PROBE_MATCHERS: Array<{ category: ProbeCategory; pattern: RegExp }> = [
 	{ category: 'dns', pattern: /dns/i },
 	{ category: 'http', pattern: /http|curl|web/i },
 	{ category: 'tcp', pattern: /tcp|ssh/i },
 	{ category: 'icmp', pattern: /fping|ping|icmp/i }
 ];
 
-export const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
+const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	icmp: {
 		category: 'icmp',
 		avgLossHeaderKey: 'metric.avgLoss',
@@ -63,7 +63,7 @@ export const PROBE_TERMS: Record<ProbeCategory, ProbeTerminology> = {
 	}
 };
 
-export function resolveProbeCategory(probe: string | null | undefined): ProbeCategory {
+function resolveProbeCategory(probe: string | null | undefined): ProbeCategory {
 	if (!probe) return 'icmp';
 	for (const entry of PROBE_MATCHERS) {
 		if (entry.pattern.test(probe)) return entry.category;

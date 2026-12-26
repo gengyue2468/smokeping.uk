@@ -2,27 +2,24 @@
 	import { untrack } from 'svelte';
 	import uPlot from 'uplot';
 	import 'uplot/dist/uPlot.min.css';
+	import SourceBadge from './SourceBadge.svelte';
 	import {
 		buildSmokepingChart,
-		formatMs,
-		formatPercent,
-		sourceBadgeStyle,
+		resolveChartPalette,
 		type BuiltSmokepingChart,
 		type HoverState
-	} from '#lib/components/chart-engine.js';
-	import {
-		formatHktDateTime,
-		getProbeTerms,
-		i18n,
-		preferences,
-		siteConfig,
-		t,
-		theme,
-		uiThemeLoader,
-		type SmokepingHistory,
-		type SmokepingHistorySeries,
-		type SmokepingSource
-	} from '#lib';
+	} from './chart-engine.js';
+	import { formatHktDateTime } from '#lib/utils/time.js';
+	import { formatMs, formatPercent } from '#lib/utils/ui.js';
+	import { getProbeTerms, siteConfig } from '#lib/config/index.js';
+	import { i18n, t } from '#lib/stores/i18n.svelte.js';
+	import { theme } from '#lib/stores/theme.svelte.js';
+	import { lossTone as lossStatus } from '#lib/utils/home-data.js';
+	import type {
+		SmokepingHistory,
+		SmokepingHistorySeries,
+		SmokepingSource
+	} from '#lib/api/smokeping.js';
 
 	interface Props {
 		history: SmokepingHistory;
@@ -35,8 +32,6 @@
 	let { history, sources, height = 340, yScale = 'zero', probe = null }: Props = $props();
 
 	const probeTerms = $derived(getProbeTerms(probe));
-	const themeBundle = $derived(uiThemeLoader.bundle);
-	const chartTheme = $derived(themeBundle?.chartTheme ?? null);
 
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let isZoomed = $state(false);
@@ -61,8 +56,15 @@
 	const isSingleSmokeMode = $derived(activeSeries.length === 1);
 
 	const structureKey = $derived(
-		`${themeBundle?.id ?? ''}|${theme.isDark}|${preferences.font}|${yScale}|${height}|${i18n.locale}|${history.target}|${history.end - history.start}|${history.cf}|${activeSeries.map((s) => `${s.source}:${sourceMap.get(s.source)?.color ?? ''}`).join(',')}`
+		`${theme.isDark}|${yScale}|${height}|${i18n.locale}|${history.target}|${history.end - history.start}|${history.cf}|${activeSeries.map((s) => `${s.source}:${sourceMap.get(s.source)?.color ?? ''}`).join(',')}`
 	);
+
+	function lossTone(value: number | null | undefined): string {
+		const tone = lossStatus(value);
+		if (tone === 'error') return 'is-error';
+		if (tone === 'warn') return 'is-warn';
+		return '';
+	}
 
 	function destroyChart() {
 		resizeObserver?.disconnect();
@@ -92,14 +94,14 @@
 		const chartHeight = height;
 		const currentKey = structureKey;
 		const currentLocale = i18n.locale;
+		const isDark = theme.isDark;
 
-		if (!el || seriesList.length === 0 || !chartTheme) {
+		if (!el || seriesList.length === 0) {
 			destroyChart();
 			isZoomed = false;
 			return;
 		}
 
-		// Reuse existing uPlot instance when structure/theme is unchanged
 		if (uplotInstance && chartUpdate && activeEl === el && activeStructureKey === currentKey) {
 			const nextData = chartUpdate({
 				history,
@@ -113,10 +115,7 @@
 			return;
 		}
 
-		const palette = chartTheme.resolve({
-			isDark: theme.isDark,
-			fontStack: preferences.font
-		});
+		const palette = resolveChartPalette(isDark);
 
 		const built = buildSmokepingChart({
 			width: el.clientWidth,
@@ -159,111 +158,69 @@
 	});
 </script>
 
-<div class="relative w-full select-none">
+<div class="chart-canvas">
 	{#if activeSeries.length === 0}
-		<div
-			class="flex w-full items-center justify-center text-xs text-ink-muted"
-			style="height: {height}px;"
-		>
-			{t('chart.noData')}
-		</div>
+		<div class="chart-empty">{t('chart.noData')}</div>
 	{:else}
 		{#if isZoomed}
-			<button
-				type="button"
-				onclick={resetZoom}
-				class="absolute top-2 right-3 z-20 rounded border border-accent/30 bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent transition-opacity hover:opacity-90"
-			>
+			<button type="button" class="chart-reset-button" onclick={resetZoom}>
 				{t('chart.resetZoom')}
 			</button>
 		{/if}
-
-		<div bind:this={containerEl} class="smokeping-uplot w-full"></div>
-		<span
-			aria-hidden="true"
-			class="pointer-events-none absolute right-1 bottom-2 text-[10px] leading-none text-ink-muted/80"
-		>
-			{siteConfig.timezoneLabel}
-		</span>
+		<div bind:this={containerEl} class="chart-canvas__plot smokeping-uplot"></div>
+		<span aria-hidden="true" class="chart-tz">{siteConfig.timezoneLabel}</span>
 	{/if}
 
 	{#if hover}
 		{@const flipLeft = hover.x > hover.width * 0.62}
 		<div
-			class="pointer-events-none absolute top-3 z-30 min-w-44 rounded border border-line bg-surface-elevated/95 px-2.5 py-2 text-[11px] backdrop-blur-xs"
-			style="left: {flipLeft ? 'auto' : `${Math.max(64, hover.x + 68)}px`}; right: {flipLeft
-				? `${Math.max(16, hover.width - hover.x + 16)}px`
-				: 'auto'}; box-shadow: var(--shadow-popover);"
+			class="chart-tooltip chart-tooltip--compact"
+			style="top: {hover.y}px; left: {flipLeft ? 'auto' : `${hover.x + 12}px`}; right: {flipLeft
+				? `${Math.max(8, hover.width - hover.x + 12)}px`
+				: 'auto'};"
 		>
-			<div class="mb-1.5 border-b border-line-subtle pb-1 text-ink-muted tabular-nums">
-				{formatHktDateTime(hover.timestamp)}
-			</div>
+			<div class="chart-tooltip__time">{formatHktDateTime(hover.timestamp)}</div>
 
 			{#if isSingleSmokeMode && hover.rows[0]}
 				{@const r = hover.rows[0]}
-				<div class="space-y-1 tabular-nums">
-					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">{t('metric.median')}</span>
-						<span class="font-medium text-ink">{formatMs(r.medianMs)}</span>
-					</div>
-					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">{t('chart.hoverRange')}</span>
-						<span class="text-ink">{formatMs(r.minMs)} – {formatMs(r.maxMs)}</span>
-					</div>
-					<div class="flex items-center justify-between gap-4">
-						<span class="text-ink-secondary">{t(probeTerms.shortLossHeaderKey)}</span>
-						<span
-							class={(r.lossPercent ?? 0) >= 50
-								? 'font-medium text-status-error'
-								: (r.lossPercent ?? 0) > 0
-									? 'text-status-warn'
-									: 'text-ink-secondary'}
-						>
-							{formatPercent(r.lossPercent)}
-						</span>
-					</div>
+				<div class="chart-tooltip__row">
+					<span class="chart-tooltip__label">{t('metric.median')}</span>
+					<span class="chart-tooltip__value">{formatMs(r.medianMs)}</span>
+				</div>
+				<div class="chart-tooltip__row">
+					<span class="chart-tooltip__label">{t('chart.hoverRange')}</span>
+					<span class="chart-tooltip__value">{formatMs(r.minMs)} – {formatMs(r.maxMs)}</span>
+				</div>
+				<div class="chart-tooltip__row">
+					<span class="chart-tooltip__label">{t(probeTerms.shortLossHeaderKey)}</span>
+					<span class="chart-tooltip__value {lossTone(r.lossPercent)}">
+						{formatPercent(r.lossPercent)}
+					</span>
 				</div>
 			{:else}
-				<div class="space-y-1 tabular-nums">
-					{#each hover.rows as r (r.sourceId)}
-						<div class="flex items-center justify-between gap-3">
-							<span
-								style={sourceBadgeStyle(r.color)}
-								class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] leading-none"
-							>
-								{r.name}
-							</span>
-							<span class="flex items-center gap-1.5">
-								<span class="font-medium text-ink">
-									{formatMs(r.medianMs)}
-								</span>
-								{#if (r.lossPercent ?? 0) > 0}
-									<span
-										class={(r.lossPercent ?? 0) >= 50 ? 'text-status-error' : 'text-status-warn'}
-									>
-										({formatPercent(r.lossPercent)})
-									</span>
-								{/if}
-							</span>
-						</div>
-					{/each}
-				</div>
+				{#each hover.rows as r (r.sourceId)}
+					<div class="chart-tooltip__row">
+						<SourceBadge label={r.name} color={r.color} />
+						<span class="chart-tooltip__value">
+							{formatMs(r.medianMs)}
+							{#if (r.lossPercent ?? 0) > 0}
+								<span class={lossTone(r.lossPercent)}>({formatPercent(r.lossPercent)})</span>
+							{/if}
+						</span>
+					</div>
+				{/each}
 			{/if}
 		</div>
 	{/if}
 </div>
 
 <style>
-	.smokeping-uplot :global(.u-wrap) {
-		font-family: var(--font-app);
-	}
-
 	.smokeping-uplot :global(.u-cursor-x) {
-		border-right: 1px dashed var(--uplot-cursor, var(--line-strong));
+		border-right: 1px dashed var(--uplot-cursor, var(--vf-color-border-default));
 	}
 
 	.smokeping-uplot :global(.u-select) {
-		background: var(--accent-soft);
-		opacity: 0.45;
+		background: color-mix(in srgb, var(--app-info) 18%, transparent);
+		opacity: 0.6;
 	}
 </style>

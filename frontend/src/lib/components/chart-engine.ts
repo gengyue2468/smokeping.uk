@@ -1,20 +1,13 @@
 import uPlot from 'uplot';
-import type { Locale } from '../config/index.js';
-import { resolveSourceLabel } from '../config/index.js';
+import { resolveSourceLabel, type Locale } from '../config/index.js';
 import type {
 	SmokepingHistory,
 	SmokepingHistorySeries,
 	SmokepingSource
 } from '../api/smokeping.js';
-import type { FontStack } from '../stores/store.svelte.js';
 import { HKT_TIMEZONE, formatHktAxisTicks } from '../utils/time.js';
 
-export interface ChartThemeContext {
-	isDark: boolean;
-	fontStack: FontStack;
-}
-
-export interface ResolvedChartPalette {
+interface ResolvedChartPalette {
 	isDark: boolean;
 	axisFont: string;
 	textColor: string;
@@ -22,18 +15,21 @@ export interface ResolvedChartPalette {
 	tickColor: string;
 	cursorColor: string;
 	smokeRgb: string;
-	gridDash?: number[];
-	stepped: boolean;
-	strokeWidth: (singleMode: boolean) => number;
-	showTooltip: boolean;
-	drawAxesOverlay?: (u: uPlot) => void;
 }
 
-export interface ChartTheme {
-	resolve: (ctx: ChartThemeContext) => ResolvedChartPalette;
+export function resolveChartPalette(isDark: boolean): ResolvedChartPalette {
+	return {
+		isDark,
+		axisFont: "11px 'Ubuntu Sans', sans-serif",
+		textColor: isDark ? '#aea79f' : '#666666',
+		gridColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
+		tickColor: isDark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.28)',
+		cursorColor: isDark ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.3)',
+		smokeRgb: isDark ? '220, 220, 220' : '55, 53, 47'
+	};
 }
 
-export interface HoverRow {
+interface HoverRow {
 	sourceId: string;
 	name: string;
 	color: string;
@@ -51,14 +47,7 @@ export interface HoverState {
 	rows: HoverRow[];
 }
 
-export function formatMs(value: number | null): string {
-	if (value === null || Number.isNaN(value)) return '—';
-	if (value < 10) return `${value.toFixed(2)} ms`;
-	if (value < 100) return `${value.toFixed(1)} ms`;
-	return `${Math.round(value)} ms`;
-}
-
-export function formatAxisMs(value: number, step?: number): string {
+function formatAxisMs(value: number, step?: number): string {
 	if (value === 0) return '0 ms';
 	if (step !== undefined && step > 0) {
 		if (step < 0.1) return `${value.toFixed(2)} ms`;
@@ -67,20 +56,6 @@ export function formatAxisMs(value: number, step?: number): string {
 	if (value < 1) return `${value.toFixed(2)} ms`;
 	if (value < 10) return `${value.toFixed(1)} ms`;
 	return `${Math.round(value)} ms`;
-}
-
-export function formatPercent(value: number | null): string {
-	if (value === null || Number.isNaN(value)) return '—';
-	if (value === 0) return '0%';
-	if (value >= 10) return `${Math.round(value)}%`;
-	return `${value.toFixed(1)}%`;
-}
-
-export function sourceBadgeStyle(color: string | null | undefined): string {
-	if (!color) {
-		return 'color: var(--ink-secondary); background-color: var(--surface-hover);';
-	}
-	return `color: color-mix(in srgb, ${color} 38%, var(--ink)); background-color: color-mix(in srgb, ${color} 12%, var(--surface-hover));`;
 }
 
 function hexToRgb(hex: string): [number, number, number] | null {
@@ -97,7 +72,7 @@ function rgbaFromColor(hex: string | null | undefined, alpha: number, isDark: bo
 	return isDark ? `rgba(220, 220, 220, ${alpha})` : `rgba(55, 53, 47, ${alpha})`;
 }
 
-export function buildAlignedDataset(seriesList: SmokepingHistorySeries[]) {
+function buildAlignedDataset(seriesList: SmokepingHistorySeries[]) {
 	const timestampSet = new Set<number>();
 	const rowMaps = seriesList.map((s) => {
 		const m = new Map<number, Array<number | null>>();
@@ -137,14 +112,14 @@ export function buildAlignedDataset(seriesList: SmokepingHistorySeries[]) {
 	};
 }
 
-export interface ChartDataUpdate {
+interface ChartDataUpdate {
 	history: SmokepingHistory;
 	seriesList: SmokepingHistorySeries[];
 	sourceMap: Map<string, SmokepingSource>;
 	locale: Locale;
 }
 
-export interface BuildChartParams extends ChartDataUpdate {
+interface BuildChartParams extends ChartDataUpdate {
 	width: number;
 	height: number;
 	scaleMode: 'zero' | 'auto';
@@ -179,8 +154,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 
 	const { isDark } = palette;
 	const singleMode = state.seriesList.length === 1;
-	const steppedPaths =
-		palette.stepped && uPlot.paths.stepped ? uPlot.paths.stepped({ align: 1 }) : undefined;
+	const steppedPaths = uPlot.paths.stepped ? uPlot.paths.stepped({ align: 1 }) : undefined;
 
 	const uSeries: uPlot.Series[] = [
 		{},
@@ -190,7 +164,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 			return {
 				label: resolveSourceLabel(meta ?? s.source, state.locale),
 				stroke,
-				width: palette.strokeWidth(singleMode),
+				width: singleMode ? 1.5 : 2,
 				paths: steppedPaths,
 				spanGaps: false,
 				points: { show: false }
@@ -314,29 +288,21 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 		}
 	];
 
-	if (palette.drawAxesOverlay) {
-		drawAxesHooks.push(palette.drawAxesOverlay);
-	}
-
 	const opts: uPlot.Options = {
 		width: Math.max(width, 300),
 		height,
 		padding: [12, 22, 0, 0],
 		tzDate: (ts) => uPlot.tzDate(new Date(ts * 1e3), HKT_TIMEZONE),
 		legend: { show: false },
-		cursor: palette.showTooltip
-			? {
-					drag: { x: true, y: false, uni: 50 },
-					points: {
-						size: 6,
-						width: 1.5,
-						fill: isDark ? '#191919' : '#ffffff'
-					},
-					y: false
-				}
-			: {
-					show: false
-				},
+		cursor: {
+			drag: { x: true, y: false, uni: 50 },
+			points: {
+				size: 6,
+				width: 1.5,
+				fill: isDark ? '#191919' : '#ffffff'
+			},
+			y: false
+		},
 		scales: {
 			x: { time: true },
 			y: {
@@ -397,7 +363,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 				stroke: palette.textColor,
 				font: palette.axisFont,
 				ticks: { stroke: palette.tickColor, width: 1, size: 4 },
-				grid: { stroke: palette.gridColor, width: 1, dash: palette.gridDash },
+				grid: { stroke: palette.gridColor, width: 1 },
 				values: (u, vals) => {
 					const span = (u.scales.x.max ?? 0) - (u.scales.x.min ?? 0);
 					return formatHktAxisTicks(vals, span);
@@ -408,7 +374,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 				font: palette.axisFont,
 				size: 58,
 				ticks: { stroke: palette.tickColor, width: 1, size: 4 },
-				grid: { stroke: palette.gridColor, width: 1, dash: palette.gridDash },
+				grid: { stroke: palette.gridColor, width: 1 },
 				values: (_u, vals) => {
 					const step = vals.length >= 2 ? Math.abs(vals[1] - vals[0]) : undefined;
 					return vals.map((v) => formatAxisMs(v, step));
@@ -428,10 +394,6 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 			drawAxes: drawAxesHooks,
 			setCursor: [
 				(u) => {
-					if (!palette.showTooltip) {
-						onHoverChange(null);
-						return;
-					}
 					const { timestamps, alignedRows, seriesList, sourceMap, locale } = state;
 					const idx = u.cursor.idx;
 					const left = u.cursor.left;
@@ -476,8 +438,8 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 					}
 
 					onHoverChange({
-						x: left,
-						y: top,
+						x: left + u.bbox.left / devicePixelRatio,
+						y: Math.max(4, Math.min(height - 90, top + 12)),
 						width: u.bbox.width / devicePixelRatio,
 						timestamp: timestamps[idx],
 						rows

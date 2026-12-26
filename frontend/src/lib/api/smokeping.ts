@@ -2,9 +2,9 @@ import { historyRequest } from './history-requests.js';
 import { http, type HttpRequestConfig } from './http.js';
 
 export type SmokepingRange = '3h' | '10h' | '30h' | '10d' | '360d';
-export type SmokepingCf = 'AVERAGE' | 'MIN' | 'MAX';
-export type SmokepingChartMetric = 'stddev' | 'max' | 'loss' | 'median';
-export type SmokepingChartUnit = 'ms' | 'percent';
+type SmokepingCf = 'AVERAGE' | 'MIN' | 'MAX';
+type SmokepingChartMetric = 'stddev' | 'max' | 'loss' | 'median';
+type SmokepingChartUnit = 'ms' | 'percent';
 
 export interface SmokepingSource {
 	id: string;
@@ -28,14 +28,14 @@ export interface SmokepingTarget {
 	require_noerror?: string;
 }
 
-export interface SmokepingArchive {
+interface SmokepingArchive {
 	cf: SmokepingCf;
 	steps: number;
 	rows: number;
 	resolution: number;
 }
 
-export interface SmokepingDetailRange {
+interface SmokepingDetailRange {
 	title: string;
 	range: SmokepingRange;
 }
@@ -50,7 +50,7 @@ export interface SmokepingChartDef {
 	format?: string;
 }
 
-export interface SmokepingPresentation {
+interface SmokepingPresentation {
 	overviewSeconds: number;
 	detailRanges: SmokepingDetailRange[];
 	charts: SmokepingChartDef[];
@@ -99,7 +99,22 @@ export interface SmokepingSync {
 	completedAt: number;
 }
 
-export interface SmokepingStatistics {
+export function isValidSync(
+	value: unknown
+): value is { version: 1; completedAt: number; generation?: string } {
+	if (!value || typeof value !== 'object') return false;
+	const sync = value as Record<string, unknown>;
+	return (
+		sync.version === 1 &&
+		(sync.generation === undefined ||
+			(typeof sync.generation === 'string' && /^[0-9a-f]{32}$/.test(sync.generation))) &&
+		typeof sync.completedAt === 'number' &&
+		Number.isSafeInteger(sync.completedAt) &&
+		sync.completedAt > 0
+	);
+}
+
+interface SmokepingStatistics {
 	min: number | null;
 	max: number | null;
 	average: number | null;
@@ -132,7 +147,7 @@ export interface SmokepingHistory {
 	series: SmokepingHistorySeries[];
 }
 
-export interface SmokepingHistoryParams {
+interface SmokepingHistoryParams {
 	target: string;
 	sources: string | string[];
 	range?: SmokepingRange;

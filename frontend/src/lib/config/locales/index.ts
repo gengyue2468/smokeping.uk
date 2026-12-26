@@ -19,14 +19,6 @@ export const MESSAGES: Record<Locale, Record<MessageKey, string>> = {
 	'zh-TW': zhTW
 };
 
-export function pickLocalized(
-	map: LocalizedText | undefined,
-	locale: Locale,
-	fallback: string
-): string {
-	return map?.[locale] ?? map?.en ?? fallback;
-}
-
 /**
  * Sniff the visitor's preferred browser language on first visit:
  * - `zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant*` -> `'zh-TW'`

@@ -1,4 +1,4 @@
-export const BRAND_ICON_IDS = [
+const BRAND_ICON_IDS = [
 	'cloudflare',
 	'google',
 	'alibaba',
@@ -17,7 +17,7 @@ const KNOWN_ICONS = new Set<string>(BRAND_ICON_IDS);
 
 const PREFIX_RE = /^\[([a-z0-9_-]+)\]\s*(.*)$/i;
 
-export interface ParsedLabel {
+interface ParsedLabel {
 	icon: BrandIconId | null;
 	text: string;
 }

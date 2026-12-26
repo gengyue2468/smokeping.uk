@@ -1,21 +1,18 @@
 import { resolveApiBase } from './api-base.js';
 
-export interface HttpErrorOptions {
+interface HttpErrorOptions {
 	message: string;
 	status?: number;
 	retryAfter?: string;
 	code?: string;
-	data?: unknown;
 	isCanceled?: boolean;
 	cause?: unknown;
 }
 
 export interface HttpRequestConfig {
 	method?: string;
-	url?: string;
 	params?: Record<string, string | number | boolean | undefined>;
 	headers?: Record<string, string>;
-	body?: unknown;
 	signal?: AbortSignal;
 	timeout?: number;
 }
@@ -24,7 +21,6 @@ export class HttpError extends Error {
 	readonly status?: number;
 	readonly retryAfter?: string;
 	readonly code?: string;
-	readonly data?: unknown;
 	readonly isCanceled: boolean;
 
 	constructor(options: HttpErrorOptions) {
@@ -33,12 +29,11 @@ export class HttpError extends Error {
 		this.status = options.status;
 		this.retryAfter = options.retryAfter;
 		this.code = options.code;
-		this.data = options.data;
 		this.isCanceled = options.isCanceled ?? false;
 	}
 }
 
-export function isHttpError(error: unknown): error is HttpError {
+function isHttpError(error: unknown): error is HttpError {
 	return error instanceof HttpError;
 }
 
@@ -47,6 +42,40 @@ export function isCancelError(error: unknown): boolean {
 		(error instanceof HttpError && error.isCanceled) ||
 		(error instanceof DOMException && error.name === 'AbortError')
 	);
+}
+
+export function extractErrorCode(error: unknown): string | null {
+	if (isHttpError(error)) {
+		const statusPart = typeof error.status === 'number' ? String(error.status) : null;
+		const codePart =
+			error.code && (!statusPart || error.code !== `HTTP_${statusPart}`) ? error.code : null;
+		if (statusPart && codePart) return `${statusPart} / ${codePart}`;
+		if (statusPart) return `HTTP ${statusPart}`;
+		if (codePart) return codePart;
+	}
+	if (error && typeof error === 'object') {
+		const rec = error as Record<string, unknown>;
+		if (typeof rec.status === 'number' && typeof rec.code === 'string' && rec.code) {
+			return `${rec.status} / ${rec.code}`;
+		}
+		if (typeof rec.status === 'number') return `HTTP ${rec.status}`;
+		if (typeof rec.code === 'string' && rec.code.trim()) return rec.code.trim();
+	}
+	return null;
+}
+
+export function formatError(error: unknown, fallback = 'Request failed'): string {
+	const code = extractErrorCode(error);
+	let msg = fallback;
+	if (isHttpError(error) && error.message.trim()) {
+		msg = error.message.trim();
+	} else if (error instanceof Error && error.message.trim()) {
+		msg = error.message.trim();
+	}
+	if (code && !msg.includes(code)) {
+		return `[${code}] ${msg}`;
+	}
+	return msg;
 }
 
 function extractErrorMessage(data: unknown, fallback: string): string {
@@ -144,10 +173,6 @@ async function fetchJson<T>(url: string, config: HttpRequestConfig = {}): Promis
 			headers,
 			signal: controller.signal
 		};
-		if (config.body !== undefined) {
-			headers['Content-Type'] ??= 'application/json';
-			init.body = typeof config.body === 'string' ? config.body : JSON.stringify(config.body);
-		}
 
 		const response = await fetch(buildUrl(url, config.params), init);
 		const data = await parseResponseBody(response);
@@ -158,8 +183,7 @@ async function fetchJson<T>(url: string, config: HttpRequestConfig = {}): Promis
 			throw new HttpError({
 				message: extractErrorMessage(data, fallback),
 				status: response.status,
-				retryAfter,
-				data
+				retryAfter
 			});
 		}
 
@@ -193,10 +217,6 @@ async function fetchJson<T>(url: string, config: HttpRequestConfig = {}): Promis
 }
 
 export const http = {
-	request<T>(config: HttpRequestConfig): Promise<T> {
-		return fetchJson<T>(config.url ?? '', config);
-	},
-
 	get<T>(url: string, config?: HttpRequestConfig): Promise<T> {
 		if (!config?.params && !config?.headers) {
 			const early = takeEarlyResponse<T>(url);
@@ -205,21 +225,5 @@ export const http = {
 			}
 		}
 		return fetchJson<T>(url, { ...config, method: 'GET' });
-	},
-
-	post<T, D = unknown>(url: string, data?: D, config?: HttpRequestConfig): Promise<T> {
-		return fetchJson<T>(url, { ...config, method: 'POST', body: data });
-	},
-
-	put<T, D = unknown>(url: string, data?: D, config?: HttpRequestConfig): Promise<T> {
-		return fetchJson<T>(url, { ...config, method: 'PUT', body: data });
-	},
-
-	patch<T, D = unknown>(url: string, data?: D, config?: HttpRequestConfig): Promise<T> {
-		return fetchJson<T>(url, { ...config, method: 'PATCH', body: data });
-	},
-
-	delete<T>(url: string, config?: HttpRequestConfig): Promise<T> {
-		return fetchJson<T>(url, { ...config, method: 'DELETE' });
 	}
 };

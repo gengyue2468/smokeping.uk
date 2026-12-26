@@ -1,15 +1,7 @@
-<script lang="ts" module>
-	export type { TabItem } from './tabs-motion.js';
-</script>
-
 <script lang="ts">
-	import { ChevronLeft, ChevronRight } from 'svelte-radix';
-	import { createTabsMotion, type TabItem } from './tabs-motion.js';
-
-	export interface TabsLabels {
-		scrollLeft?: string;
-		scrollRight?: string;
-	}
+	import CanonicalIcon from '../icon/CanonicalIcon.svelte';
+	import type { TabItem, TabsLabels } from './tabs.js';
+	import { t } from '#lib/stores/i18n.svelte.js';
 
 	interface Props {
 		items: TabItem[];
@@ -18,7 +10,6 @@
 		ariaLabel?: string;
 		bordered?: boolean;
 		compact?: boolean;
-		surface?: 'default' | 'elevated';
 		labels?: TabsLabels;
 	}
 
@@ -29,17 +20,12 @@
 		ariaLabel = 'Tabs',
 		bordered = true,
 		compact = false,
-		surface = 'default',
 		labels
 	}: Props = $props();
 
-	let scrollEl = $state<HTMLDivElement | null>(null);
+	let scrollEl = $state<HTMLElement | null>(null);
 	let canScrollLeft = $state(false);
 	let canScrollRight = $state(false);
-
-	const itemsSignature = $derived(
-		items.map((i) => `${i.id}:${i.label}:${i.count ?? ''}`).join('|')
-	);
 
 	function updateScrollButtons() {
 		const el = scrollEl;
@@ -59,101 +45,96 @@
 		el.scrollBy({ left: direction * step, behavior: 'smooth' });
 	}
 
-	const tabsMotion = createTabsMotion(
-		() => scrollEl,
-		() => updateScrollButtons()
-	);
+	$effect(() => {
+		void value;
+		void items;
+		updateScrollButtons();
+		const el = scrollEl;
+		if (el) {
+			const active = el.querySelector<HTMLElement>('[aria-selected="true"]');
+			if (active) {
+				const left = active.offsetLeft;
+				const right = left + active.offsetWidth;
+				if (left < el.scrollLeft + 28) {
+					el.scrollTo({ left: Math.max(0, left - 28), behavior: 'smooth' });
+				} else if (right > el.scrollLeft + el.clientWidth - 28) {
+					el.scrollTo({ left: right - el.clientWidth + 28, behavior: 'smooth' });
+				}
+			}
+		}
+	});
+
+	$effect(() => {
+		const el = scrollEl;
+		if (!el) return;
+
+		const resizeObserver = new ResizeObserver(updateScrollButtons);
+		resizeObserver.observe(el);
+		const mutationObserver = new MutationObserver(updateScrollButtons);
+		mutationObserver.observe(el, { childList: true, subtree: true, characterData: true });
+		window.addEventListener('resize', updateScrollButtons);
+
+		return () => {
+			resizeObserver.disconnect();
+			mutationObserver.disconnect();
+			window.removeEventListener('resize', updateScrollButtons);
+		};
+	});
 </script>
 
-<div class="relative isolate max-w-full min-w-0 {bordered ? 'border-b border-line-subtle' : ''}">
+<div class="tabs-wrap {bordered ? '' : 'tabs-wrap--borderless'}">
 	{#if canScrollLeft}
-		<div
-			class="pointer-events-none absolute top-0 bottom-0 left-0 z-10 flex items-start bg-gradient-to-r pr-3 {surface ===
-			'elevated'
-				? 'from-surface-elevated via-surface-elevated/90 to-transparent'
-				: 'from-surface via-surface/90 to-transparent'}"
-		>
+		<div class="tabs-edge is-left">
 			<button
 				type="button"
+				class="icon-button icon-button--bordered"
 				onclick={() => scrollTabs(-1)}
-				aria-label={labels?.scrollLeft ?? 'Scroll tabs left'}
-				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 {surface ===
-				'elevated'
-					? 'bg-surface-elevated'
-					: 'bg-surface'}"
+				aria-label={labels?.scrollLeft ?? t('tabs.scrollLeft')}
 			>
-				<ChevronLeft class="size-3.5" />
+				<CanonicalIcon name="chevron-left" size={14} />
 			</button>
 		</div>
 	{/if}
 
-	<div
-		bind:this={scrollEl}
-		onscroll={updateScrollButtons}
-		class="no-scrollbar max-w-full overflow-x-auto"
-	>
+	<div class="tabs-scroll">
 		<div
-			use:tabsMotion={{
-				value,
-				signature: itemsSignature
-			}}
+			class="p-tabs {bordered ? '' : 'is-borderless'} {compact ? 'is-compact' : ''}"
 			role="tablist"
 			aria-label={ariaLabel}
-			class="relative inline-flex min-w-full items-center gap-1 pb-1.5"
 		>
-			<div
-				data-tab-pill
-				aria-hidden="true"
-				class="pointer-events-none absolute top-0 left-0 h-6 rounded bg-surface-active"
-			></div>
-			<div
-				data-tab-bar
-				aria-hidden="true"
-				class="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-accent"
-			></div>
-
-			{#each items as item (item.id)}
-				{@const active = value === item.id}
-				<button
-					data-tab-id={item.id}
-					type="button"
-					role="tab"
-					aria-selected={active}
-					onclick={() => onChange(item.id)}
-					class="relative z-[1] inline-flex h-6 shrink-0 items-center rounded text-xs whitespace-nowrap transition-colors {compact
-						? 'px-2 tabular-nums'
-						: 'px-2.5'} {active
-						? 'font-medium text-ink'
-						: 'text-ink-secondary hover:bg-surface-hover hover:text-ink'}"
-				>
-					<span>{item.label}</span>
-					{#if item.count !== undefined}
-						<span class="ml-1.5 font-num text-[11px] text-ink-muted tabular-nums">
-							{item.count}
-						</span>
-					{/if}
-				</button>
-			{/each}
+			<ul class="p-tabs__list" bind:this={scrollEl} onscroll={updateScrollButtons}>
+				{#each items as item (item.id)}
+					{@const active = value === item.id}
+					<li class="p-tabs__item">
+						<button
+							type="button"
+							role="tab"
+							aria-selected={active}
+							onclick={() => onChange(item.id)}
+							class="p-tabs__link"
+						>
+							<span>{item.label}</span>
+							{#if item.count !== undefined}
+								<span class="font-num u-text--muted" style="margin-left:.35rem;font-size:.6875rem;">
+									{item.count}
+								</span>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
 		</div>
 	</div>
 
 	{#if canScrollRight}
-		<div
-			class="pointer-events-none absolute top-0 right-0 bottom-0 z-10 flex items-start bg-gradient-to-l pl-3 {surface ===
-			'elevated'
-				? 'from-surface-elevated via-surface-elevated/90 to-transparent'
-				: 'from-surface via-surface/90 to-transparent'}"
-		>
+		<div class="tabs-edge is-right">
 			<button
 				type="button"
+				class="icon-button icon-button--bordered"
 				onclick={() => scrollTabs(1)}
-				aria-label={labels?.scrollRight ?? 'Scroll tabs right'}
-				class="pointer-events-auto flex size-6 items-center justify-center rounded border border-line-subtle text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink active:scale-95 {surface ===
-				'elevated'
-					? 'bg-surface-elevated'
-					: 'bg-surface'}"
+				aria-label={labels?.scrollRight ?? t('tabs.scrollRight')}
 			>
-				<ChevronRight class="size-3.5" />
+				<CanonicalIcon name="chevron-right" size={14} />
 			</button>
 		</div>
 	{/if}

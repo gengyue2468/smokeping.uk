@@ -3,7 +3,7 @@ import { MESSAGES, type Locale, type LocalizedText } from './locales/index.js';
 export type NavIconKind =
 	'home' | 'chart' | 'server' | 'network' | 'globe' | 'layers' | 'cloud' | 'folder';
 
-export interface SectionAdapter {
+interface SectionAdapter {
 	/** Icon rendered in the sidebar quick-nav bar. */
 	icon?: NavIconKind;
 	/** Optional localized display label; falls back to backend menu/title when omitted. */
@@ -12,7 +12,7 @@ export interface SectionAdapter {
 	shortLabels?: LocalizedText;
 }
 
-export interface NavDisplayInfo {
+interface NavDisplayInfo {
 	label: string;
 	shortLabel: string;
 	icon: NavIconKind;
@@ -23,7 +23,7 @@ export interface NavDisplayInfo {
  * Keys are matched case-insensitively against `target.id` with separators stripped.
  * Removing or omitting an entry falls back seamlessly to backend names + heuristic icons.
  */
-export const SECTION_ADAPTERS: Record<string, SectionAdapter> = {
+const SECTION_ADAPTERS: Record<string, SectionAdapter> = {
 	servers: {
 		icon: 'server',
 		labels: { en: 'Servers', 'zh-CN': '服务器', 'zh-TW': '伺服器' },
@@ -55,7 +55,7 @@ export const SECTION_ADAPTERS: Record<string, SectionAdapter> = {
  * Keys are matched case-insensitively against full group IDs (e.g. `Servers.AsiaPacific`).
  * Any unconfigured group automatically uses the backend `menu` / `title`.
  */
-export const GROUP_LABELS: Record<string, LocalizedText> = {
+const GROUP_LABELS: Record<string, LocalizedText> = {
 	'servers.asiapacific': { 'zh-CN': '亚太地区', 'zh-TW': '亞太地區' },
 	'servers.europe': { 'zh-CN': '欧洲', 'zh-TW': '歐洲' },
 	'servers.northamerica': { 'zh-CN': '北美', 'zh-TW': '北美' },
@@ -72,7 +72,7 @@ export const GROUP_LABELS: Record<string, LocalizedText> = {
  * Keys are matched case-insensitively against full target IDs (e.g. `ChinaNetworks.ShanghaiTelecom`).
  * Any `[brand]` prefix in the backend label is preserved automatically so brand icons still render.
  */
-export const TARGET_LABELS: Record<string, LocalizedText> = {
+const TARGET_LABELS: Record<string, LocalizedText> = {
 	'chinanetworks.beijingcernet': {
 		'zh-CN': '北京教育和科研计算机网 (TCP)',
 		'zh-TW': '北京教育和科研計算機網 (TCP)'
@@ -96,7 +96,7 @@ export const TARGET_LABELS: Record<string, LocalizedText> = {
  * Optional frontend i18n overrides for ranking chart titles by chart ID.
  * Any unconfigured chart automatically uses the backend `title` / `menu`.
  */
-export const CHART_LABELS: Record<string, LocalizedText> = {
+const CHART_LABELS: Record<string, LocalizedText> = {
 	loss: { 'zh-CN': '丢包率排行', 'zh-TW': '遺失率排行' },
 	median: { 'zh-CN': '中位延迟排行', 'zh-TW': '中位延遲排行' },
 	max: { 'zh-CN': '最大延迟排行', 'zh-TW': '最大延遲排行' },
@@ -108,7 +108,7 @@ export const CHART_LABELS: Record<string, LocalizedText> = {
  * Matched case-insensitively against `source.id` first, then `source.name`.
  * Any unconfigured probe automatically uses the backend `source.name`.
  */
-export const SOURCE_LABELS: Record<string, LocalizedText> = {
+const SOURCE_LABELS: Record<string, LocalizedText> = {
 	shanghai: { 'zh-CN': '上海', 'zh-TW': '上海' },
 	wuhan: { 'zh-CN': '武汉', 'zh-TW': '武漢' },
 	'hong kong': { 'zh-CN': '香港', 'zh-TW': '香港' },
@@ -127,7 +127,7 @@ export const SOURCE_LABELS: Record<string, LocalizedText> = {
  * Heuristic icon matchers for arbitrary top-level sections from any Smokeping config.
  * Evaluated in order against normalized `id`, `label`, and `title`.
  */
-export const NAV_ICON_MATCHERS: Array<{ pattern: RegExp; icon: NavIconKind }> = [
+const NAV_ICON_MATCHERS: Array<{ pattern: RegExp; icon: NavIconKind }> = [
 	{
 		pattern:
 			/\b(server|servers|node|nodes|host|hosts|vps|vm|vms|infra|compute|cluster|machine)s?\b/i,

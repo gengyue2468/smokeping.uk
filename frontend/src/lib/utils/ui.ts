@@ -1,5 +1,6 @@
-import type { TransitionConfig } from 'svelte/transition';
 import type { SmokepingRange } from '../api/smokeping.js';
+
+export type YScale = 'zero' | 'auto';
 
 export const SMOKEPING_RANGES: Array<{ id: SmokepingRange; label: string }> = [
 	{ id: '3h', label: '3h' },
@@ -11,74 +12,6 @@ export const SMOKEPING_RANGES: Array<{ id: SmokepingRange; label: string }> = [
 
 export function isValidRange(val: string | null): val is SmokepingRange {
 	return val === '3h' || val === '10h' || val === '30h' || val === '10d' || val === '360d';
-}
-
-export function easeOutExpo(t: number): number {
-	return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
-}
-
-export function fadeTransition(
-	_node: Element,
-	params: { duration?: number } = {}
-): TransitionConfig {
-	return {
-		duration: params.duration ?? 150,
-		easing: easeOutExpo,
-		css: (t) => `opacity: ${t};`
-	};
-}
-
-export function scaleFadeTransition(
-	_node: Element,
-	params: { duration?: number; y?: number; scale?: number } = {}
-): TransitionConfig {
-	const y = params.y ?? -8;
-	const scale = params.scale ?? 0.97;
-	return {
-		duration: params.duration ?? 180,
-		easing: easeOutExpo,
-		css: (t) =>
-			`opacity: ${t}; transform: translateY(${(1 - t) * y}px) scale(${scale + (1 - scale) * t});`
-	};
-}
-
-export function slideFadeX(
-	_node: Element,
-	params: { duration?: number; x?: number; scale?: number } = {}
-): TransitionConfig {
-	const x = params.x ?? 10;
-	const scale = params.scale ?? 0.98;
-	return {
-		duration: params.duration ?? 180,
-		easing: easeOutExpo,
-		css: (t) =>
-			`opacity: ${t}; transform: translateX(${(1 - t) * x}px) scale(${scale + (1 - scale) * t});`
-	};
-}
-
-export function collapseHeight(
-	node: Element,
-	params: { duration?: number } = {}
-): TransitionConfig {
-	const height = parseFloat(getComputedStyle(node).height);
-	return {
-		duration: params.duration ?? 170,
-		easing: easeOutExpo,
-		css: (t) => `overflow: hidden; opacity: ${t}; height: ${t * height}px;`
-	};
-}
-
-export function collapseFade(node: Element): TransitionConfig {
-	const style = getComputedStyle(node);
-	const height = parseFloat(style.height);
-	const marginTop = parseFloat(style.marginTop);
-	const marginBottom = parseFloat(style.marginBottom);
-	return {
-		duration: 200,
-		easing: easeOutExpo,
-		css: (t) =>
-			`overflow: hidden; opacity: ${t}; height: ${t * height}px; margin-top: ${t * marginTop}px; margin-bottom: ${t * marginBottom}px;`
-	};
 }
 
 export function formatMsNum(value: number | null | undefined): string {
@@ -117,7 +50,7 @@ export function formatStep(seconds: number | null | undefined): string {
 
 export function sourceBadgeStyle(color: string | null | undefined): string {
 	if (!color) {
-		return 'color: var(--ink-secondary); background-color: var(--surface-hover);';
+		return 'color: var(--vf-color-text-muted);';
 	}
-	return `color: color-mix(in srgb, ${color} 38%, var(--ink)); background-color: color-mix(in srgb, ${color} 12%, var(--surface-hover));`;
+	return `color: color-mix(in srgb, ${color} 38%, var(--vf-color-text-default));`;
 }
