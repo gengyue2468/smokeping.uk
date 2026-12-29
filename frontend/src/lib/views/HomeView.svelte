@@ -52,7 +52,7 @@
 		} else {
 			url.searchParams.set('source', id);
 		}
-		void goto(`${url.pathname}${url.search}`, { replace: true });
+		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
 	}
 
 	const isReady = $derived(smokepingStore.manifest !== null && smokepingStore.summary !== null);
@@ -232,7 +232,7 @@
 				>
 					<div class="overview-card__header">
 						<h2 class="dashboard-card__title">
-							<CanonicalIcon name="status" size={24} />
+							<CanonicalIcon name="machines" size={24} />
 							{t('home.liveLatencyMatrix')}
 						</h2>
 						<div class="toolbar">
@@ -407,7 +407,7 @@
 
 				<section class="dashboard-card" aria-label={t('home.overviewMetrics')}>
 					<h2 class="dashboard-card__title">
-						<CanonicalIcon name="switcher-dashboard" size={24} />
+						<CanonicalIcon name="chart" size={24} />
 						{t('home.overviewMetrics')}
 					</h2>
 					{#if kpiData?.targetBreakdown}
@@ -443,7 +443,7 @@
 
 				<section class="dashboard-card" aria-label={t('home.rankings')}>
 					<h2 class="dashboard-card__title">
-						<CanonicalIcon name="layout-grid" size={24} />
+						<CanonicalIcon name="chart" size={24} />
 						{t('home.rankings')}
 					</h2>
 					{#if !rankingsData}

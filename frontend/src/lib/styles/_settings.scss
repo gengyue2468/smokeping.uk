@@ -1,0 +1,19 @@
+@use 'sass:string';
+
+// Shared typography and density scales for the application styles.
+$font-use-subset-latin: true;
+$font-base-family: string.unquote(
+	'"Twemoji Country Flags", "Ubuntu Sans", "Ubuntu", "Cantarell", system-ui, -apple-system, "Segoe UI", sans-serif'
+);
+$font-monospace: string.unquote(
+	'"Twemoji Country Flags", "Ubuntu Sans Mono", "Ubuntu Mono variable", "Ubuntu Mono", ui-monospace, "SF Mono", menlo, consolas, monospace'
+);
+$colors--theme--text-muted: var(--vf-color-text-muted);
+$breakpoint-small: 620px;
+$density-gap: 0.75rem;
+$density-card-padding: 1rem;
+$density-text: 0.9375rem;
+$density-label: 0.875rem;
+$density-title: 1.125rem;
+$density-gauge: 7rem;
+$sidebar-width: 16rem;

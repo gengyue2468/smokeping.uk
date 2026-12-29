@@ -15,7 +15,6 @@ export const zhCN: Record<MessageKey, string> = {
 	'common.lossPercent': '{pct}% 丢包',
 	'common.failPercent': '{pct}% 失败',
 	'common.clearFilter': '清除筛选',
-	'common.samples': '{count} 个样本',
 
 	// Tabs
 	'tabs.scrollLeft': '向左滚动标签页',

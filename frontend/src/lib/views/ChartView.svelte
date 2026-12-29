@@ -77,7 +77,10 @@
 	);
 
 	function setSource(id: string) {
-		void goto(chartHref(chartId, { source: id === '__all__' ? null : id }), { replace: true });
+		void goto(chartHref(chartId, { source: id === '__all__' ? null : id }), {
+			replace: true,
+			reset: false
+		});
 	}
 
 	function setRange(id: string) {

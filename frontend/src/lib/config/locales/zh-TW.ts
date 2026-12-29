@@ -15,7 +15,6 @@ export const zhTW: Record<MessageKey, string> = {
 	'common.lossPercent': '{pct}% 遺失',
 	'common.failPercent': '{pct}% 失敗',
 	'common.clearFilter': '清除篩選',
-	'common.samples': '{count} 個樣本',
 
 	// Tabs
 	'tabs.scrollLeft': '向左捲動分頁',

@@ -47,7 +47,6 @@
 
 	$effect(() => {
 		void value;
-		void items;
 		updateScrollButtons();
 		const el = scrollEl;
 		if (el) {
@@ -115,7 +114,7 @@
 						>
 							<span>{item.label}</span>
 							{#if item.count !== undefined}
-								<span class="font-num u-text--muted" style="margin-left:.35rem;font-size:.6875rem;">
+								<span class="tabs-count font-num u-text--muted">
 									{item.count}
 								</span>
 							{/if}

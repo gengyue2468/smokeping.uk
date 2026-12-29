@@ -30,7 +30,7 @@
 	let { rank, entry, chartDef, range, yScale, onYScaleChange }: Props = $props();
 
 	let enteredViewport = $state(false);
-	let chartHeight = $state(320);
+	let chartHeight = $state(272);
 	const loader = new HistoryLoader();
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
@@ -46,12 +46,11 @@
 	const targetTitle = $derived(
 		resolveTargetLabel(entry.target, target?.title ?? target?.menu ?? entry.target, i18n.locale)
 	);
-	const sampleCount = $derived(history?.series[0]?.rows.length ?? 0);
 
 	$effect(() => {
 		const mq = window.matchMedia('(max-width: 639px)');
 		const sync = (matches: boolean) => {
-			chartHeight = matches ? 240 : 320;
+			chartHeight = matches ? 220 : 272;
 		};
 		sync(mq.matches);
 		const onChange = (event: MediaQueryListEvent) => sync(event.matches);
@@ -137,8 +136,6 @@
 					<div class="chart-legend__controls">
 						{#if loading}
 							<LoadingIndicator label={t('chart.loading')} />
-						{:else}
-							<span class="chart-meta">{t('common.samples', { count: sampleCount })}</span>
 						{/if}
 						<YScaleToggle value={yScale} onChange={onYScaleChange} />
 					</div>

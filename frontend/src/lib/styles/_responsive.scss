@@ -1,0 +1,22 @@
+@use 'settings' as *;
+
+// ---------------------------------------------------------------------------
+// Responsive tweaks
+// ---------------------------------------------------------------------------
+@media screen and (max-width: ($breakpoint-small - 0.02px)) {
+	.page {
+		padding: 1rem 1rem 2rem;
+	}
+
+	.card {
+		padding: 0.75rem;
+	}
+
+	.card--flush {
+		padding: 0;
+	}
+
+	input.filter-input {
+		width: 9.5rem;
+	}
+}

@@ -317,8 +317,8 @@
 				<label class="sidebar-field" title={t('layout.theme')}>
 					<svg
 						viewBox="0 0 24 24"
-						width="20"
-						height="20"
+						width="16"
+						height="16"
 						fill="none"
 						stroke="currentColor"
 						stroke-width="1.7"
@@ -340,8 +340,8 @@
 				<label class="sidebar-field" title={t('layout.language')}>
 					<svg
 						viewBox="0 0 24 24"
-						width="20"
-						height="20"
+						width="16"
+						height="16"
 						fill="none"
 						stroke="currentColor"
 						stroke-width="1.7"
@@ -373,7 +373,7 @@
 					title={open ? t('layout.closeSidebar') : t('layout.openSidebar')}
 					onclick={onToggle}
 				>
-					<CanonicalIcon name={open ? 'collapse-side-nav' : 'expand-side-nav'} />
+					<CanonicalIcon name={open ? 'collapse-side-nav' : 'expand-side-nav'} size={16} />
 				</button>
 			</div>
 		</div>

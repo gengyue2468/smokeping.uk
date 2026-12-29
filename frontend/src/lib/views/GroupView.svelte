@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import CanonicalIcon from '#lib/ui/icon/CanonicalIcon.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
 	import SampleCell from '#lib/components/SampleCell.svelte';
@@ -99,7 +100,10 @@
 	]);
 
 	function setSource(id: string) {
-		void goto(targetHref(groupId, { source: id === '__all__' ? null : id }), { replace: true });
+		void goto(targetHref(groupId, { source: id === '__all__' ? null : id }), {
+			replace: true,
+			reset: false
+		});
 	}
 </script>
 
@@ -134,7 +138,9 @@
 
 	<div class="card card--flush">
 		<div class="card__header">
-			<h2 class="card__title">{t('common.targets')}</h2>
+			<h2 class="card__title">
+				<CanonicalIcon name="connected" size={24} />{t('common.targets')}
+			</h2>
 			{#if !isSummaryLoading}
 				<span class="count-label">{visibleCount}</span>
 			{/if}

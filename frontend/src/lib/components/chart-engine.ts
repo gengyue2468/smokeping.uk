@@ -6,13 +6,13 @@ import type {
 	SmokepingSource
 } from '../api/smokeping.js';
 import { HKT_TIMEZONE, formatHktAxisTicks } from '../utils/time.js';
+import { chartColors } from './chart-colors.js';
 
 interface ResolvedChartPalette {
 	isDark: boolean;
 	axisFont: string;
 	textColor: string;
 	gridColor: string;
-	tickColor: string;
 	cursorColor: string;
 	smokeRgb: string;
 }
@@ -20,11 +20,10 @@ interface ResolvedChartPalette {
 export function resolveChartPalette(isDark: boolean): ResolvedChartPalette {
 	return {
 		isDark,
-		axisFont: "11px 'Ubuntu Sans', sans-serif",
-		textColor: isDark ? '#aea79f' : '#666666',
-		gridColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
-		tickColor: isDark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.28)',
-		cursorColor: isDark ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.3)',
+		axisFont: "14px 'Ubuntu Sans', sans-serif",
+		textColor: isDark ? 'rgba(255, 255, 255, 0.54)' : 'rgba(55, 53, 47, 0.58)',
+		gridColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(55, 53, 47, 0.07)',
+		cursorColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(55, 53, 47, 0.22)',
 		smokeRgb: isDark ? '220, 220, 220' : '55, 53, 47'
 	};
 }
@@ -160,7 +159,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 		{},
 		...state.seriesList.map((s) => {
 			const meta = state.sourceMap.get(s.source);
-			const stroke = meta?.color ?? (isDark ? '#d4d4d4' : '#008800');
+			const stroke = meta?.color ?? chartColors.rust;
 			return {
 				label: resolveSourceLabel(meta ?? s.source, state.locale),
 				stroke,
@@ -291,7 +290,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 	const opts: uPlot.Options = {
 		width: Math.max(width, 300),
 		height,
-		padding: [12, 22, 0, 0],
+		padding: [12, 12, 0, 0],
 		tzDate: (ts) => uPlot.tzDate(new Date(ts * 1e3), HKT_TIMEZONE),
 		legend: { show: false },
 		cursor: {
@@ -360,9 +359,10 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 		},
 		axes: [
 			{
-				stroke: palette.textColor,
 				font: palette.axisFont,
-				ticks: { stroke: palette.tickColor, width: 1, size: 4 },
+				space: 110,
+				stroke: palette.textColor,
+				ticks: { stroke: palette.gridColor, width: 1, size: 4 },
 				grid: { stroke: palette.gridColor, width: 1 },
 				values: (u, vals) => {
 					const span = (u.scales.x.max ?? 0) - (u.scales.x.min ?? 0);
@@ -370,10 +370,10 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 				}
 			},
 			{
-				stroke: palette.textColor,
 				font: palette.axisFont,
-				size: 58,
-				ticks: { stroke: palette.tickColor, width: 1, size: 4 },
+				size: 72,
+				stroke: palette.textColor,
+				ticks: { show: false },
 				grid: { stroke: palette.gridColor, width: 1 },
 				values: (_u, vals) => {
 					const step = vals.length >= 2 ? Math.abs(vals[1] - vals[0]) : undefined;
@@ -420,7 +420,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 						return {
 							sourceId: s.source,
 							name: resolveSourceLabel(meta ?? s.source, locale),
-							color: meta?.color ?? (isDark ? '#d4d4d4' : '#37352f'),
+							color: meta?.color ?? chartColors.rust,
 							medianMs: row ? row[0] : null,
 							minMs,
 							maxMs,

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Badge from '#lib/ui/badge/Badge.svelte';
+	import CanonicalIcon from '#lib/ui/icon/CanonicalIcon.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
@@ -53,7 +54,7 @@
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
 	const error = $derived(loader.error);
-	let chartHeight = $state(320);
+	let chartHeight = $state(272);
 	const yScale = $derived<YScale>(appState.state.preferredYScale);
 
 	function setYScale(next: YScale) {
@@ -63,7 +64,7 @@
 	$effect(() => {
 		const mq = window.matchMedia('(max-width: 639px)');
 		const sync = (matches: boolean) => {
-			chartHeight = matches ? 240 : 320;
+			chartHeight = matches ? 220 : 272;
 		};
 		sync(mq.matches);
 		const onChange = (e: MediaQueryListEvent) => sync(e.matches);
@@ -106,7 +107,7 @@
 		}
 		const source = next.source ?? activeSource;
 		const range = next.range ?? selectedRange;
-		void goto(targetHref(targetId, { source, range }), { replace: true });
+		void goto(targetHref(targetId, { source, range }), { replace: true, reset: false });
 	}
 
 	loader.watch(() => ({
@@ -236,24 +237,28 @@
 		{/if}
 	</section>
 
-	<section class="dashboard-card system-summary" aria-label={t('target.liveMetrics')}>
+	<section class="system-summary" aria-label={t('target.liveMetrics')}>
 		<h2 class="dashboard-card__title">{t('target.liveMetrics')}</h2>
 		<div class="system-summary__grid">
 			{#each metricCells as stat (stat.label)}
-				<div class="system-summary__item">
-					<span>{stat.label}</span>
-					<strong class:is-error={stat.loss && (stat.val ?? 0) > 0}>
-						{#if stat.val !== null}
-							{#if stat.loss}
-								{formatPercent(stat.val)}
+				<article class="dashboard-card system-summary__card">
+					<h3 class="dashboard-card__title">
+						<CanonicalIcon name={stat.loss ? 'connected' : 'chart'} size={24} />{stat.label}
+					</h3>
+					<div class="system-summary__item">
+						<strong class:is-error={stat.loss && (stat.val ?? 0) > 0}>
+							{#if stat.val !== null}
+								{#if stat.loss}
+									{formatPercent(stat.val)}
+								{:else}
+									{formatMsNum(stat.val)} ms
+								{/if}
 							{:else}
-								{formatMsNum(stat.val)} ms
+								—
 							{/if}
-						{:else}
-							—
-						{/if}
-					</strong>
-				</div>
+						</strong>
+					</div>
+				</article>
 			{/each}
 		</div>
 	</section>
@@ -346,8 +351,6 @@
 						<div class="chart-legend__controls">
 							{#if loading}
 								<LoadingIndicator label={t('chart.loading')} />
-							{:else}
-								<span class="chart-meta">{samplesLabel}</span>
 							{/if}
 							<YScaleToggle value={yScale} onChange={setYScale} />
 						</div>
@@ -362,7 +365,10 @@
 			class="system-section dashboard-card system-detail-card"
 			aria-label={t('common.compareAll')}
 		>
-			<h2 class="dashboard-card__title">{t('common.compareAll')}</h2>
+			<h2 class="dashboard-card__title">
+				<CanonicalIcon name="chart" size={24} />
+				{t('common.compareAll')}
+			</h2>
 			<div class="card card--flush">
 				<DataTable columns={compareColumns} label={t('common.compareAll')}>
 					{#each history.series as s (s.source)}

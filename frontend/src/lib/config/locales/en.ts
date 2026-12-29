@@ -13,7 +13,6 @@ export const en = {
 	'common.lossPercent': '{pct}% loss',
 	'common.failPercent': '{pct}% fail',
 	'common.clearFilter': 'Clear filter',
-	'common.samples': '{count} samples',
 
 	// Tabs
 	'tabs.scrollLeft': 'Scroll tabs left',
