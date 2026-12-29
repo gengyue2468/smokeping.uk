@@ -33,6 +33,7 @@ const maxTotal int64 = 100 * 1024 * 1024 * 1024
 var configs = []string{"Database", "General", "Slaves", "Targets", "Presentation"}
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 var slaveRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+var slaveCacheRE = regexp.MustCompile(`\.slave_cache[0-9]*$`)
 var rrdRE = regexp.MustCompile(`^[A-Za-z0-9_-]+(~[A-Za-z0-9_.-]+)?\.rrd$`)
 var archiveRE = regexp.MustCompile(`^(AVERAGE|MIN|MAX)\s+[\d.]+\s+\d+\s+\d+$`)
 var rangeRE = regexp.MustCompile(`^\d+[smhdwy]$`)
@@ -341,7 +342,7 @@ func scanLimit(root *os.File, limit int) ([]string, error) {
 				if prefix == "" && entry.IsDir() && name == "__sortercache" {
 					continue
 				}
-				if entry.Type().IsRegular() && strings.HasSuffix(name, ".slave_cache") {
+				if entry.Type().IsRegular() && slaveCacheRE.MatchString(name) {
 					continue
 				}
 				if entry.IsDir() && nameRE.MatchString(name) {

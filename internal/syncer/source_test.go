@@ -125,6 +125,9 @@ func TestSkipsRuntimeCaches(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, "group", "target.node.slave_cache"), []byte("cache"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(d, "group", "target.node.slave_cache207"), []byte("temporary cache"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Join(d, "__sortercache"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -144,4 +147,27 @@ func TestSkipsRuntimeCaches(t *testing.T) {
 			t.Fatalf("unexpected cache entry in archive: %s", k)
 		}
 	}
+}
+
+func TestRejectsInvalidRuntimeCacheEntries(t *testing.T) {
+	for _, name := range []string{"target.slave_cache207extra", "target.slave_cache.207"} {
+		t.Run(name, func(t *testing.T) {
+			c, d := fixture(t)
+			if err := os.WriteFile(filepath.Join(d, "group", name), []byte("invalid"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := produce(c, d, io.Discard, nil); err == nil {
+				t.Fatal("accepted invalid cache entry")
+			}
+		})
+	}
+	t.Run("symlink", func(t *testing.T) {
+		c, d := fixture(t)
+		if err := os.Symlink("/etc/passwd", filepath.Join(d, "group", "target.slave_cache207")); err != nil {
+			t.Fatal(err)
+		}
+		if err := produce(c, d, io.Discard, nil); err == nil {
+			t.Fatal("accepted cache symlink")
+		}
+	})
 }
