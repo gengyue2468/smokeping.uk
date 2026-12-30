@@ -1,0 +1,114 @@
+@use 'tokens' as *;
+
+.empty {
+	color: var(--muted);
+	padding: 3px 0;
+}
+
+.kv {
+	display: grid;
+	gap: 2px 8px;
+	grid-template-columns: auto minmax(0, 1fr);
+	margin: 0;
+}
+
+.kv dt {
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.kv dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.ranklist {
+	list-style: none;
+	margin: 0;
+	padding-left: 18px;
+}
+
+.ranklist li {
+	padding: 1px 0;
+}
+
+.ranklist .meta {
+	color: var(--muted);
+	font-size: 11px;
+	margin-left: 4px;
+}
+
+.subhead {
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 700;
+	margin: 8px 0 3px;
+	text-transform: uppercase;
+}
+
+.subhead:first-child {
+	margin-top: 0;
+}
+
+.table-scroll {
+	border: 1px solid var(--border-light);
+	max-width: 100%;
+	overflow: auto;
+}
+
+.data-table {
+	border-collapse: collapse;
+	font-size: 12px;
+	margin: 0;
+	min-width: 100%;
+	width: max-content;
+}
+
+.data-table th,
+.data-table td {
+	border-bottom: 1px solid var(--border-light);
+	border-right: 1px solid var(--border-light);
+	min-width: 0;
+	padding: 2px 5px;
+	text-align: left;
+	vertical-align: middle;
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+	border-right: 0;
+}
+
+.data-table th {
+	background: var(--head);
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.data-table tbody tr:nth-child(even) td {
+	background: var(--row);
+}
+
+.data-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.data-table td.num,
+.data-table th.num {
+	text-align: right;
+}
+
+.data-table th.is-right,
+.data-table td.is-right {
+	text-align: right;
+}
+
+.data-table .num,
+.data-table .font-num {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.matrix-group + .matrix-group {
+	margin-top: 8px;
+}

@@ -15,17 +15,12 @@ export const en = {
 	'common.clearFilter': 'Clear filter',
 
 	// Tabs
-	'tabs.scrollLeft': 'Scroll tabs left',
-	'tabs.scrollRight': 'Scroll tabs right',
 
 	// Toasts
-	'toast.languageChanged': 'Language: {label}',
 
 	// Layout
 	'layout.skipToContent': 'Skip to main content',
 	'layout.navigation': 'Navigation',
-	'layout.openSidebar': 'Open sidebar',
-	'layout.closeSidebar': 'Close sidebar',
 	'layout.theme': 'Theme',
 	'layout.themeAuto': 'Auto',
 	'layout.themeLight': 'Light',
@@ -49,7 +44,6 @@ export const en = {
 	'home.kpiLossAlerts': 'Loss Alerts',
 	'home.overviewMetrics': 'Overview metrics',
 	'home.rankings': 'Rankings',
-	'home.liveLatencyMatrix': 'Live Latency Matrix',
 	'home.fleetStatus': 'Probe health',
 	'home.fleetIntro': '{active} of {total} checks active across {targets} targets',
 	'home.healthOk': 'Healthy',
@@ -124,7 +118,6 @@ export const en = {
 	'error.notFoundDetail': 'The page {path} could not be found.',
 	'error.targetNotFound': 'Target not found',
 	'error.generic': 'Something went wrong',
-	'error.pathMissingPrefix': 'The path',
 	'error.unexpected': 'An unexpected error occurred.',
 	'error.backHome': 'Back to Overview'
 } as const;

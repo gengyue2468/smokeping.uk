@@ -8,7 +8,7 @@
 </script>
 
 {#if value !== null && Number.isFinite(value)}
-	<span class="updated-at" title={formatHktDateTime(value, { seconds: true })}>
+	<span class="updated" title={formatHktDateTime(value, { seconds: true })}>
 		{t('layout.updatedAt')}
 		{formatHktTime(value)}
 	</span>

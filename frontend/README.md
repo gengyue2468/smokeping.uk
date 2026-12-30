@@ -4,7 +4,7 @@
 
 - **框架**：SvelteKit + Svelte 5（`@sveltejs/adapter-static`）
 - **语言**：TypeScript
-- **样式与组件**：Vanilla Framework 4、Canonical 图标、Ubuntu Sans / Ubuntu Sans Mono
+- **样式与组件**：原生 SCSS 设计 Token、PT Sans Caption、紧凑状态风格界面
 - **图表**：uPlot
 - **状态与请求**：Zustand、fetch
 - **工具链**：Vite、pnpm、Node.js 24+
@@ -16,12 +16,10 @@ src/
 ├── app.html                 # HTML 模板（主题预绘制、API 预加载、统计脚本）
 ├── lib/
 │   ├── api/                 # API 类型、请求封装与历史数据缓存
-│   ├── components/          # 布局、图表、排行榜等共享组件
+│   ├── components/          # 布局、图表、排行榜、Tabs、Toaster 等共享组件
 │   ├── config/              # 站点配置、探针术语与国际化文案
-│   ├── patterns/            # 通用页面模式组件（错误页）
 │   ├── stores/              # 持久化 UI 状态、主题、i18n 与数据状态
-│   ├── styles/              # Vanilla Framework 主题与语义样式
-│   ├── ui/                  # Canonical 图标、Tabs、Toaster
+│   ├── styles/              # Token、基础、布局、数据、图表与组件样式
 │   ├── utils/               # 数据推导、导航、时间与格式化辅助函数
 │   └── views/               # 首页、目标、分组与排行视图
 └── routes/

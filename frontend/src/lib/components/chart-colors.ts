@@ -1,13 +1,13 @@
-// Muted, warm pigments keep chart series distinct without changing status colours.
+// Retro print/terminal palette: aged warm primaries with a few cool accents.
 export const chartColors = {
-	rust: '#bb7658',
-	sage: '#6d9481',
-	ochre: '#ba9455',
-	brick: '#bd766d',
-	plum: '#a78298',
-	slate: '#7e95a0',
-	olive: '#9a9565',
-	clay: '#b18069'
+	rust: '#c4552d',
+	sage: '#4f8a7b',
+	ochre: '#cf9b2f',
+	brick: '#a8463f',
+	plum: '#825a7a',
+	slate: '#4d7796',
+	olive: '#83913f',
+	clay: '#a16a42'
 } as const;
 
 export function chartFill(color: string, alpha: number): string {

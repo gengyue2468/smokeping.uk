@@ -1,22 +1,59 @@
-@use 'settings' as *;
+@media (max-width: 920px) {
+	.maincols {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
 
-// ---------------------------------------------------------------------------
-// Responsive tweaks
-// ---------------------------------------------------------------------------
-@media screen and (max-width: ($breakpoint-small - 0.02px)) {
-	.page {
-		padding: 1rem 1rem 2rem;
+@media (max-width: 700px) {
+	.site {
+		padding: 0 4px 4px;
 	}
 
-	.card {
-		padding: 0.75rem;
+	.site-header {
+		grid-template-columns: minmax(120px, 1fr) auto;
 	}
 
-	.card--flush {
-		padding: 0;
+	.brand {
+		grid-column: 1;
+		margin: 0;
+		text-align: left;
+		width: min(190px, 100%);
 	}
 
-	input.filter-input {
-		width: 9.5rem;
+	.site-tools {
+		grid-column: 2;
+	}
+
+	.shell {
+		display: block;
+	}
+
+	.leftnav {
+		margin-bottom: 6px;
+	}
+
+	.menu > li {
+		margin-bottom: 4px;
+	}
+
+	.menu ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 8px;
+	}
+
+	.center {
+		padding: 0 6px 6px;
+	}
+
+	.pagehead {
+		margin: 0 -6px 8px;
+		padding: 4px 6px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.chart-body {
+		transition: none;
 	}
 }

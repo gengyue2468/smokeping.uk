@@ -11,9 +11,6 @@
 	}).format(new Date(__BUILD_TIME__));
 </script>
 
-<footer class="status-bar l-status">
+<footer class="footer">
 	<time datetime={__BUILD_TIME__}>Site built {buildLabel} HKT</time>
-	<span>
-		Made by <a href="https://www.gengyue.dev" target="_blank" rel="noopener noreferrer">gengyue</a>
-	</span>
 </footer>

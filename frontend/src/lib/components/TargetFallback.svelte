@@ -12,14 +12,12 @@
 	let { mode, targetId = '' }: Props = $props();
 </script>
 
-<div class="page" aria-busy={mode === 'loading' ? 'true' : undefined}>
+<div class="center" aria-busy={mode === 'loading' ? 'true' : undefined}>
 	{#if targetId || mode === 'loading'}
-		<div class="detail-header">
-			<div class="detail-header__main">
+		<div class="pagehead">
+			<div class="pagehead-title">
 				{#if targetId}
-					<h1 class="detail-header__name">
-						<TargetLabel text={targetId} truncate={false} />
-					</h1>
+					<h1><TargetLabel text={targetId} truncate={false} /></h1>
 				{/if}
 			</div>
 			<UpdatedAt />
@@ -27,15 +25,11 @@
 	{/if}
 
 	{#if mode === 'loading'}
-		<div class="dashboard-loading">
-			<LoadingIndicator label={t('sidebar.loadingServers')} />
-		</div>
+		<LoadingIndicator label={t('sidebar.loadingServers')} />
 	{:else}
-		<div class="card">
-			<div class="empty-state">
-				<p>{t('error.targetNotFound')} <span class="font-mono">{targetId}</span></p>
-				<a href="/" class="p-button is-small">{t('error.backHome')}</a>
-			</div>
+		<div class="errorbox">
+			{t('error.targetNotFound')} <code>{targetId}</code>
+			<a class="btn" href="/">{t('error.backHome')}</a>
 		</div>
 	{/if}
 </div>

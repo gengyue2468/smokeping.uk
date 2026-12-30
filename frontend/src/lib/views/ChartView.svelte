@@ -4,8 +4,8 @@
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
 	import RankingChartCard from '#lib/components/RankingChartCard.svelte';
 	import UpdatedAt from '#lib/components/UpdatedAt.svelte';
-	import Tabs from '#lib/ui/tabs/Tabs.svelte';
-	import type { TabItem } from '#lib/ui/tabs/tabs.js';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import type { TabItem } from '#lib/components/tabs.js';
 	import {
 		appState,
 		appStore,
@@ -92,26 +92,33 @@
 	}
 </script>
 
-<div class="page">
-	<div class="page-heading">
-		<h1 class="page-title">{currentTitle}</h1>
+<div class="center">
+	<div class="breadcrumb">
+		<a href="/">{t('sidebar.navHome')}</a>
+	</div>
+	<div class="pagehead">
+		<div class="pagehead-title">
+			<h1>{currentTitle}</h1>
+		</div>
 		<UpdatedAt />
 	</div>
 
 	{#if smokepingStore.loadingManifest && !smokepingStore.manifest}
-		<div class="dashboard-loading">
-			<LoadingIndicator label={t('chart.loading')} />
-		</div>
+		<LoadingIndicator label={t('chart.loading')} />
 	{:else}
 		{#if probeTabItems.length > 2}
-			<div class="overview-tabs-row">
-				<Tabs
-					items={probeTabItems}
-					value={activeSourceTab}
-					onChange={setSource}
-					ariaLabel={t('chart.probeFilter')}
-					labels={{ scrollLeft: t('tabs.scrollLeft'), scrollRight: t('tabs.scrollRight') }}
-				/>
+			<div class="toolbar toolbar--filter">
+				<div class="toolbar__group">
+					<select
+						aria-label={t('chart.probeFilter')}
+						value={activeSourceTab}
+						onchange={(event) => setSource(event.currentTarget.value)}
+					>
+						{#each probeTabItems as tab (tab.id)}
+							<option value={tab.id}>{tab.label} ({tab.count})</option>
+						{/each}
+					</select>
+				</div>
 			</div>
 		{/if}
 
@@ -122,30 +129,20 @@
 					value={chartId}
 					onChange={(id: string) => void goto(chartHref(id, { source: selectedSourceId }))}
 					ariaLabel={t('home.rankings')}
-					bordered={false}
-					labels={{ scrollLeft: t('tabs.scrollLeft'), scrollRight: t('tabs.scrollRight') }}
 				/>
 				<Tabs
 					items={RANGES}
 					value={selectedRange}
 					onChange={setRange}
 					ariaLabel={t('chart.timeRange')}
-					bordered={false}
-					compact
 				/>
 			</div>
 		{/if}
 
 		{#if entries === null}
-			<div class="dashboard-loading">
-				<LoadingIndicator label={t('chart.loading')} />
-			</div>
+			<LoadingIndicator label={t('chart.loading')} />
 		{:else if entries.length === 0}
-			<div class="card">
-				<div class="empty-state">
-					<p>{t('charts.emptyForFilter')}</p>
-				</div>
-			</div>
+			<p class="empty">{t('charts.emptyForFilter')}</p>
 		{:else}
 			{#each entries as entry, index (`${chartId}-${entry.target}-${entry.source}`)}
 				<RankingChartCard

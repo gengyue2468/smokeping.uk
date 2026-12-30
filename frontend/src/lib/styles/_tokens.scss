@@ -1,0 +1,82 @@
+@font-face {
+	font-family: 'PT Sans Caption';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/PTSansCaption-Regular.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'PT Sans Caption';
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url('/fonts/PTSansCaption-Bold.woff2') format('woff2');
+}
+
+$font: 'Twemoji Country Flags', 'PT Sans Caption', Tahoma, Verdana, sans-serif;
+$mono: 'Twemoji Country Flags', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+:root {
+	color-scheme: light;
+	--bg: #cfcfcf;
+	--panel: #f7f7f7;
+	--box: #ffffff;
+	--text: #000000;
+	--muted: #555555;
+	--theme: #555555;
+	--border: #808080;
+	--border-light: #b5b5b5;
+	--head: #dcdcdc;
+	--row: #f2f2f2;
+	--link: #c04b00;
+	--button: #dcdcdc;
+	--button-hover: #cccccc;
+	--ok: #006600;
+	--warn: #9a5200;
+	--error: #c00000;
+	--ok-bg: #ccffcc;
+	--warn-bg: #ffddaa;
+	--error-bg: #ffcccc;
+	--unknown-bg: #d6d6d6;
+	--notice-bg: #ffffcc;
+	--bar-ok: #2e9e2e;
+	--bar-warn: #d18a00;
+	--bar-error: #cc3333;
+	--bar-unknown: #a0a0a0;
+	--scrollbar: #888888;
+	--app-positive: var(--ok);
+	--app-warn: var(--warn);
+	--app-error: var(--error);
+	--app-info: var(--link);
+}
+
+html.is-dark {
+	color-scheme: dark;
+	--bg: #111111;
+	--panel: #222222;
+	--box: #2a2a2a;
+	--text: #eeeeee;
+	--muted: #b0b0b0;
+	--theme: #3a3a3a;
+	--border: #777777;
+	--border-light: #4b4b4b;
+	--head: #333333;
+	--row: #262626;
+	--link: #c98f63;
+	--button: #3b3b3b;
+	--button-hover: #4b4b4b;
+	--ok: #66dd66;
+	--warn: #ffcc66;
+	--error: #ff7b7b;
+	--ok-bg: #1d4d1d;
+	--warn-bg: #553812;
+	--error-bg: #551d1d;
+	--unknown-bg: #484848;
+	--notice-bg: #474112;
+	--bar-ok: #3a9a3a;
+	--bar-warn: #c58a10;
+	--bar-error: #c43c3c;
+	--bar-unknown: #6e6e6e;
+	--scrollbar: #666666;
+}

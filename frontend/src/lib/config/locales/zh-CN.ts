@@ -17,17 +17,12 @@ export const zhCN: Record<MessageKey, string> = {
 	'common.clearFilter': '清除筛选',
 
 	// Tabs
-	'tabs.scrollLeft': '向左滚动标签页',
-	'tabs.scrollRight': '向右滚动标签页',
 
 	// Toasts
-	'toast.languageChanged': '语言：{label}',
 
 	// Layout
 	'layout.skipToContent': '跳到主要内容',
 	'layout.navigation': '导航',
-	'layout.openSidebar': '展开侧边栏',
-	'layout.closeSidebar': '收起侧边栏',
 	'layout.theme': '主题',
 	'layout.themeAuto': '自动',
 	'layout.themeLight': '浅色',
@@ -51,7 +46,6 @@ export const zhCN: Record<MessageKey, string> = {
 	'home.kpiLossAlerts': '丢包告警',
 	'home.overviewMetrics': '概览指标',
 	'home.rankings': '排行榜',
-	'home.liveLatencyMatrix': '实时延迟矩阵',
 	'home.fleetStatus': '探针状态',
 	'home.fleetIntro': '{active} / {total} 个检测在线，覆盖 {targets} 个目标',
 	'home.healthOk': '正常',
@@ -126,7 +120,6 @@ export const zhCN: Record<MessageKey, string> = {
 	'error.notFoundDetail': '页面 {path} 不存在。',
 	'error.targetNotFound': '未找到目标',
 	'error.generic': '发生错误',
-	'error.pathMissingPrefix': '路径',
 	'error.unexpected': '发生了意外错误。',
 	'error.backHome': '返回概览'
 };

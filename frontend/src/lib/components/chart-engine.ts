@@ -20,11 +20,11 @@ interface ResolvedChartPalette {
 export function resolveChartPalette(isDark: boolean): ResolvedChartPalette {
 	return {
 		isDark,
-		axisFont: "14px 'Ubuntu Sans', sans-serif",
-		textColor: isDark ? 'rgba(255, 255, 255, 0.54)' : 'rgba(55, 53, 47, 0.58)',
-		gridColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(55, 53, 47, 0.07)',
-		cursorColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(55, 53, 47, 0.22)',
-		smokeRgb: isDark ? '220, 220, 220' : '55, 53, 47'
+		axisFont: "10px ui-monospace, 'Cascadia Mono', Consolas, monospace",
+		textColor: isDark ? '#a8a8a8' : '#555555',
+		gridColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)',
+		cursorColor: isDark ? '#9a9a9a' : '#777777',
+		smokeRgb: isDark ? '185, 185, 185' : '55, 55, 55'
 	};
 }
 
@@ -163,7 +163,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 			return {
 				label: resolveSourceLabel(meta ?? s.source, state.locale),
 				stroke,
-				width: singleMode ? 1.5 : 2,
+				width: 2,
 				paths: steppedPaths,
 				spanGaps: false,
 				points: { show: false }
@@ -363,7 +363,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 				space: 110,
 				stroke: palette.textColor,
 				ticks: { stroke: palette.gridColor, width: 1, size: 4 },
-				grid: { stroke: palette.gridColor, width: 1 },
+				grid: { stroke: palette.gridColor, width: 1, dash: [2, 4] },
 				values: (u, vals) => {
 					const span = (u.scales.x.max ?? 0) - (u.scales.x.min ?? 0);
 					return formatHktAxisTicks(vals, span);
@@ -374,7 +374,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 				size: 72,
 				stroke: palette.textColor,
 				ticks: { show: false },
-				grid: { stroke: palette.gridColor, width: 1 },
+				grid: { stroke: palette.gridColor, width: 1, dash: [2, 4] },
 				values: (_u, vals) => {
 					const step = vals.length >= 2 ? Math.abs(vals[1] - vals[0]) : undefined;
 					return vals.map((v) => formatAxisMs(v, step));

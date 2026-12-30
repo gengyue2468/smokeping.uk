@@ -11,7 +11,6 @@ interface AppPersistedState {
 	theme: ThemeMode;
 	locale: Locale;
 	refreshInterval: RefreshInterval;
-	sidebarOpen: boolean;
 	preferredSource: string;
 	preferredRange: SmokepingRange;
 	preferredYScale: YScale;
@@ -20,7 +19,6 @@ interface AppPersistedState {
 interface AppStoreState extends AppPersistedState {
 	setTheme: (next: ThemeMode) => void;
 	setLocale: (next: Locale) => void;
-	toggleSidebarOpen: () => void;
 	setPreferredSource: (next: string) => void;
 	setPreferredRange: (next: SmokepingRange) => void;
 	setPreferredYScale: (next: YScale) => void;
@@ -47,14 +45,12 @@ export const appStore = createStore<AppStoreState>()(
 			theme: siteConfig.defaults.theme,
 			locale: detectBrowserLocale(siteConfig.defaults.locale),
 			refreshInterval: siteConfig.defaults.refreshInterval,
-			sidebarOpen: true,
 			preferredSource: siteConfig.defaults.preferredSource,
 			preferredRange: siteConfig.defaults.preferredRange,
 			preferredYScale: 'zero',
 
 			setTheme: (next) => set({ theme: next }),
 			setLocale: (next) => set({ locale: next }),
-			toggleSidebarOpen: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
 			setPreferredSource: (next) => set({ preferredSource: next }),
 			setPreferredRange: (next) => set({ preferredRange: next }),
 			setPreferredYScale: (next) => set({ preferredYScale: next })
@@ -69,7 +65,6 @@ export const appStore = createStore<AppStoreState>()(
 				theme: state.theme,
 				locale: state.locale,
 				refreshInterval: state.refreshInterval,
-				sidebarOpen: state.sidebarOpen,
 				preferredSource: state.preferredSource,
 				preferredRange: state.preferredRange,
 				preferredYScale: state.preferredYScale

@@ -29,7 +29,7 @@
 		probe?: string | null;
 	}
 
-	let { history, sources, height = 340, yScale = 'zero', probe = null }: Props = $props();
+	let { history, sources, height = 240, yScale = 'zero', probe = null }: Props = $props();
 
 	const probeTerms = $derived(getProbeTerms(probe));
 
@@ -61,8 +61,8 @@
 
 	function lossTone(value: number | null | undefined): string {
 		const tone = lossStatus(value);
-		if (tone === 'error') return 'is-error';
-		if (tone === 'warn') return 'is-warn';
+		if (tone === 'error') return 'tone-error';
+		if (tone === 'warn') return 'tone-warn';
 		return '';
 	}
 
@@ -216,7 +216,7 @@
 
 <style>
 	.smokeping-uplot :global(.u-cursor-x) {
-		border-right: 1px dashed var(--uplot-cursor, var(--vf-color-border-default));
+		border-right: 1px dashed var(--uplot-cursor, var(--border));
 	}
 
 	.smokeping-uplot :global(.u-select) {

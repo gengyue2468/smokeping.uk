@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import Badge from '#lib/ui/badge/Badge.svelte';
-	import CanonicalIcon from '#lib/ui/icon/CanonicalIcon.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
 	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import UpdatedAt from '#lib/components/UpdatedAt.svelte';
 	import YScaleToggle from '#lib/components/YScaleToggle.svelte';
-	import Tabs from '#lib/ui/tabs/Tabs.svelte';
-	import type { TabItem } from '#lib/ui/tabs/tabs.js';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import type { TabItem } from '#lib/components/tabs.js';
 	import { HistoryLoader } from '#lib/utils/history-loader.svelte.js';
 	import {
 		appState,
@@ -54,23 +52,12 @@
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
 	const error = $derived(loader.error);
-	let chartHeight = $state(272);
+	const chartHeight = 240;
 	const yScale = $derived<YScale>(appState.state.preferredYScale);
 
 	function setYScale(next: YScale) {
 		appStore.getState().setPreferredYScale(next);
 	}
-
-	$effect(() => {
-		const mq = window.matchMedia('(max-width: 639px)');
-		const sync = (matches: boolean) => {
-			chartHeight = matches ? 220 : 272;
-		};
-		sync(mq.matches);
-		const onChange = (e: MediaQueryListEvent) => sync(e.matches);
-		mq.addEventListener('change', onChange);
-		return () => mq.removeEventListener('change', onChange);
-	});
 
 	const target = $derived(smokepingStore.targetById.get(targetId) ?? null);
 	const probeTerms = $derived(getProbeTerms(target?.probe));
@@ -166,104 +153,68 @@
 		{ label: t('metric.stddev'), align: 'right' as const },
 		{ label: t(probeTerms.avgLossHeaderKey), align: 'right' as const }
 	]);
+
+	function metricTone(stat: { val: number | null; loss: boolean }): string {
+		if (!stat.loss || stat.val === null || stat.val <= 0) return '';
+		return `tone-${lossTone(stat.val)}`;
+	}
 </script>
 
-<div class="page">
-	<section class="system-section">
-		<div class="detail-header">
-			<div class="detail-header__main">
-				<h1 class="detail-header__name">
-					<TargetLabel
-						text={resolveTargetLabel(targetId, target?.title ?? targetId, i18n.locale)}
-						truncate={false}
-					/>
-				</h1>
-				{#if target?.probe}
-					<span class="system-header-meta">
-						{target.lookup ? `${target.probe} / ${target.lookup}` : target.probe}
-					</span>
-				{/if}
-			</div>
-			<UpdatedAt timestamp={lastSampleUpdatedAt} />
+<div class="center">
+	<div class="breadcrumb">
+		<a href="/">{t('sidebar.navHome')}</a>
+	</div>
+	<div class="pagehead">
+		<div class="pagehead-title">
+			<h1>
+				<TargetLabel
+					text={resolveTargetLabel(targetId, target?.title ?? targetId, i18n.locale)}
+					truncate={false}
+				/>
+			</h1>
+			{#if target?.probe}
+				<span class="meta">
+					{target.lookup ? `${target.probe} / ${target.lookup}` : target.probe}
+				</span>
+			{/if}
 		</div>
+		<UpdatedAt timestamp={lastSampleUpdatedAt} />
+	</div>
 
-		{#if target}
-			<dl class="system-specs">
-				<div class="system-specs__item">
-					<dt>{t('target.propProbe')}</dt>
-					<dd>
-						{target.probe ?? '—'}{#if target.lookup}<span class="u-muted">
-								/ {target.lookup}
-							</span>{/if}
-					</dd>
-				</div>
-
-				<div class="system-specs__item">
-					<dt>{t('target.propInterval')}</dt>
-					<dd>
-						{formatStep(target.step)}
-						<span class="u-muted">/</span>
-						{t(probeTerms.countKey, { count: target.pings })}
-					</dd>
-				</div>
-
-				<div class="system-specs__item">
-					<dt>{t('target.propResolution')}</dt>
-					<dd>{resolutionLabel}</dd>
-				</div>
-
-				<div class="system-specs__item">
-					<dt>{t('target.propSamples')}</dt>
-					<dd>{samplesLabel}</dd>
-				</div>
-
-				<div class="system-specs__item">
-					<dt>{t('target.propSources')}</dt>
-					<dd>{t('common.probesCount', { count: targetSources.length })}</dd>
-				</div>
-
-				<div class="system-specs__item">
-					<dt>{t('target.propLastSample')}</dt>
-					<dd>{formatTimestamp(lastSampleUpdatedAt)}</dd>
-				</div>
-
-				{#if target.remark}
-					<div class="system-specs__item">
-						<dt>{t('target.propRemark')}</dt>
-						<dd>{target.remark}</dd>
-					</div>
-				{/if}
-			</dl>
-		{/if}
-	</section>
-
-	<section class="system-summary" aria-label={t('target.liveMetrics')}>
-		<h2 class="dashboard-card__title">{t('target.liveMetrics')}</h2>
-		<div class="system-summary__grid">
-			{#each metricCells as stat (stat.label)}
-				<article class="dashboard-card system-summary__card">
-					<h3 class="dashboard-card__title">
-						<CanonicalIcon name={stat.loss ? 'connected' : 'chart'} size={24} />{stat.label}
-					</h3>
-					<div class="system-summary__item">
-						<strong class:is-error={stat.loss && (stat.val ?? 0) > 0}>
-							{#if stat.val !== null}
-								{#if stat.loss}
-									{formatPercent(stat.val)}
+	<fieldset class="box">
+		<legend>{t('target.liveMetrics')}</legend>
+		<div class="table-scroll">
+			<table class="data-table">
+				<thead>
+					<tr>
+						{#each metricCells as stat (stat.label)}
+							<th scope="col">{stat.label}</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						{#each metricCells as stat (stat.label)}
+							<td class={metricTone(stat)}>
+								{#if stat.val !== null}
+									{#if stat.loss}
+										{formatPercent(stat.val)}
+									{:else}
+										{formatMsNum(stat.val)} ms
+									{/if}
 								{:else}
-									{formatMsNum(stat.val)} ms
+									-
 								{/if}
-							{:else}
-								—
-							{/if}
-						</strong>
-					</div>
-				</article>
-			{/each}
+							</td>
+						{/each}
+					</tr>
+				</tbody>
+			</table>
 		</div>
-	</section>
+	</fieldset>
 
-	<section class="system-section dashboard-card system-chart-card" aria-label={t('target.history')}>
+	<fieldset class="box">
+		<legend>{t('target.history')}</legend>
 		<div class="chart-tabs">
 			{#if sourceTabItems.length > 0}
 				<Tabs
@@ -271,7 +222,6 @@
 					value={activeSource}
 					onChange={(id: string) => updateQuery({ source: id })}
 					ariaLabel={t('chart.probeSource')}
-					bordered={false}
 				/>
 			{/if}
 			<Tabs
@@ -279,8 +229,6 @@
 				value={selectedRange}
 				onChange={(id: string) => updateQuery({ range: id as SmokepingRange })}
 				ariaLabel={t('chart.timeRange')}
-				bordered={false}
-				compact
 			/>
 		</div>
 
@@ -288,9 +236,7 @@
 			{#if error}
 				<div class="chart-error">
 					<p>{error}</p>
-					<button type="button" class="p-button is-small" onclick={() => loader.reload()}>
-						{t('common.retry')}
-					</button>
+					<button type="button" onclick={() => loader.reload()}>{t('common.retry')}</button>
 				</div>
 			{:else}
 				<div class="chart-body {loading ? 'is-loading' : ''}" style="height: {chartHeight}px;">
@@ -319,7 +265,7 @@
 									<span
 										class="chart-legend__swatch"
 										style="background-color: {smokepingStore.sourceById.get(activeSource)?.color ??
-											'var(--vf-color-text-muted)'};"
+											'var(--muted)'};"
 									></span>
 									{t(probeTerms.medianLegendKey)}
 								</span>
@@ -340,7 +286,7 @@
 									<span class="chart-legend__item">
 										<span
 											class="chart-legend__swatch"
-											style="background-color: {src.color ?? 'var(--vf-color-text-muted)'};"
+											style="background-color: {src.color ?? 'var(--muted)'};"
 										></span>
 										{resolveSourceLabel(src, i18n.locale)}
 									</span>
@@ -358,61 +304,85 @@
 				{/if}
 			{/if}
 		</div>
-	</section>
+	</fieldset>
 
 	{#if activeSource === 'all' && history && history.series.length > 1}
-		<section
-			class="system-section dashboard-card system-detail-card"
-			aria-label={t('common.compareAll')}
-		>
-			<h2 class="dashboard-card__title">
-				<CanonicalIcon name="chart" size={24} />
-				{t('common.compareAll')}
-			</h2>
-			<div class="card card--flush">
-				<DataTable columns={compareColumns} label={t('common.compareAll')}>
-					{#each history.series as s (s.source)}
-						{@const med = s.statistics.medianMs}
-						{@const loss = s.statistics.lossPercent}
-						{@const p95 = computeP95(s)}
-						<tr>
-							<td>
-								<button
-									type="button"
-									class="source-badge source-badge--button"
-									style={sourceBadgeStyle(smokepingStore.sourceById.get(s.source)?.color ?? null)}
-									onclick={() => updateQuery({ source: s.source })}
-								>
-									{resolveSourceLabel(
-										smokepingStore.sourceById.get(s.source) ?? s.source,
-										i18n.locale
-									)}
-								</button>
+		<fieldset class="box" aria-label={t('common.compareAll')}>
+			<legend>{t('common.compareAll')}</legend>
+			<DataTable columns={compareColumns} label={t('common.compareAll')}>
+				{#each history.series as s (s.source)}
+					{@const med = s.statistics.medianMs}
+					{@const loss = s.statistics.lossPercent}
+					{@const p95 = computeP95(s)}
+					<tr>
+						<td>
+							<button
+								type="button"
+								class="source-badge source-badge--button"
+								style={sourceBadgeStyle(smokepingStore.sourceById.get(s.source)?.color ?? null)}
+								onclick={() => updateQuery({ source: s.source })}
+							>
+								{resolveSourceLabel(
+									smokepingStore.sourceById.get(s.source) ?? s.source,
+									i18n.locale
+								)}
+							</button>
+						</td>
+						<td class="num font-num">
+							{med?.last !== null && med?.last !== undefined ? `${formatMsNum(med.last)} ms` : '—'}
+						</td>
+						<td class="num font-num">
+							{med?.average !== null && med?.average !== undefined
+								? `${formatMsNum(med.average)} ms`
+								: '—'}
+						</td>
+						{#each [p95, med?.min ?? null, med?.max ?? null, med?.stddev ?? null] as val, vIdx (vIdx)}
+							<td class="num font-num">
+								{val !== null ? `${formatMsNum(val)} ms` : '—'}
 							</td>
-							<td class="is-right font-num">
-								{med?.last !== null && med?.last !== undefined
-									? `${formatMsNum(med.last)} ms`
-									: '—'}
-							</td>
-							<td class="is-right font-num">
-								{med?.average !== null && med?.average !== undefined
-									? `${formatMsNum(med.average)} ms`
-									: '—'}
-							</td>
-							{#each [p95, med?.min ?? null, med?.max ?? null, med?.stddev ?? null] as val, vIdx (vIdx)}
-								<td class="is-right font-num">
-									{val !== null ? `${formatMsNum(val)} ms` : '—'}
-								</td>
-							{/each}
-							<td class="is-right">
-								<Badge tone={lossTone(loss?.average)}>
-									{formatPercent(loss?.average)}
-								</Badge>
-							</td>
-						</tr>
-					{/each}
-				</DataTable>
-			</div>
-		</section>
+						{/each}
+						<td class="num">
+							<span class="font-num tone-{lossTone(loss?.average)}">
+								{formatPercent(loss?.average)}
+							</span>
+						</td>
+					</tr>
+				{/each}
+			</DataTable>
+		</fieldset>
 	{/if}
 </div>
+
+{#if target}
+	<aside class="rightinfo" aria-label={t('common.target')}>
+		<fieldset class="box">
+			<legend>{t('common.target')}</legend>
+			<dl class="kv">
+				<dt>{t('target.propProbe')}</dt>
+				<dd>
+					{target.probe ?? '—'}{#if target.lookup}<span class="muted">
+							/ {target.lookup}
+						</span>{/if}
+				</dd>
+				<dt>{t('target.propInterval')}</dt>
+				<dd>
+					{formatStep(target.step)}
+					<span class="muted">/</span>
+					{t(probeTerms.countKey, { count: target.pings })}
+				</dd>
+				<dt>{t('target.propResolution')}</dt>
+				<dd>{resolutionLabel}</dd>
+				<dt>{t('target.propSamples')}</dt>
+				<dd>{samplesLabel}</dd>
+				<dt>{t('target.propSources')}</dt>
+				<dd>{t('common.probesCount', { count: targetSources.length })}</dd>
+				<dt>{t('target.propLastSample')}</dt>
+				<dd>{formatTimestamp(lastSampleUpdatedAt)}</dd>
+				{#if target.remark}
+					<dt>{t('target.propRemark')}</dt>
+					<dd>{target.remark}</dd>
+				{/if}
+			</dl>
+		</fieldset>
+	</aside>
+{/if}

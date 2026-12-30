@@ -1,15 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import CanonicalIcon from '#lib/ui/icon/CanonicalIcon.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
 	import SampleCell from '#lib/components/SampleCell.svelte';
-	import SourceBadge from '#lib/components/SourceBadge.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import UpdatedAt from '#lib/components/UpdatedAt.svelte';
-	import Tabs from '#lib/ui/tabs/Tabs.svelte';
-	import type { TabItem } from '#lib/ui/tabs/tabs.js';
 	import {
 		chartHref,
 		groupHref,
@@ -97,27 +93,12 @@
 		}))
 	]);
 
-	const matrixTotal = $derived(
-		matrixData?.groups.reduce((sum, group) => sum + group.items.length, 0) ?? 0
-	);
-
-	const donutStyle = $derived.by(() => {
-		const health = kpiData?.health;
-		const total = kpiData?.totalProbes ?? 0;
-		if (!health || total === 0) {
-			return '--dashboard-ok-end: 0%; --dashboard-error-end: 0%; --dashboard-pending-end: 0%';
-		}
-		const okEnd = (health.healthy / total) * 100;
-		const errorEnd = ((health.healthy + health.error) / total) * 100;
-		const pendingEnd = ((health.healthy + health.error + health.warn) / total) * 100;
-		return `--dashboard-ok-end: ${okEnd}%; --dashboard-error-end: ${errorEnd}%; --dashboard-pending-end: ${pendingEnd}%`;
+	const overallTone = $derived.by(() => {
+		if (!kpiData || kpiData.totalProbes === 0) return '';
+		if (kpiData.health.error > 0) return 'down';
+		if (kpiData.health.warn > 0 || kpiData.health.inactive > 0) return 'degraded';
+		return 'operational';
 	});
-
-	const healthyPercent = $derived(
-		kpiData && kpiData.totalProbes > 0
-			? Math.round((kpiData.health.healthy / kpiData.totalProbes) * 100)
-			: 0
-	);
 
 	let tableQuery = $state('');
 
@@ -161,8 +142,8 @@
 		filteredGroups.reduce((sum, group) => sum + group.items.length, 0)
 	);
 
-	const probeTabItems = $derived<TabItem[]>([
-		{ id: '__all__', label: t('common.allProbes'), count: smokepingStore.probeSources.length },
+	const probeOptions = $derived([
+		{ id: '__all__', label: `${t('common.allProbes')} (${smokepingStore.probeSources.length})` },
 		...smokepingStore.probeSources.map((s) => ({
 			id: s.id,
 			label: resolveSourceLabel(s, i18n.locale)
@@ -186,18 +167,23 @@
 	<title>{t('sidebar.navHome')} / {siteConfig.title}</title>
 </svelte:head>
 
-<div class="dashboard">
+<div class="center">
+	<div class="pagehead">
+		<div class="pagehead-title">
+			<h1>{t('sidebar.navHome')}</h1>
+			{#if activeSourceLabel}
+				<span class="meta">{activeSourceLabel}</span>
+			{/if}
+		</div>
+		<UpdatedAt />
+	</div>
+
 	{#if loadError && !isReady}
-		<div role="alert" class="error-banner">
-			<div class="error-banner__main">
-				{#if smokepingStore.errorCode}
-					<code class="error-banner__code">{smokepingStore.errorCode}</code>
-				{/if}
-				<span class="error-banner__message">{loadError}</span>
-			</div>
+		<div class="errorbox" role="alert">
+			{#if smokepingStore.errorCode}<code>{smokepingStore.errorCode}</code>{/if}
+			{loadError}
 			<button
 				type="button"
-				class="p-button is-small"
 				onclick={() => {
 					smokepingStore.loadManifest();
 					smokepingStore.loadSummary();
@@ -207,298 +193,210 @@
 			</button>
 		</div>
 	{:else if isLoading}
-		<div class="dashboard-loading">
-			<LoadingIndicator label={t('home.loadingOverview')} />
-		</div>
+		<LoadingIndicator label={t('home.loadingOverview')} />
 	{:else}
-		<div class="overview-tabs-row">
-			{#if probeTabItems.length > 2}
-				<Tabs
-					items={probeTabItems}
-					value={activeSourceTab}
-					onChange={setSelectedSource}
-					ariaLabel={t('home.filterByProbe')}
-					labels={{ scrollLeft: t('tabs.scrollLeft'), scrollRight: t('tabs.scrollRight') }}
-				/>
-			{/if}
-			<UpdatedAt />
+		<div class="statusline {overallTone ? `status-${overallTone}` : ''}">
+			<div class="statusline-main">
+				<b>
+					{#if kpiData}
+						{t('home.fleetIntro', {
+							active: kpiData.activeProbes,
+							total: kpiData.totalProbes,
+							targets: kpiData.targetCount
+						})}
+					{:else}
+						{t('common.noEntries')}
+					{/if}
+				</b>
+				{#if kpiData}
+					<span class="meta">
+						{t('home.healthOk')}
+						{kpiData.health.healthy} / {t('home.healthWarn')}
+						{kpiData.health.warn} / {t('home.healthError')}
+						{kpiData.health.error} / {t('home.healthInactive')}
+						{kpiData.health.inactive}
+					</span>
+				{/if}
+			</div>
 		</div>
 
-		<div class="dashboard-columns">
-			<div class="dashboard-column">
-				<section
-					class="dashboard-card overview-card overview-card--servers"
-					aria-label={t('home.liveLatencyMatrix')}
-				>
-					<div class="overview-card__header">
-						<h2 class="dashboard-card__title">
-							<CanonicalIcon name="machines" size={24} />
-							{t('home.liveLatencyMatrix')}
-						</h2>
-						<div class="toolbar">
-							<div class="filter-field">
-								<CanonicalIcon name="filter" size={14} class="filter-field__icon" />
-								<input
-									class="filter-input has-icon"
-									bind:value={tableQuery}
-									type="text"
-									placeholder={t('home.filterTargets')}
-									aria-label={t('home.filterTargets')}
-									autocomplete="off"
-									spellcheck="false"
-									onkeydown={(event) => {
-										if (event.key === 'Escape') tableQuery = '';
-									}}
-								/>
-							</div>
-							<span class="count-label">
-								{filteredCount}{#if tableQuery.trim()}
-									/ {matrixTotal}{/if}
-							</span>
-						</div>
-					</div>
-
-					{#if !matrixData}
-						<div class="empty-state">
-							<p>{isLoading ? t('home.loadingOverview') : t('common.noEntries')}</p>
-						</div>
-					{:else if matrixData.groups.length === 0}
-						<div class="empty-state">
-							<p>{t('common.noEntries')}</p>
-						</div>
-					{:else if filteredGroups.length === 0}
-						<div class="empty-state">
-							<p>{t('home.noTargetsMatch', { query: tableQuery.trim() })}</p>
-							<button type="button" class="p-button is-small" onclick={() => (tableQuery = '')}>
-								{t('common.clearFilter')}
-							</button>
-						</div>
-					{:else}
-						<div class="matrix-list">
-							{#each filteredGroups as group (group.id)}
-								<section class="matrix-group">
-									<div class="card__header">
-										<h3 class="card__title">
-											<a href={groupHref(group.id, { source: selectedSourceId })}>
-												<TargetLabel
-													text={resolveGroupLabel(group.id, group.label, i18n.locale)}
-													truncate={false}
-												/>
-											</a>
-										</h3>
-										<span class="count-label">{group.items.length}</span>
-									</div>
-
-									<DataTable
-										columns={matrixColumns}
-										label={resolveGroupLabel(group.id, group.label, i18n.locale)}
-									>
-										{#each group.items as item (item.id)}
-											<tr>
-												<td class="is-sticky">
-													{#if item.targetId}
-														{@const tid = item.targetId}
-														<a
-															class="link-strong"
-															href={targetHref(tid, { source: selectedSourceId })}
-														>
-															<TargetLabel
-																text={resolveTargetLabel(tid, item.label, i18n.locale)}
-																truncate={false}
-															/>
-														</a>
-													{:else}
-														<span class="u-muted">{stripLabelPrefix(item.label)}</span>
-													{/if}
-												</td>
-												{#each matrixData.sources as src (src.id)}
-													{@const sample = item.targetId
-														? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
-														: undefined}
-													<td class="is-right">
-														<SampleCell
-															{sample}
-															sourceName={resolveSourceLabel(src, i18n.locale)}
-															probe={item.probe}
-														/>
-													</td>
-												{/each}
-											</tr>
-										{/each}
-									</DataTable>
-								</section>
-							{/each}
-						</div>
-					{/if}
-				</section>
-			</div>
-
-			<div class="dashboard-column">
-				<section
-					class="dashboard-card overview-card overview-card--fleet"
-					aria-label={t('home.fleetStatus')}
-				>
-					<div class="overview-card__header">
-						<h2 class="dashboard-card__title">
-							<CanonicalIcon name="status" size={24} />
-							{t('home.fleetStatus')}
-						</h2>
-						{#if activeSourceLabel}
-							<span class="overview-tag" title={activeSourceLabel}>{activeSourceLabel}</span>
-						{/if}
-					</div>
-					<p class="overview-fleet-card__intro">
-						{#if kpiData}
-							{t('home.fleetIntro', {
-								active: kpiData.activeProbes,
-								total: kpiData.totalProbes,
-								targets: kpiData.targetCount
-							})}
-						{:else}
-							{t('common.noEntries')}
-						{/if}
-					</p>
-
-					<div class="overview-fleet-summary">
-						<div
-							class="dashboard-donut"
-							style={donutStyle}
-							role="img"
-							aria-label={kpiData
-								? t('home.fleetIntro', {
-										active: kpiData.activeProbes,
-										total: kpiData.totalProbes,
-										targets: kpiData.targetCount
-									})
-								: t('home.fleetStatus')}
+		<fieldset class="box">
+			<legend>{t('common.targets')} ({filteredCount})</legend>
+			<div class="toolbar toolbar--filter">
+				<div class="toolbar__group">
+					{#if probeOptions.length > 2}
+						<select
+							aria-label={t('home.filterByProbe')}
+							value={activeSourceTab}
+							onchange={(event) => setSelectedSource(event.currentTarget.value)}
 						>
-							<span>
-								{kpiData && kpiData.totalProbes > 0 ? `${healthyPercent}%` : '-'}
-							</span>
-						</div>
-						<div class="dashboard-legend overview-fleet-legend">
-							<div>
-								<span>
-									<i class="dashboard-dot dashboard-dot--ok"></i>{t('home.healthOk')}
-								</span>
-								<strong>{kpiData?.health.healthy ?? '-'}</strong>
-							</div>
-							<div>
-								<span>
-									<i class="dashboard-dot dashboard-dot--error"></i>{t('home.healthError')}
-								</span>
-								<strong>{kpiData?.health.error ?? '-'}</strong>
-							</div>
-							<div>
-								<span>
-									<i class="dashboard-dot dashboard-dot--warn"></i>{t('home.healthWarn')}
-								</span>
-								<strong>{kpiData?.health.warn ?? '-'}</strong>
-							</div>
-							<div>
-								<span>
-									<i class="dashboard-dot"></i>{t('home.healthInactive')}
-								</span>
-								<strong>{kpiData?.health.inactive ?? '-'}</strong>
-							</div>
-						</div>
-					</div>
-				</section>
-
-				<section class="dashboard-card" aria-label={t('home.overviewMetrics')}>
-					<h2 class="dashboard-card__title">
-						<CanonicalIcon name="chart" size={24} />
-						{t('home.overviewMetrics')}
-					</h2>
-					{#if kpiData?.targetBreakdown}
-						<p class="dashboard-card__intro">{kpiData.targetBreakdown}</p>
-					{/if}
-					<div class="dashboard-legend">
-						<div>
-							<span>{t('home.kpiTargets')}</span>
-							<strong class="font-num">{kpiData?.targetCount ?? '-'}</strong>
-						</div>
-						<div>
-							<span>{t('home.kpiActiveChecks')}</span>
-							<strong class="font-num">
-								{kpiData ? `${kpiData.activeProbes} / ${kpiData.totalProbes}` : '-'}
-							</strong>
-						</div>
-						<div>
-							<span>{t('home.kpiMedianRtt')}</span>
-							<strong class="font-num">
-								{#if kpiData?.globalMedianMs !== null && kpiData?.globalMedianMs !== undefined}
-									{formatMsNum(kpiData.globalMedianMs)} ms
-								{:else}
-									—
-								{/if}
-							</strong>
-						</div>
-						<div>
-							<span>{t('home.kpiLossAlerts')}</span>
-							<strong class="font-num">{kpiData?.lossAlertCount ?? '-'}</strong>
-						</div>
-					</div>
-				</section>
-
-				<section class="dashboard-card" aria-label={t('home.rankings')}>
-					<h2 class="dashboard-card__title">
-						<CanonicalIcon name="chart" size={24} />
-						{t('home.rankings')}
-					</h2>
-					{#if !rankingsData}
-						<div class="empty-state">
-							<p>{isLoading ? t('home.loadingOverview') : t('common.noEntries')}</p>
-						</div>
-					{:else}
-						<div class="rankings-grid rankings-grid--overview">
-							{#each rankingsData as card (card.def.id)}
-								{@const title = resolveChartLabel(
-									card.def.id,
-									card.def.title ?? card.def.menu ?? card.def.id,
-									i18n.locale
-								)}
-								<div class="ranking-card">
-									<h3 class="ranking-card__title">
-										<a href={chartHref(card.def.id, { source: selectedSourceId })} {title}>
-											{title}
-										</a>
-									</h3>
-									{#if card.entries.length === 0}
-										<p class="ranking-empty">{t('common.noEntries')}</p>
-									{:else}
-										<ul class="ranking-list">
-											{#each card.entries as entry (`${card.def.id}-${entry.target}-${entry.source}`)}
-												{@const src = sourceMeta(entry.source)}
-												{@const label = targetLabel(entry.target)}
-												<li class="ranking-row">
-													<div class="ranking-row__main">
-														<a
-															class="ranking-row__name link-strong"
-															href={targetHref(entry.target, { source: entry.source })}
-															title={label}
-														>
-															<TargetLabel text={label} truncate={false} />
-														</a>
-														<SourceBadge label={src.name} color={src.color} />
-													</div>
-													<span class="ranking-row__value font-num">
-														{#if card.def.unit === 'ms'}
-															{formatMsNum(entry.value)}<span class="metric-cell__unit">ms</span>
-														{:else}
-															{formatPercent(entry.value)}
-														{/if}
-													</span>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</div>
+							{#each probeOptions as option (option.id)}
+								<option value={option.id}>{option.label}</option>
 							{/each}
-						</div>
+						</select>
 					{/if}
-				</section>
+					<input
+						class="filter-input"
+						bind:value={tableQuery}
+						type="text"
+						placeholder={t('home.filterTargets')}
+						aria-label={t('home.filterTargets')}
+						autocomplete="off"
+						spellcheck="false"
+						onkeydown={(event) => {
+							if (event.key === 'Escape') tableQuery = '';
+						}}
+					/>
+				</div>
 			</div>
-		</div>
+
+			{#if !matrixData}
+				<p class="empty">{isLoading ? t('home.loadingOverview') : t('common.noEntries')}</p>
+			{:else if matrixData.groups.length === 0}
+				<p class="empty">{t('common.noEntries')}</p>
+			{:else if filteredGroups.length === 0}
+				<p class="empty">
+					{t('home.noTargetsMatch', { query: tableQuery.trim() })}
+					<button type="button" onclick={() => (tableQuery = '')}>
+						{t('common.clearFilter')}
+					</button>
+				</p>
+			{:else}
+				<div class="matrix-list">
+					{#each filteredGroups as group (group.id)}
+						<section class="matrix-group">
+							<h3 class="subhead">
+								<a href={groupHref(group.id, { source: selectedSourceId })}>
+									{resolveGroupLabel(group.id, group.label, i18n.locale)}
+								</a>
+								<span class="count-label"> ({group.items.length})</span>
+							</h3>
+							<DataTable
+								columns={matrixColumns}
+								label={resolveGroupLabel(group.id, group.label, i18n.locale)}
+							>
+								{#each group.items as item (item.id)}
+									<tr>
+										<td>
+											{#if item.targetId}
+												{@const tid = item.targetId}
+												<a
+													href={targetHref(tid, { source: selectedSourceId })}
+													title={targetLabel(tid, item.label)}
+												>
+													<TargetLabel
+														text={resolveTargetLabel(tid, item.label, i18n.locale)}
+														truncate={false}
+													/>
+												</a>
+											{:else}
+												<span class="muted">{stripLabelPrefix(item.label)}</span>
+											{/if}
+										</td>
+										{#each matrixData.sources as src (src.id)}
+											{@const sample = item.targetId
+												? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
+												: undefined}
+											<td class="num">
+												<SampleCell
+													{sample}
+													sourceName={resolveSourceLabel(src, i18n.locale)}
+													probe={item.probe}
+												/>
+											</td>
+										{/each}
+									</tr>
+								{/each}
+							</DataTable>
+						</section>
+					{/each}
+				</div>
+			{/if}
+		</fieldset>
 	{/if}
 </div>
+
+<aside class="rightinfo">
+	{#if kpiData}
+		<fieldset class="box">
+			<legend>{t('home.fleetStatus')}</legend>
+			<dl class="kv">
+				<dt><span class="dot dot-ok"></span>{t('home.healthOk')}</dt>
+				<dd>{kpiData.health.healthy}</dd>
+				<dt><span class="dot dot-error"></span>{t('home.healthError')}</dt>
+				<dd>{kpiData.health.error}</dd>
+				<dt><span class="dot dot-warn"></span>{t('home.healthWarn')}</dt>
+				<dd>{kpiData.health.warn}</dd>
+				<dt><span class="dot"></span>{t('home.healthInactive')}</dt>
+				<dd>{kpiData.health.inactive}</dd>
+			</dl>
+		</fieldset>
+
+		<fieldset class="box">
+			<legend>{t('home.overviewMetrics')}</legend>
+			<dl class="kv">
+				<dt>{t('home.kpiTargets')}</dt>
+				<dd>{kpiData.targetCount}</dd>
+				<dt>{t('home.kpiActiveChecks')}</dt>
+				<dd>{kpiData.activeProbes} / {kpiData.totalProbes}</dd>
+				<dt>{t('home.kpiMedianRtt')}</dt>
+				<dd>
+					{#if kpiData.globalMedianMs !== null}
+						{formatMsNum(kpiData.globalMedianMs)} ms
+					{:else}
+						-
+					{/if}
+				</dd>
+				<dt>{t('home.kpiLossAlerts')}</dt>
+				<dd>{kpiData.lossAlertCount}</dd>
+			</dl>
+			{#if kpiData.targetBreakdown}
+				<p class="small">{kpiData.targetBreakdown}</p>
+			{/if}
+		</fieldset>
+	{:else if isLoading}
+		<fieldset class="box">
+			<legend>{t('home.overviewMetrics')}</legend>
+			<p class="muted">{t('home.loadingOverview')}</p>
+		</fieldset>
+	{/if}
+
+	{#if rankingsData}
+		<fieldset class="box">
+			<legend>{t('home.rankings')}</legend>
+			{#each rankingsData as card (card.def.id)}
+				{@const title = resolveChartLabel(
+					card.def.id,
+					card.def.title ?? card.def.menu ?? card.def.id,
+					i18n.locale
+				)}
+				<h3 class="subhead">
+					<a href={chartHref(card.def.id, { source: selectedSourceId })}>{title}</a>
+				</h3>
+				{#if card.entries.length === 0}
+					<p class="empty">{t('common.noEntries')}</p>
+				{:else}
+					<ol class="ranklist">
+						{#each card.entries as entry (`${card.def.id}-${entry.target}-${entry.source}`)}
+							{@const src = sourceMeta(entry.source)}
+							{@const label = targetLabel(entry.target)}
+							<li>
+								<a href={targetHref(entry.target, { source: entry.source })} title={label}>
+									<TargetLabel text={label} />
+								</a>
+								<span class="meta">
+									{src.name} /
+									{#if card.def.unit === 'ms'}
+										{formatMsNum(entry.value)} ms
+									{:else}
+										{formatPercent(entry.value)}
+									{/if}
+								</span>
+							</li>
+						{/each}
+					</ol>
+				{/if}
+			{/each}
+		</fieldset>
+	{/if}
+</aside>

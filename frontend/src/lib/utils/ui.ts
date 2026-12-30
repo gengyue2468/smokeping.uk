@@ -50,7 +50,7 @@ export function formatStep(seconds: number | null | undefined): string {
 
 export function sourceBadgeStyle(color: string | null | undefined): string {
 	if (!color) {
-		return 'color: var(--vf-color-text-muted);';
+		return 'color: var(--muted);';
 	}
-	return `color: color-mix(in srgb, ${color} 38%, var(--vf-color-text-default));`;
+	return `color: color-mix(in srgb, ${color} 55%, var(--text));`;
 }

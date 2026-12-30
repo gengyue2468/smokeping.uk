@@ -1,14 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import CanonicalIcon from '#lib/ui/icon/CanonicalIcon.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
 	import SampleCell from '#lib/components/SampleCell.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import UpdatedAt from '#lib/components/UpdatedAt.svelte';
-	import Tabs from '#lib/ui/tabs/Tabs.svelte';
-	import type { TabItem } from '#lib/ui/tabs/tabs.js';
 	import {
 		i18n,
 		resolveGroupLabel,
@@ -63,7 +60,7 @@
 		return counts;
 	});
 
-	const sourceTabItems = $derived<TabItem[]>([
+	const sourceTabItems = $derived([
 		{ id: '__all__', label: t('common.allProbes'), count: totalTargets },
 		...smokepingStore.probeSources.map((s) => ({
 			id: s.id,
@@ -107,10 +104,13 @@
 	}
 </script>
 
-<div class="page">
-	<div class="detail-header">
-		<div class="detail-header__main">
-			<h1 class="page-title">
+<div class="center">
+	<div class="breadcrumb">
+		<a href="/">{t('sidebar.navHome')}</a>
+	</div>
+	<div class="pagehead">
+		<div class="pagehead-title">
+			<h1>
 				<TargetLabel
 					text={resolveGroupLabel(
 						groupId,
@@ -124,52 +124,39 @@
 		<UpdatedAt />
 	</div>
 
-	{#if sourceTabItems.length > 2}
-		<div class="overview-tabs-row">
-			<Tabs
-				items={sourceTabItems}
-				value={activeSourceTab}
-				onChange={setSource}
-				ariaLabel={t('home.filterByProbe')}
-				labels={{ scrollLeft: t('tabs.scrollLeft'), scrollRight: t('tabs.scrollRight') }}
-			/>
-		</div>
-	{/if}
-
-	<div class="card card--flush">
-		<div class="card__header">
-			<h2 class="card__title">
-				<CanonicalIcon name="connected" size={24} />{t('common.targets')}
-			</h2>
-			{#if !isSummaryLoading}
-				<span class="count-label">{visibleCount}</span>
-			{/if}
-		</div>
+	<fieldset class="box">
+		<legend>{t('common.targets')} ({visibleCount})</legend>
+		{#if sourceTabItems.length > 2}
+			<div class="toolbar toolbar--filter">
+				<div class="toolbar__group">
+					<select
+						aria-label={t('home.filterByProbe')}
+						value={activeSourceTab}
+						onchange={(event) => setSource(event.currentTarget.value)}
+					>
+						{#each sourceTabItems as tab (tab.id)}
+							<option value={tab.id}>{tab.label} ({tab.count})</option>
+						{/each}
+					</select>
+				</div>
+			</div>
+		{/if}
 
 		{#if isSummaryLoading && matchedGroups.length === 0}
-			<div class="empty-state">
-				<LoadingIndicator label={t('sidebar.loadingServers')} />
-			</div>
+			<LoadingIndicator label={t('sidebar.loadingServers')} />
 		{:else if matchedGroups.length === 0}
-			<div class="empty-state">
-				<p>{t('common.noEntries')}</p>
-			</div>
+			<p class="empty">{t('common.noEntries')}</p>
 		{:else}
 			<div class="matrix-list">
 				{#each matchedGroups as group (group.id)}
 					<section class="matrix-group">
 						{#if matchedGroups.length > 1}
-							<div class="card__header">
-								<h2 class="card__title">
-									<a href={targetHref(group.id, { source: selectedSourceId })}>
-										<TargetLabel
-											text={resolveGroupLabel(group.id, group.label, i18n.locale)}
-											truncate={false}
-										/>
-									</a>
-								</h2>
-								<span class="count-label">{group.items.length}</span>
-							</div>
+							<h3 class="subhead">
+								<a href={targetHref(group.id, { source: selectedSourceId })}>
+									{resolveGroupLabel(group.id, group.label, i18n.locale)}
+								</a>
+								<span class="count-label"> ({group.items.length})</span>
+							</h3>
 						{/if}
 
 						<DataTable
@@ -178,25 +165,25 @@
 						>
 							{#each group.items as item (item.id)}
 								<tr>
-									<td class="is-sticky">
+									<td>
 										{#if item.targetId}
 											{@const tid = item.targetId}
-											<a class="link-strong" href={targetHref(tid, { source: selectedSourceId })}>
+											<a href={targetHref(tid, { source: selectedSourceId })}>
 												<TargetLabel
 													text={resolveTargetLabel(tid, item.label, i18n.locale)}
 													truncate={false}
 												/>
 											</a>
 										{:else}
-											<span class="u-muted">{stripLabelPrefix(item.label)}</span>
+											<span class="muted">{stripLabelPrefix(item.label)}</span>
 										{/if}
 									</td>
-									<td class="u-muted">{item.probe ?? '—'}</td>
+									<td class="muted">{item.probe ?? '—'}</td>
 									{#each visibleSources as src (src.id)}
 										{@const sample = item.targetId
 											? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
 											: undefined}
-										<td class="is-right">
+										<td class="num">
 											<SampleCell
 												{sample}
 												sourceName={resolveSourceLabel(src, i18n.locale)}
@@ -212,5 +199,5 @@
 				{/each}
 			</div>
 		{/if}
-	</div>
+	</fieldset>
 </div>

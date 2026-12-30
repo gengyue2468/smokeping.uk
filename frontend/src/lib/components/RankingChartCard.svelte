@@ -30,7 +30,7 @@
 	let { rank, entry, chartDef, range, yScale, onYScaleChange }: Props = $props();
 
 	let enteredViewport = $state(false);
-	let chartHeight = $state(272);
+	const chartHeight = 200;
 	const loader = new HistoryLoader();
 	const history = $derived(loader.history);
 	const loading = $derived(loader.loading);
@@ -47,17 +47,6 @@
 		resolveTargetLabel(entry.target, target?.title ?? target?.menu ?? entry.target, i18n.locale)
 	);
 
-	$effect(() => {
-		const mq = window.matchMedia('(max-width: 639px)');
-		const sync = (matches: boolean) => {
-			chartHeight = matches ? 220 : 272;
-		};
-		sync(mq.matches);
-		const onChange = (event: MediaQueryListEvent) => sync(event.matches);
-		mq.addEventListener('change', onChange);
-		return () => mq.removeEventListener('change', onChange);
-	});
-
 	loader.watch(() =>
 		enteredViewport
 			? {
@@ -69,39 +58,36 @@
 	);
 </script>
 
-<section
+<fieldset
 	use:onceVisible={() => (enteredViewport = true)}
-	class="system-section dashboard-card system-chart-card"
+	class="box ranking-box"
 	aria-label={targetTitle}
 >
-	<div class="ranking-row">
-		<div class="ranking-row__main">
-			<span class="ranking-row__value font-num">#{rank}</span>
-			<a {href} class="ranking-row__name link-strong" title={targetTitle}>
+	<legend>
+		<span class="ranking-box__title">
+			<span class="num">#{rank}</span>
+			<a {href} title={targetTitle}>
 				<TargetLabel text={targetTitle} truncate={false} />
 			</a>
 			<SourceBadge
 				label={resolveSourceLabel(source ?? entry.source, i18n.locale)}
 				color={source?.color ?? null}
 			/>
-		</div>
-
-		<span class="ranking-row__value font-num">
+		</span>
+		<span class="ranking-box__value num">
 			{#if chartDef?.unit === 'percent'}
 				{formatPercent(entry.value)}
 			{:else}
-				{formatMsNum(entry.value)}<span class="metric-cell__unit">ms</span>
+				{formatMsNum(entry.value)} ms
 			{/if}
 		</span>
-	</div>
+	</legend>
 
 	<div class="chart-panel">
 		{#if error}
 			<div class="chart-error">
 				<p>{error}</p>
-				<button type="button" class="p-button is-small" onclick={() => loader.reload()}>
-					{t('common.retry')}
-				</button>
+				<button type="button" onclick={() => loader.reload()}>{t('common.retry')}</button>
 			</div>
 		{:else}
 			<div class="chart-body {loading ? 'is-loading' : ''}" style="height: {chartHeight}px;">
@@ -128,7 +114,7 @@
 						<span class="chart-legend__item">
 							<span
 								class="chart-legend__swatch"
-								style="background-color: {source?.color ?? 'var(--vf-color-text-muted)'};"
+								style="background-color: {source?.color ?? 'var(--muted)'};"
 							></span>
 							{t('metric.median')}
 						</span>
@@ -143,4 +129,4 @@
 			{/if}
 		{/if}
 	</div>
-</section>
+</fieldset>

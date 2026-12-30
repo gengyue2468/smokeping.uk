@@ -17,17 +17,12 @@ export const zhTW: Record<MessageKey, string> = {
 	'common.clearFilter': '清除篩選',
 
 	// Tabs
-	'tabs.scrollLeft': '向左捲動分頁',
-	'tabs.scrollRight': '向右捲動分頁',
 
 	// Toasts
-	'toast.languageChanged': '語言：{label}',
 
 	// Layout
 	'layout.skipToContent': '跳至主要內容',
 	'layout.navigation': '導覽',
-	'layout.openSidebar': '展開側邊欄',
-	'layout.closeSidebar': '收合側邊欄',
 	'layout.theme': '主題',
 	'layout.themeAuto': '自動',
 	'layout.themeLight': '淺色',
@@ -51,7 +46,6 @@ export const zhTW: Record<MessageKey, string> = {
 	'home.kpiLossAlerts': '遺失告警',
 	'home.overviewMetrics': '總覽指標',
 	'home.rankings': '排行榜',
-	'home.liveLatencyMatrix': '即時延遲矩陣',
 	'home.fleetStatus': '探針狀態',
 	'home.fleetIntro': '{active} / {total} 個偵測線上，涵蓋 {targets} 個目標',
 	'home.healthOk': '正常',
@@ -126,7 +120,6 @@ export const zhTW: Record<MessageKey, string> = {
 	'error.notFoundDetail': '頁面 {path} 不存在。',
 	'error.targetNotFound': '找不到目標',
 	'error.generic': '發生錯誤',
-	'error.pathMissingPrefix': '路徑',
 	'error.unexpected': '發生了未預期的錯誤。',
 	'error.backHome': '返回總覽'
 };

@@ -16,12 +16,16 @@
 	let { columns, children, label }: Props = $props();
 </script>
 
-<div class="table-wrap">
+<div class="table-scroll">
 	<table class="data-table" aria-label={label}>
 		<thead>
 			<tr>
 				{#each columns as column, index (`${index}-${column.label}`)}
-					<th scope="col" class:is-right={column.align === 'right'} class:is-sticky={column.sticky}>
+					<th
+						scope="col"
+						class:is-right={column.align === 'right'}
+						class:num={column.align === 'right'}
+					>
 						{column.label}
 					</th>
 				{/each}
