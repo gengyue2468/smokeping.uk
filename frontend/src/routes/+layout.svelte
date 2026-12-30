@@ -118,7 +118,14 @@
 	<a class="skip-link" href="#main-content">{t('layout.skipToContent')}</a>
 	<header class="site-header">
 		<a class="brand" href="/" aria-label={siteConfig.title}>
-			<img src="/brand.webp" alt={siteConfig.title} />
+			<img
+				src="/brand.webp"
+				alt={siteConfig.title}
+				width="2172"
+				height="724"
+				fetchpriority="high"
+				decoding="async"
+			/>
 		</a>
 		<div class="site-tools">
 			<select

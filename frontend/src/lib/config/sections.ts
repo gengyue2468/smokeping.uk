@@ -1,11 +1,6 @@
 import { MESSAGES, type Locale, type LocalizedText } from './locales/index.js';
 
-export type NavIconKind =
-	'home' | 'chart' | 'server' | 'network' | 'globe' | 'layers' | 'cloud' | 'folder';
-
 interface SectionAdapter {
-	/** Icon rendered in the sidebar quick-nav bar. */
-	icon?: NavIconKind;
 	/** Optional localized display label; falls back to backend menu/title when omitted. */
 	labels?: LocalizedText;
 	/** Optional compact label shown inside the active sidebar pill & KPI breakdown. */
@@ -15,22 +10,19 @@ interface SectionAdapter {
 interface NavDisplayInfo {
 	label: string;
 	shortLabel: string;
-	icon: NavIconKind;
 }
 
 /**
  * Optional frontend overrides for top-level Smokeping sections.
  * Keys are matched case-insensitively against `target.id` with separators stripped.
- * Removing or omitting an entry falls back seamlessly to backend names + heuristic icons.
+ * Removing or omitting an entry falls back seamlessly to backend names.
  */
 const SECTION_ADAPTERS: Record<string, SectionAdapter> = {
 	servers: {
-		icon: 'server',
 		labels: { en: 'Servers', 'zh-CN': '服务器', 'zh-TW': '伺服器' },
 		shortLabels: { en: 'Servers', 'zh-CN': '服务器', 'zh-TW': '伺服器' }
 	},
 	chinanetworks: {
-		icon: 'network',
 		labels: {
 			en: 'China Mainland Networks',
 			'zh-CN': '中国大陆网络',
@@ -39,12 +31,10 @@ const SECTION_ADAPTERS: Record<string, SectionAdapter> = {
 		shortLabels: { en: 'CN Net', 'zh-CN': '大陆网络', 'zh-TW': '大陸網路' }
 	},
 	publicdns: {
-		icon: 'globe',
 		labels: { en: 'Public DNS', 'zh-CN': '公共 DNS', 'zh-TW': '公共 DNS' },
 		shortLabels: { en: 'DNS', 'zh-CN': 'DNS', 'zh-TW': 'DNS' }
 	},
 	nameservers: {
-		icon: 'layers',
 		labels: { en: 'Nameservers', 'zh-CN': '名称服务器', 'zh-TW': '名稱伺服器' },
 		shortLabels: { en: 'NS', 'zh-CN': 'NS', 'zh-TW': 'NS' }
 	}
@@ -123,35 +113,6 @@ const SOURCE_LABELS: Record<string, LocalizedText> = {
 	stockholm: { 'zh-CN': '斯德哥尔摩', 'zh-TW': '斯德哥爾摩' }
 };
 
-/**
- * Heuristic icon matchers for arbitrary top-level sections from any Smokeping config.
- * Evaluated in order against normalized `id`, `label`, and `title`.
- */
-const NAV_ICON_MATCHERS: Array<{ pattern: RegExp; icon: NavIconKind }> = [
-	{
-		pattern:
-			/\b(server|servers|node|nodes|host|hosts|vps|vm|vms|infra|compute|cluster|machine)s?\b/i,
-		icon: 'server'
-	},
-	{
-		pattern:
-			/\b(nameserver|nameservers|ns|service|services|stack|zone|zones|domain|domains|app|apps)\b/i,
-		icon: 'layers'
-	},
-	{
-		pattern: /\b(network|networks|isp|transit|peering|wan|routing|backbone|telecom|carrier)s?\b/i,
-		icon: 'network'
-	},
-	{
-		pattern: /\b(dns|resolver|global|world|internet|cdn|edge)\b/i,
-		icon: 'globe'
-	},
-	{
-		pattern: /\b(cloud|aws|gcp|azure|cloudflare|alibaba|tencent)\b/i,
-		icon: 'cloud'
-	}
-];
-
 function normalizeSectionKey(id: string): string {
 	return id.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -168,42 +129,24 @@ function compactShortLabel(label: string): string {
 	return `${trimmed.slice(0, 9)}…`;
 }
 
-export function resolveNavIcon(input: { id: string; label?: string; title?: string }): NavIconKind {
-	if (input.id === 'home') return 'home';
-	if (input.id === 'chart') return 'chart';
-
-	const override = SECTION_ADAPTERS[normalizeSectionKey(input.id)];
-	if (override?.icon) return override.icon;
-
-	const haystack = [input.id, input.label, input.title].filter(Boolean).join(' ');
-	for (const matcher of NAV_ICON_MATCHERS) {
-		if (matcher.pattern.test(haystack)) {
-			return matcher.icon;
-		}
-	}
-
-	return 'folder';
-}
-
 export function resolveNavDisplay(
-	item: { id: string; label: string; title?: string; icon?: NavIconKind },
+	item: { id: string; label: string },
 	locale: Locale
 ): NavDisplayInfo {
 	if (item.id === 'home') {
 		const label = MESSAGES[locale]?.['sidebar.navHome'] ?? MESSAGES.en['sidebar.navHome'];
-		return { label, shortLabel: label, icon: 'home' };
+		return { label, shortLabel: label };
 	}
 	if (item.id === 'chart') {
 		const label = MESSAGES[locale]?.['sidebar.navChart'] ?? MESSAGES.en['sidebar.navChart'];
-		return { label, shortLabel: label, icon: 'chart' };
+		return { label, shortLabel: label };
 	}
 
 	const override = SECTION_ADAPTERS[normalizeSectionKey(item.id)];
 	const label = override?.labels?.[locale] ?? item.label;
 	const shortLabel = override?.shortLabels?.[locale] ?? compactShortLabel(label);
-	const icon = item.icon ?? resolveNavIcon(item);
 
-	return { label, shortLabel, icon };
+	return { label, shortLabel };
 }
 
 export function resolveGroupLabel(groupId: string, fallbackLabel: string, locale: Locale): string {

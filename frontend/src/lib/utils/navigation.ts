@@ -1,4 +1,4 @@
-import { compareChartIds, resolveNavIcon, type NavIconKind } from '../config/index.js';
+import { compareChartIds } from '../config/index.js';
 import type { SmokepingManifest, SmokepingTarget } from '../api/smokeping.js';
 
 export type NavId = string;
@@ -17,7 +17,6 @@ export interface SidebarItem {
 export interface NavItem {
 	id: NavId;
 	label: string;
-	icon: NavIconKind;
 	href: string;
 	builtin?: boolean;
 	children: SidebarItem[];
@@ -243,9 +242,7 @@ export function buildSidebarGroups(manifest: SmokepingManifest): SidebarGroup[] 
 }
 
 export function buildNavItems(manifest: SmokepingManifest | null): NavItem[] {
-	const items: NavItem[] = [
-		{ id: 'home', label: 'Home', icon: 'home', href: '/', builtin: true, children: [] }
-	];
+	const items: NavItem[] = [{ id: 'home', label: 'Home', href: '/', builtin: true, children: [] }];
 	if (!manifest) return items;
 
 	const groups = buildSidebarGroups(manifest);
@@ -255,7 +252,6 @@ export function buildNavItems(manifest: SmokepingManifest | null): NavItem[] {
 		items.push({
 			id: 'chart',
 			label: 'Chart',
-			icon: 'chart',
 			href: '/charts',
 			builtin: true,
 			children: chartGroup.items
@@ -274,7 +270,6 @@ export function buildNavItems(manifest: SmokepingManifest | null): NavItem[] {
 			id: section.id,
 			label,
 			href: targetHref(section.id),
-			icon: resolveNavIcon({ id: section.id, label, title: section.title }),
 			children
 		});
 	}

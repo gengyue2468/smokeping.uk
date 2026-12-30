@@ -12,7 +12,7 @@ import type { NavItem, SidebarGroup } from './navigation.js';
 import { formatHktDateTime } from './time.js';
 import { formatMs, formatPercent } from './ui.js';
 
-type StatusTone = 'default' | 'ok' | 'warn' | 'error';
+type StatusTone = 'default' | 'warn' | 'error';
 
 interface ProbeHealth {
 	healthy: number;

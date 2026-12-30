@@ -38,16 +38,12 @@ $mono: 'Twemoji Country Flags', ui-monospace, 'Cascadia Mono', Consolas, monospa
 	--ok-bg: #ccffcc;
 	--warn-bg: #ffddaa;
 	--error-bg: #ffcccc;
-	--unknown-bg: #d6d6d6;
 	--notice-bg: #ffffcc;
 	--bar-ok: #2e9e2e;
 	--bar-warn: #d18a00;
 	--bar-error: #cc3333;
 	--bar-unknown: #a0a0a0;
 	--scrollbar: #888888;
-	--app-positive: var(--ok);
-	--app-warn: var(--warn);
-	--app-error: var(--error);
 	--app-info: var(--link);
 }
 
@@ -72,7 +68,6 @@ html.is-dark {
 	--ok-bg: #1d4d1d;
 	--warn-bg: #553812;
 	--error-bg: #551d1d;
-	--unknown-bg: #484848;
 	--notice-bg: #474112;
 	--bar-ok: #3a9a3a;
 	--bar-warn: #c58a10;

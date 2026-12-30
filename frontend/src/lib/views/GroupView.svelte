@@ -147,57 +147,55 @@
 		{:else if matchedGroups.length === 0}
 			<p class="empty">{t('common.noEntries')}</p>
 		{:else}
-			<div class="matrix-list">
-				{#each matchedGroups as group (group.id)}
-					<section class="matrix-group">
-						{#if matchedGroups.length > 1}
-							<h3 class="subhead">
-								<a href={targetHref(group.id, { source: selectedSourceId })}>
-									{resolveGroupLabel(group.id, group.label, i18n.locale)}
-								</a>
-								<span class="count-label"> ({group.items.length})</span>
-							</h3>
-						{/if}
+			{#each matchedGroups as group (group.id)}
+				<section class="matrix-group">
+					{#if matchedGroups.length > 1}
+						<h3 class="subhead">
+							<a href={targetHref(group.id, { source: selectedSourceId })}>
+								{resolveGroupLabel(group.id, group.label, i18n.locale)}
+							</a>
+							<span class="count-label"> ({group.items.length})</span>
+						</h3>
+					{/if}
 
-						<DataTable
-							columns={groupColumns}
-							label={resolveGroupLabel(group.id, group.label, i18n.locale)}
-						>
-							{#each group.items as item (item.id)}
-								<tr>
-									<td>
-										{#if item.targetId}
-											{@const tid = item.targetId}
-											<a href={targetHref(tid, { source: selectedSourceId })}>
-												<TargetLabel
-													text={resolveTargetLabel(tid, item.label, i18n.locale)}
-													truncate={false}
-												/>
-											</a>
-										{:else}
-											<span class="muted">{stripLabelPrefix(item.label)}</span>
-										{/if}
-									</td>
-									<td class="muted">{item.probe ?? '—'}</td>
-									{#each visibleSources as src (src.id)}
-										{@const sample = item.targetId
-											? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
-											: undefined}
-										<td class="num">
-											<SampleCell
-												{sample}
-												sourceName={resolveSourceLabel(src, i18n.locale)}
-												probe={item.probe}
-												loading={isSummaryLoading}
+					<DataTable
+						columns={groupColumns}
+						label={resolveGroupLabel(group.id, group.label, i18n.locale)}
+					>
+						{#each group.items as item (item.id)}
+							<tr>
+								<td>
+									{#if item.targetId}
+										{@const tid = item.targetId}
+										<a href={targetHref(tid, { source: selectedSourceId })}>
+											<TargetLabel
+												text={resolveTargetLabel(tid, item.label, i18n.locale)}
+												truncate={false}
 											/>
-										</td>
-									{/each}
-								</tr>
-							{/each}
-						</DataTable>
-					</section>
-				{/each}
-			</div>
+										</a>
+									{:else}
+										<span class="muted">{stripLabelPrefix(item.label)}</span>
+									{/if}
+								</td>
+								<td class="muted">{item.probe ?? '—'}</td>
+								{#each visibleSources as src (src.id)}
+									{@const sample = item.targetId
+										? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
+										: undefined}
+									<td class="num">
+										<SampleCell
+											{sample}
+											sourceName={resolveSourceLabel(src, i18n.locale)}
+											probe={item.probe}
+											loading={isSummaryLoading}
+										/>
+									</td>
+								{/each}
+							</tr>
+						{/each}
+					</DataTable>
+				</section>
+			{/each}
 		{/if}
 	</fieldset>
 </div>

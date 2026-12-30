@@ -31,6 +31,7 @@
 }
 
 .brand img {
+	aspect-ratio: 2172 / 724;
 	display: block;
 	height: auto;
 	width: 100%;
@@ -275,14 +276,6 @@ html.is-dark .brand img {
 	flex-wrap: wrap;
 	gap: 8px;
 	min-width: 0;
-}
-
-.pagehead-title .tone-ok,
-.pagehead-title .tone-warn,
-.pagehead-title .tone-error,
-.pagehead-title .tone-default {
-	color: #ffffff;
-	font-size: 12px;
 }
 
 .breadcrumb {

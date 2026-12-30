@@ -1,7 +1,5 @@
-import { LOCALES, MESSAGES, type Locale, type MessageKey } from '../config/index.js';
+import { MESSAGES, type Locale, type MessageKey } from '../config/index.js';
 import { appState, appStore } from './store.svelte.js';
-
-export { LOCALES, type Locale, type MessageKey };
 
 const isBrowser = typeof window !== 'undefined';
 

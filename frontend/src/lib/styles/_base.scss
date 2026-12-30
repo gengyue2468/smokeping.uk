@@ -154,7 +154,6 @@ a:focus-visible {
 	font-variant-numeric: tabular-nums;
 }
 
-.error,
 .tone-error {
 	color: var(--error);
 }
@@ -163,15 +162,10 @@ a:focus-visible {
 	color: var(--warn);
 }
 
-.tone-ok {
-	color: var(--ok);
-}
-
 .tone-default {
 	color: var(--muted);
 }
 
-.tone-ok,
 .tone-warn,
 .tone-error {
 	font-weight: 700;

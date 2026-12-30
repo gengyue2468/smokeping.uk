@@ -262,55 +262,53 @@
 					</button>
 				</p>
 			{:else}
-				<div class="matrix-list">
-					{#each filteredGroups as group (group.id)}
-						<section class="matrix-group">
-							<h3 class="subhead">
-								<a href={groupHref(group.id, { source: selectedSourceId })}>
-									{resolveGroupLabel(group.id, group.label, i18n.locale)}
-								</a>
-								<span class="count-label"> ({group.items.length})</span>
-							</h3>
-							<DataTable
-								columns={matrixColumns}
-								label={resolveGroupLabel(group.id, group.label, i18n.locale)}
-							>
-								{#each group.items as item (item.id)}
-									<tr>
-										<td>
-											{#if item.targetId}
-												{@const tid = item.targetId}
-												<a
-													href={targetHref(tid, { source: selectedSourceId })}
-													title={targetLabel(tid, item.label)}
-												>
-													<TargetLabel
-														text={resolveTargetLabel(tid, item.label, i18n.locale)}
-														truncate={false}
-													/>
-												</a>
-											{:else}
-												<span class="muted">{stripLabelPrefix(item.label)}</span>
-											{/if}
-										</td>
-										{#each matrixData.sources as src (src.id)}
-											{@const sample = item.targetId
-												? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
-												: undefined}
-											<td class="num">
-												<SampleCell
-													{sample}
-													sourceName={resolveSourceLabel(src, i18n.locale)}
-													probe={item.probe}
+				{#each filteredGroups as group (group.id)}
+					<section class="matrix-group">
+						<h3 class="subhead">
+							<a href={groupHref(group.id, { source: selectedSourceId })}>
+								{resolveGroupLabel(group.id, group.label, i18n.locale)}
+							</a>
+							<span class="count-label"> ({group.items.length})</span>
+						</h3>
+						<DataTable
+							columns={matrixColumns}
+							label={resolveGroupLabel(group.id, group.label, i18n.locale)}
+						>
+							{#each group.items as item (item.id)}
+								<tr>
+									<td>
+										{#if item.targetId}
+											{@const tid = item.targetId}
+											<a
+												href={targetHref(tid, { source: selectedSourceId })}
+												title={targetLabel(tid, item.label)}
+											>
+												<TargetLabel
+													text={resolveTargetLabel(tid, item.label, i18n.locale)}
+													truncate={false}
 												/>
-											</td>
-										{/each}
-									</tr>
-								{/each}
-							</DataTable>
-						</section>
-					{/each}
-				</div>
+											</a>
+										{:else}
+											<span class="muted">{stripLabelPrefix(item.label)}</span>
+										{/if}
+									</td>
+									{#each matrixData.sources as src (src.id)}
+										{@const sample = item.targetId
+											? smokepingStore.sampleMap.get(`${item.targetId}::${src.id}`)
+											: undefined}
+										<td class="num">
+											<SampleCell
+												{sample}
+												sourceName={resolveSourceLabel(src, i18n.locale)}
+												probe={item.probe}
+											/>
+										</td>
+									{/each}
+								</tr>
+							{/each}
+						</DataTable>
+					</section>
+				{/each}
 			{/if}
 		</fieldset>
 	{/if}

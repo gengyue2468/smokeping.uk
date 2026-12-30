@@ -10,10 +10,8 @@ export {
 	resolveChartLabel,
 	resolveGroupLabel,
 	resolveNavDisplay,
-	resolveNavIcon,
 	resolveSourceLabel,
-	resolveTargetLabel,
-	type NavIconKind
+	resolveTargetLabel
 } from './sections.js';
 export { getProbeTerms } from './probes.js';
 export { parseLabelPrefix, stripLabelPrefix, type BrandIconId } from './brands.js';

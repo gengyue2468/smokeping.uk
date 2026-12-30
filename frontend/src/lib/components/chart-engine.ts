@@ -6,7 +6,8 @@ import type {
 	SmokepingSource
 } from '../api/smokeping.js';
 import { HKT_TIMEZONE, formatHktAxisTicks } from '../utils/time.js';
-import { chartColors } from './chart-colors.js';
+
+const FALLBACK_SERIES_COLOR = '#c4552d';
 
 interface ResolvedChartPalette {
 	isDark: boolean;
@@ -159,7 +160,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 		{},
 		...state.seriesList.map((s) => {
 			const meta = state.sourceMap.get(s.source);
-			const stroke = meta?.color ?? chartColors.rust;
+			const stroke = meta?.color ?? FALLBACK_SERIES_COLOR;
 			return {
 				label: resolveSourceLabel(meta ?? s.source, state.locale),
 				stroke,
@@ -420,7 +421,7 @@ export function buildSmokepingChart(params: BuildChartParams): BuiltSmokepingCha
 						return {
 							sourceId: s.source,
 							name: resolveSourceLabel(meta ?? s.source, locale),
-							color: meta?.color ?? chartColors.rust,
+							color: meta?.color ?? FALLBACK_SERIES_COLOR,
 							medianMs: row ? row[0] : null,
 							minMs,
 							maxMs,
