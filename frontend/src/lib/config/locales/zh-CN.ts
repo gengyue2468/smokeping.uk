@@ -30,6 +30,11 @@ export const zhCN: Record<MessageKey, string> = {
 	'layout.language': '语言',
 	'layout.updatedAt': '更新于',
 
+	// Footer
+	'footer.copyright': '© {year}',
+	'footer.buildTime': '站点构建于 {time}',
+	'footer.hostedBy': '由 {host} 托管',
+
 	// Sidebar
 	'sidebar.navHome': '概览',
 	'sidebar.navChart': '榜单',

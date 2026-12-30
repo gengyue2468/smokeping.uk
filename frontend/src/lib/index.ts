@@ -11,7 +11,7 @@ export {
 	stripLabelPrefix
 } from './config/index.js';
 export { i18n, t } from './stores/i18n.svelte.js';
-export { formatHktDateTime } from './utils/time.js';
+export { formatHktDateTime, getCurrentYear } from './utils/time.js';
 export { theme } from './stores/theme.svelte.js';
 export { toast } from './stores/toast.svelte.js';
 export { smokepingStore } from './stores/smokeping.svelte.js';

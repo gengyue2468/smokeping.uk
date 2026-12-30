@@ -50,6 +50,24 @@
 		margin: 0 -6px 8px;
 		padding: 4px 6px;
 	}
+
+	.footer {
+		align-items: center;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.footer__year {
+		order: 3;
+	}
+
+	.footer__build {
+		order: 1;
+	}
+
+	.footer__host {
+		order: 2;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
