@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      country-flag-emoji-polyfill:
-        specifier: ^0.1.10
-        version: 0.1.10
       uplot:
         specifier: ^1.6.32
         version: 1.6.32
@@ -515,9 +512,6 @@ packages:
   cookie@2.0.2:
     resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
     engines: {node: '>=22'}
-
-  country-flag-emoji-polyfill@0.1.10:
-    resolution: {integrity: sha512-5O50p2mq/d8+4AfHz3monRQaBA4TIQ0XcKqJUhCYR6SMsLqlO4m8f87og6R1D68Z1sNXGkjLkcEccuzC6T9i5g==}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -1529,8 +1523,6 @@ snapshots:
   clsx@2.1.1: {}
 
   cookie@2.0.2: {}
-
-  country-flag-emoji-polyfill@0.1.10: {}
 
   cross-spawn@7.1.2:
     dependencies:

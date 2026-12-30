@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import LoadingIndicator from '#lib/components/LoadingIndicator.svelte';
-	import SmokepingChart from '#lib/components/SmokepingChart.svelte';
+	import LazySmokepingChart from '#lib/components/LazySmokepingChart.svelte';
 	import TargetLabel from '#lib/components/TargetLabel.svelte';
 	import UpdatedAt from '#lib/components/UpdatedAt.svelte';
 	import YScaleToggle from '#lib/components/YScaleToggle.svelte';
@@ -241,7 +241,7 @@
 			{:else}
 				<div class="chart-body {loading ? 'is-loading' : ''}" style="height: {chartHeight}px;">
 					{#if history}
-						<SmokepingChart
+						<LazySmokepingChart
 							{history}
 							sources={targetSources}
 							height={chartHeight}

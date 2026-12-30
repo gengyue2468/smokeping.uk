@@ -1,21 +1,5 @@
-@font-face {
-	font-family: 'PT Sans Caption';
-	font-style: normal;
-	font-weight: 400;
-	font-display: swap;
-	src: url('/fonts/PTSansCaption-Regular.woff2') format('woff2');
-}
-
-@font-face {
-	font-family: 'PT Sans Caption';
-	font-style: normal;
-	font-weight: 700;
-	font-display: swap;
-	src: url('/fonts/PTSansCaption-Bold.woff2') format('woff2');
-}
-
-$font: 'Twemoji Country Flags', 'PT Sans Caption', Tahoma, Verdana, sans-serif;
-$mono: 'Twemoji Country Flags', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+$font: 'PT Sans Caption', Tahoma, Verdana, sans-serif;
+$mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
 :root {
 	color-scheme: light;

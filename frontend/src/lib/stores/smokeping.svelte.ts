@@ -26,6 +26,8 @@ const REFRESH_MS: Record<RefreshInterval, number> = {
 const isBrowser = typeof window !== 'undefined';
 const CACHE_KEY = 'smokeping:cache:v1';
 const CACHE_MAX_AGE_SECONDS = 30 * 60;
+const CACHE_WRITE_INTERVAL_MS = 30_000;
+const CACHE_IDLE_TIMEOUT_MS = 2_000;
 
 function readCache(): { manifest: SmokepingManifest; summary: SmokepingSummary } | null {
 	if (!isBrowser) return null;
@@ -38,14 +40,6 @@ function readCache(): { manifest: SmokepingManifest; summary: SmokepingSummary }
 		return { manifest: data.manifest, summary: data.summary };
 	} catch {
 		return null;
-	}
-}
-
-function writeCache(manifest: SmokepingManifest, summary: SmokepingSummary) {
-	try {
-		localStorage.setItem(CACHE_KEY, JSON.stringify({ manifest, summary }));
-	} catch {
-		// Best effort: quota or privacy mode.
 	}
 }
 
@@ -103,6 +97,11 @@ class SmokepingStore {
 	private summaryController: AbortController | null = null;
 	private autoTimer: ReturnType<typeof setInterval> | null = null;
 	private lastFetchAt = 0;
+	private manifestJson: string | null = null;
+	private cacheDirty = false;
+	private cacheTimer: ReturnType<typeof setTimeout> | null = null;
+	private cacheIdleCancel: (() => void) | null = null;
+	private lastCacheWriteAt = 0;
 
 	constructor() {
 		// Paint the last known data right away; refreshAll() then revalidates it.
@@ -114,6 +113,73 @@ class SmokepingStore {
 			this.loadingManifest = false;
 			this.loadingSummary = false;
 		}
+	}
+
+	private setManifest(next: SmokepingManifest) {
+		if (!this.manifest) {
+			this.manifest = next;
+			return;
+		}
+		if (this.manifest === next) return;
+		this.manifestJson ??= JSON.stringify(this.manifest);
+		const nextJson = JSON.stringify(next);
+		if (nextJson === this.manifestJson) return;
+		this.manifest = next;
+		this.manifestJson = nextJson;
+	}
+
+	private writeCacheNow() {
+		if (!this.cacheDirty || !this.manifest || !this.summary || !isBrowser) return;
+		this.cacheDirty = false;
+		this.lastCacheWriteAt = Date.now();
+		try {
+			localStorage.setItem(
+				CACHE_KEY,
+				JSON.stringify({ manifest: this.manifest, summary: this.summary })
+			);
+		} catch {
+			// Best effort: quota or privacy mode.
+		}
+	}
+
+	private queueCacheWrite() {
+		if (!isBrowser || this.cacheIdleCancel !== null) return;
+		const write = () => {
+			this.cacheIdleCancel = null;
+			this.writeCacheNow();
+		};
+		if (typeof window.requestIdleCallback === 'function') {
+			const id = window.requestIdleCallback(write, { timeout: CACHE_IDLE_TIMEOUT_MS });
+			this.cacheIdleCancel = () => window.cancelIdleCallback(id);
+		} else {
+			const id = window.setTimeout(write, 0);
+			this.cacheIdleCancel = () => window.clearTimeout(id);
+		}
+	}
+
+	private scheduleCacheWrite() {
+		if (!isBrowser) return;
+		this.cacheDirty = true;
+		if (this.cacheTimer !== null || this.cacheIdleCancel !== null) return;
+		const wait = Math.max(0, CACHE_WRITE_INTERVAL_MS - (Date.now() - this.lastCacheWriteAt));
+		if (wait === 0) {
+			this.queueCacheWrite();
+			return;
+		}
+		this.cacheTimer = setTimeout(() => {
+			this.cacheTimer = null;
+			if (this.cacheDirty && this.manifest && this.summary) this.queueCacheWrite();
+		}, wait);
+	}
+
+	flushCache() {
+		if (this.cacheTimer !== null) {
+			clearTimeout(this.cacheTimer);
+			this.cacheTimer = null;
+		}
+		this.cacheIdleCancel?.();
+		this.cacheIdleCancel = null;
+		this.writeCacheNow();
 	}
 
 	async refreshAll() {
@@ -166,30 +232,33 @@ class SmokepingStore {
 				const summaryExpired =
 					this.summary !== null && now - this.summary.generatedAt >= summaryStaleWindow;
 
-				if (
+				const generationUnchanged = !!(
 					sync?.generation &&
 					this.loadedGeneration === sync.generation &&
-					this.manifest &&
-					this.summary &&
-					!summaryExpired
-				) {
+					this.manifest
+				);
+				if (generationUnchanged && this.summary && !summaryExpired) {
 					this.pollTick += 1;
 					return;
 				}
 
-				[manifest, summary] = await Promise.all([
-					smokepingApi.getTargets({ signal }),
-					smokepingApi.getSummary({ signal })
-				]);
-				if (signal.aborted) return;
+				if (generationUnchanged && this.manifest) {
+					summary = await smokepingApi.getSummary({ signal });
+					if (signal.aborted) return;
+					manifest = this.manifest;
+				} else {
+					[manifest, summary] = await Promise.all([
+						smokepingApi.getTargets({ signal }),
+						smokepingApi.getSummary({ signal })
+					]);
+					if (signal.aborted) return;
+				}
 			}
 
-			if (JSON.stringify(this.manifest) !== JSON.stringify(manifest)) {
-				this.manifest = manifest;
-			}
+			this.setManifest(manifest);
 			this.summary = summary;
 			this.lastUpdatedAt = summary.generatedAt;
-			writeCache(manifest, summary);
+			this.scheduleCacheWrite();
 			this.manifestError = null;
 			this.summaryError = null;
 			this.loadedGeneration = sync?.generation ?? null;
@@ -224,9 +293,8 @@ class SmokepingStore {
 			.getTargets({ signal: controller.signal })
 			.then((data) => {
 				if (controller.signal.aborted) return;
-				if (JSON.stringify(this.manifest) !== JSON.stringify(data)) {
-					this.manifest = data;
-				}
+				this.setManifest(data);
+				if (this.summary) this.scheduleCacheWrite();
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
@@ -257,6 +325,7 @@ class SmokepingStore {
 				this.summary = data;
 				this.lastUpdatedAt = data.generatedAt;
 				this.lastFetchAt = Date.now();
+				if (this.manifest) this.scheduleCacheWrite();
 			})
 			.catch((err: unknown) => {
 				if (isCancelError(err)) return;
@@ -296,15 +365,22 @@ class SmokepingStore {
 		this.scheduleAutoRefresh();
 
 		const handleVisibility = () => {
-			if (!isBrowser || document.visibilityState !== 'visible') return;
+			if (!isBrowser) return;
+			if (document.visibilityState === 'hidden') {
+				this.flushCache();
+				return;
+			}
+			if (document.visibilityState !== 'visible') return;
 			const ms = REFRESH_MS[this.refreshInterval];
 			if (ms > 0 && Date.now() - this.lastFetchAt >= ms) {
 				void this.refreshAll();
 			}
 		};
+		const handlePageHide = () => this.flushCache();
 
 		if (isBrowser) {
 			document.addEventListener('visibilitychange', handleVisibility);
+			window.addEventListener('pagehide', handlePageHide);
 		}
 
 		return () => {
@@ -314,6 +390,8 @@ class SmokepingStore {
 			this.summaryController?.abort();
 			if (isBrowser) {
 				document.removeEventListener('visibilitychange', handleVisibility);
+				window.removeEventListener('pagehide', handlePageHide);
+				this.flushCache();
 			}
 		};
 	}

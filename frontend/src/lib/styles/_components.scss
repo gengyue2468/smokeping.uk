@@ -95,25 +95,23 @@
 	top: 4px;
 }
 
-.error-view {
-	margin: 0 auto;
-	max-width: 600px;
-	padding: 24px 12px;
-	width: 100%;
+.error-page__alert {
+	margin: 0 0 8px;
 }
 
-.error-view .box {
-	background: var(--box);
-	border: 1px solid var(--border);
-	padding: 12px;
+.error-page__message {
+	margin: 0;
 }
 
-.error-view h1 {
-	margin-bottom: 6px;
+.error-page__path {
+	margin: 4px 0 0;
+	overflow-wrap: anywhere;
 }
 
-.error-view__actions {
-	margin-top: 8px;
+.error-page__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
 }
 
 // ---------------------------------------------------------------------------

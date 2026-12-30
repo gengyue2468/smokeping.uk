@@ -21,9 +21,21 @@ export class HistoryLoader {
 	}
 
 	watch(getQuery: () => HistoryQuery | null) {
+		let lastRefreshTick: number | null = null;
+		$effect(() => {
+			const tick = smokepingStore.refreshTick;
+			if (lastRefreshTick === null) {
+				lastRefreshTick = tick;
+				return;
+			}
+			if (tick === lastRefreshTick) return;
+			lastRefreshTick = tick;
+			if (untrack(() => this.loading && this.history === null)) return;
+			this.reloadNonce += 1;
+		});
+
 		$effect(() => {
 			void this.reloadNonce;
-			void smokepingStore.refreshTick;
 			const query = getQuery();
 			if (!query || !query.target || query.sources.length === 0) return;
 

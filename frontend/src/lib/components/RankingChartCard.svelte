@@ -1,6 +1,6 @@
 <script lang="ts">
 	import LoadingIndicator from './LoadingIndicator.svelte';
-	import SmokepingChart from './SmokepingChart.svelte';
+	import LazySmokepingChart from './LazySmokepingChart.svelte';
 	import SourceBadge from './SourceBadge.svelte';
 	import TargetLabel from './TargetLabel.svelte';
 	import YScaleToggle from './YScaleToggle.svelte';
@@ -92,7 +92,7 @@
 		{:else}
 			<div class="chart-body {loading ? 'is-loading' : ''}" style="height: {chartHeight}px;">
 				{#if history}
-					<SmokepingChart
+					<LazySmokepingChart
 						{history}
 						sources={chartSources}
 						height={chartHeight}

@@ -38,7 +38,6 @@
 		"vite": "^8.3.8"
 	},
 	"dependencies": {
-		"country-flag-emoji-polyfill": "^0.1.10",
 		"uplot": "^1.6.32",
 		"zustand": "^5.1.0"
 	}
