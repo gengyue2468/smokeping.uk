@@ -121,12 +121,31 @@
 	min-width: 0;
 }
 
-.target-label--brand {
+.target-label--brand,
+.target-label--flag {
 	align-items: center;
 	display: inline-flex;
 	gap: 3px;
 	max-width: 100%;
 	vertical-align: middle;
+}
+
+.server-flag {
+	--flag-scale: 0.85;
+	background-image: url('../assets/famfamfam-flags.webp');
+	background-position: calc(var(--flag-x) * var(--flag-scale))
+		calc(var(--flag-y) * var(--flag-scale));
+	background-repeat: no-repeat;
+	background-size: calc(224px * var(--flag-scale)) calc(199px * var(--flag-scale));
+	display: inline-block;
+	flex: none;
+	height: calc(var(--flag-height) * var(--flag-scale));
+	vertical-align: 0;
+	width: calc(var(--flag-width) * var(--flag-scale));
+}
+
+.leftnav .server-flag {
+	--flag-scale: 0.78;
 }
 
 .target-label__icon {

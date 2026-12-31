@@ -152,7 +152,10 @@
 					{#if matchedGroups.length > 1}
 						<h3 class="subhead">
 							<a href={targetHref(group.id, { source: selectedSourceId })}>
-								{resolveGroupLabel(group.id, group.label, i18n.locale)}
+								<TargetLabel
+									text={resolveGroupLabel(group.id, group.label, i18n.locale)}
+									truncate={false}
+								/>
 							</a>
 							<span class="count-label"> ({group.items.length})</span>
 						</h3>
